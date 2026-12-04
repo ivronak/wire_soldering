@@ -37,6 +37,32 @@ def fg_racks_for(order):
     return Rack.query.filter_by(warehouse_id=warehouse.id, is_active=True, is_deleted=False).order_by(Rack.name).all()
 
 
+def scrap_stage_rows(order, stages, unit, weight, start):
+    """5a: Record Output drawer ke liye stage-wise scrap list — har stage ka scrap apni asli unit me (KG), saath me product unit (PCS) ka hisaab.
+    Yahi numbers jod kar output_plan() ka Scrap / Process loss bana hai, isliye PCS wala hisaab bhi wahi (pehle nominal weight, Spooling ke baad asli KG per piece).
+    start = PCS tick wala stage (Spooling) sirf tab jab spool gine gaye hon, warna None."""
+    is_kg_product = unit.upper() in ("KG", "KGS", "")
+    wa = (kg_per_piece(order, start) or weight) if start is not None else weight
+    rows = []
+    for s in stages:
+        if not s.scrap_qty:
+            continue
+        side = side_stage_info(order, s)
+        if side is not None:
+            # Flux jaisa side stage: scrap apni unit (LTR ...) me, product ke Scrap total me nahi judta
+            rows.append({"stage": s.stage_name, "qty": round(s.scrap_qty, 3), "unit": side["unit"], "pcs": None,
+                         "kind": s.scrap_kind, "type": s.scrap_type.name if s.scrap_type else "", "in_total": False})
+            continue
+        pcs = None
+        if not is_kg_product:
+            # Spooling ke baad ka scrap asli KG per piece se, pehle ka nominal weight se (output_plan ka C15 jaisa)
+            per_piece = wa if start is not None and s.sort_order > start.sort_order else weight
+            pcs = round(s.scrap_qty / per_piece, 2)
+        rows.append({"stage": s.stage_name, "qty": round(s.scrap_qty, 3), "unit": "KG", "pcs": pcs,
+                     "kind": s.scrap_kind, "type": s.scrap_type.name if s.scrap_type else "", "in_total": True})
+    return rows
+
+
 def output_plan(order):
     """Form (drawer) ke liye: routing se bhara hua suggest (Good / Scrap), aakhri stage ki machine / operator, material table."""
     summary = order_summary(order, date.today())
@@ -69,10 +95,12 @@ def output_plan(order):
         loss = round(sum(s.scrap_qty or 0 for s in before if s.scrap_kind == "Process loss") / weight
                      + sum(s.scrap_qty or 0 for s in after if s.scrap_kind == "Process loss") / wa, 2)
         good = round(max(counted - sum(s.scrap_qty or 0 for s in after) / wa, 0), 2)
+    scrap_stages = scrap_stage_rows(order, stages, unit, weight, start if counted is not None else None)
     return {
         "order_id": order.id, "prod_no": order.prod_no, "product": order.product.name if order.product else "",
         "unit": unit, "packed": packed, "counted_from_packing": counted is not None, "unit_weight": weight,
         "planned": order.planned_qty, "customer_qty": customer_qty_of(order), "extra_percent": order.extra_percent or 0, "good": good, "scrap": scrap, "scrap_kg": scrap_kg, "loss": loss, "rework": 0,
+        "scrap_stages": scrap_stages,
         "operator": last.operator or "", "operator_user_id": last.operator_user_id or "", "machines": ", ".join(m.machine_name for m in last.machines if m.used),
         "last_stage": last.stage_name, "min_date": last.completed_at.date().isoformat() if last.completed_at else "",
         "materials": material_table(order),
