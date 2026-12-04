@@ -6,6 +6,10 @@ Yeh file **kyun** wala context store karti hai — jab bhi koi bada decision liy
 
 ---
 
+### Dev setup (2026-12-04): local app 5001 par + Herd domain proxy, kyunki 5000 Windows ne reserve kiya hua hai
+**Kya:** Is laptop par Windows/Hyper-V ne port **5000 reserve** kar diya hai (`netsh interface ipv4 show excludedportrange`), isliye Flask default port par bind hi nahi ho pata tha ("access permissions" error). Fix: `run.py` ab `ERP_PORT` env padhta hai (default 5000 hi rehta hai, normal chalane me kuch nahi badalta). Local run = `$env:ERP_PORT=5001` + `.\venv\Scripts\python.exe run.py`, aur Herd ne `wire-soldering-flask.test` ko `http://127.0.0.1:5001` par **proxy** kiya hai (`herd proxy wire-soldering-flask http://127.0.0.1:5001`) — isse preview par wahi URL chalta hai. **Kyun:** user ko preview me app dikhani thi, aur 5000 khali karne ke liye Windows/Hyper-V chhedna theek nahi.
+**Dhyan:** proxy ka nginx conf Herd banata hai; `herd proxy ...` dobara chalane par conf reset ho jaayega. Us conf me ek chhota `location ^~ /herd-studio` block manually joda gaya hai (PHP `server.php` par) — warna Herd Studio ka loader 404 hota hai aur preview khulta hi nahi. Server band karne ke baad wahi steps dobara karne honge.
+
 ### DECISION (2026-11-24): "kaun ne kiya" ke liye naya People master NAHI — sab log Users me, Role se pehchaan
 **User ne kaha:** "Naya People master nahi banate, user me hi wo banayenge... floor worker ko login pass de ya na de wo unka problem, par sab user wahin Users me banayenge role dekar."
 **Kya:** ERP ke "operator / inspector / issued_by / received_by / written_off_by..." (abhi free text) aage **Users table** se dropdown banenge (active, Developer nahi). Document par created/approved/cancelled-by = login user se automatic. Floor worker bhi Users me, uska Role (jaise Operator / Lab / Store) pehchaan. **Kyun:** do list (Users + People) ka jhanjhat nahi; ek hi jagah. **Bache sawal** (mobile optional, "Login allowed" switch, picker filter, role filter) aur poora flow: `user_in_erp_flow_2026_11_24.md` section 12. Abhi kuch build nahi.
@@ -287,6 +291,12 @@ Yeh file **kyun** wala context store karti hai — jab bhi koi bada decision liy
 **How to apply:** Naya field/model badalne se pehle: model change karo → `flask db migrate -m "..."` (autogenerate diff) → migration script check karo → `flask db upgrade` (apply, data safe). `db.create_all()` (`app/__init__.py`) migrations setup ke baad hata diya jaayega — Migrate hi schema manage karega age se.
 
 ## Key Decisions
+
+### Decision: Client meeting 3 ke changes — user Flask + Jinja khud type kare, AI frontend sambhale
+**Date:** 2026-12-02
+**Kya:** Meeting 3 (1 Dec) ke 14 points `changes.md` me (detail) aur checklist artifact me (titles). Chhote changes pehle, Tally-style Accounting baad me alag plan se. Kaam ka batwara: user = Flask + Jinja, AI = frontend (Tailwind/CSS/JS) + sikhana. Point 5a (scrap unit) ka design: har stage ka scrap KG me store hota hai; Record Output me stage-wise list (stage, KG, PCS equivalent, type) + Good/Rework/Scrap/Loss ke saath unit. Lesson 1 = Jinja unit label, Lesson 2 = Flask `scrap_stages`.
+**Kyun:** User AI ke bina bhi code samajh kar maintain karna chahta hai (copy nahi, khud likhna).
+**Dhyan:** Scrap yard ka stock abhi product unit (PCS) me judta dikhta hai (`production_output/posting.py`), jabki scrap KG me bikta hoga — alag sawal, 5a me nahi chheda.
 
 ### Decision: Allowance % + RM used ek hi entry + leftover output se pehle wapas
 **Date:** 2026-11-02

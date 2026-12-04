@@ -46,8 +46,14 @@
   .ou-box .sub { font-size: 12.5px; color: #5A6577; margin-bottom: 10px; }
   .ou-input { width: 100%; padding: 8px 10px; font-size: 14px; border: 1px solid #C7D0DE; border-radius: 8px; background: #fff; }
   .ou-input:focus { outline: none; border-color: #0B5BEF; box-shadow: 0 0 0 3px rgba(11,91,239,.15); }
-  .ou-input.big { font-size: 20px; font-weight: 700; padding: 10px 12px; }
   .ou-label { display: block; font-size: 12.5px; font-weight: 600; color: #0B1220; margin-bottom: 3px; }
+  /* Bada number box: number ke theek baju me unit ("98 PCS"). Box poora ek <label> hai, isliye kahin bhi click karo to input focus hota hai.
+     Input ki chaudai JS (fitNum) number ke hisaab se rakhta hai taaki unit chipka rahe. */
+  .ou-num { display: flex; align-items: baseline; gap: 6px; padding: 10px 12px; border: 1px solid #C7D0DE; border-radius: 8px; background: #fff; cursor: text; }
+  .ou-num:focus-within { border-color: #0B5BEF; box-shadow: 0 0 0 3px rgba(11,91,239,.15); }
+  .ou-num input { width: 2ch; max-width: 100%; min-width: 0; padding: 0; border: 0; outline: none; background: transparent; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; -moz-appearance: textfield; appearance: textfield; }
+  .ou-num input::-webkit-inner-spin-button, .ou-num input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  .ou-u { font-size: 13px; font-weight: 700; color: #5A6577; white-space: nowrap; }
   .ou-help { font-size: 11.5px; color: #5A6577; margin-top: 3px; }
   .ou-table { width: 100%; border-collapse: collapse; font-size: 13px; }
   .ou-table th { background: #E9EEF6; color: #475266; font-size: 11px; font-weight: 600; text-transform: uppercase; padding: 8px; border: 1px solid #D4DBE6; text-align: left; }
@@ -103,7 +109,7 @@
         <div class="ou-meta">{% if plan.customer_qty is not none and plan.customer_qty != o.planned_qty %}{{ '%g'|format(plan.customer_qty) }} {{ plan.unit }} ordered · {{ '%g'|format(o.planned_qty) }} planned (extra goes to stock){% else %}{{ '%g'|format(o.planned_qty) }} {{ plan.unit }} ordered{% endif %}</div>
       </div>
       <div>
-        <div class="text-[13px]">Routing says about <b>{{ '%g'|format(plan.good) }} {{ plan.unit }}</b> came out{% if plan.scrap %} and <b>{{ '%g'|format(plan.scrap) }}</b> was scrap{% if plan.scrap_kg and plan.unit.upper() not in ('KG', 'KGS') %} (<b>{{ '%g'|format(plan.scrap_kg) }} KG</b> of metal){% endif %}{% endif %}.</div>
+        <div class="text-[13px]">Routing says about <b>{{ '%g'|format(plan.good) }} {{ plan.unit }}</b> came out{% if plan.scrap %} and <b>{{ '%g'|format(plan.scrap) }} {{plan.unit}}</b> was scrap{% if plan.scrap_kg and plan.unit.upper() not in ('KG', 'KGS') %} (<b>{{ '%g'|format(plan.scrap_kg) }} KG</b> of metal){% endif %}{% endif %}.</div>
         {% if plan.packed %}<div class="ou-meta mt-1">Counted in production: {% for p in plan.packed %}<b>{{ '%g'|format(p.qty) }} {{ p.unit }}</b> {{ p.name }}{{ ' · ' if not loop.last }}{% endfor %}</div>{% endif %}
         <div class="ou-meta mt-1">{{ sm.actual_h }} h worked (plan {{ sm.planned_h }} h){% if plan.machines %} · last stage {{ plan.last_stage }} on {{ plan.machines }}{% endif %}</div>
       </div>
@@ -144,13 +150,14 @@
         <div class="ou-prod mt-0.5">{{ x.production_order.prod_no }} · {{ x.production_order.product.name if x.production_order.product else '' }}</div>
         <div class="ou-meta">{{ x.output_date.strftime('%d %b %Y') }} · batch <b>{{ x.batch_no }}</b>{% if x.recorded_by %} · by {{ x.recorded_by }}{% endif %}{% if x.created_by %} · entered by {{ actor_name(x.created_by) }}{% endif %}{% if x.status == 'Cancelled' and x.cancelled_by %} · cancelled by {{ actor_name(x.cancelled_by) }}{% endif %}</div>
       </div>
+      {% set unit = x.production_order.product.base_unit.code if x.production_order.product and x.production_order.product.base_unit else 'unit' %}
       <div class="ou-nums">
-        <div><b>{{ '%g'|format(x.good_qty) }}</b><small>Good</small></div>
-        <div><b>{{ '%g'|format(x.rework_qty) }}</b><small>Rework</small></div>
-        <div><b>{{ '%g'|format(x.scrap_qty) }}</b><small>Scrap</small></div>
-        <div><b>{{ '%g'|format(x.loss_qty) }}</b><small>Loss</small></div>
+        <div><b>{{ '%g'|format(x.good_qty) }} <span class="ou-u">{{ unit }}</span></b><small>Good</small></div>
+        <div><b>{{ '%g'|format(x.rework_qty) }} <span class="ou-u">{{ unit }}</span></b><small>Rework</small></div>
+        <div><b>{{ '%g'|format(x.scrap_qty) }} <span class="ou-u">{{ unit }}</span></b><small>Scrap</small></div>
+        <div><b>{{ '%g'|format(x.loss_qty) }} <span class="ou-u">{{ unit }}</span></b><small>Loss</small></div>
       </div>
-      <div><div class="ou-meta">Cost</div><div class="text-[13px] font-semibold">₹{{ x.unit_cost|inr }} per {{ x.production_order.product.base_unit.code if x.production_order.product and x.production_order.product.base_unit else 'unit' }}</div>
+      <div><div class="ou-meta">Cost</div><div class="text-[13px] font-semibold">₹{{ x.unit_cost|inr }} per {{unit}}</div>
         <div class="ou-meta">₹{{ x.total_value|inr }} in total</div></div>
       <div class="flex gap-2 justify-end">
         {% if x.status == 'Posted' %}
@@ -205,13 +212,13 @@
             <h3>1. What came out?</h3>
             <p class="sub">We filled this from the routing. Change it if the real count is different. Use the same unit as the order (<b id="ou-unit">KG</b>).</p>
             <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <div><label class="ou-label">Good *</label><input type="number" step="any" min="0" name="good_qty" id="ou-good" class="ou-input big" required />
+              <div><label class="ou-label" for="ou-good">Good *</label><label class="ou-num"><input type="number" step="any" min="0" name="good_qty" id="ou-good" required /><span class="ou-u"></span></label>
                 <p class="ou-help" id="ou-good-help">Ready to sell. This becomes finished goods stock.</p></div>
-              <div><label class="ou-label">Rework</label><input type="number" step="any" min="0" name="rework_qty" id="ou-rework" value="0" class="ou-input big" />
+              <div><label class="ou-label" for="ou-rework">Rework</label><label class="ou-num"><input type="number" step="any" min="0" name="rework_qty" id="ou-rework" value="0" /><span class="ou-u"></span></label>
                 <p class="ou-help">Needs to be redone. Only noted for now.</p></div>
-              <div><label class="ou-label">Scrap</label><input type="number" step="any" min="0" name="scrap_qty" id="ou-scrap" value="0" class="ou-input big" />
+              <div><label class="ou-label" for="ou-scrap">Scrap</label><label class="ou-num"><input type="number" step="any" min="0" name="scrap_qty" id="ou-scrap" value="0" /><span class="ou-u"></span></label>
                 <p class="ou-help">Saleable waste. Goes to the scrap yard.</p></div>
-              <div><label class="ou-label">Process loss</label><input type="number" step="any" min="0" name="loss_qty" id="ou-loss" value="0" class="ou-input big" />
+              <div><label class="ou-label" for="ou-loss">Process loss</label><label class="ou-num"><input type="number" step="any" min="0" name="loss_qty" id="ou-loss" value="0" /><span class="ou-u"></span></label>
                 <p class="ou-help">Tiny loss (fumes, trimming). Only noted.</p></div>
             </div>
             <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 mt-3">
@@ -266,8 +273,11 @@
   var current = null;
 
   {% if can_edit('production_output') %}
+  // Number box ki chaudai utni jitne akshar likhe hain, taaki unit number ke saath chipka rahe
+  function fitNum(el) { el.style.width = (Math.max(String(el.value).length, 1) + 0.5) + 'ch'; }
   function refresh() {
     if (!current) return;
+    document.querySelectorAll('#ou-form .ou-num input').forEach(fitNum);
     var good = parseFloat(document.getElementById('ou-good').value) || 0;
     var rework = parseFloat(document.getElementById('ou-rework').value) || 0;
     var scrap = parseFloat(document.getElementById('ou-scrap').value) || 0;
@@ -290,8 +300,8 @@
     var diff = Math.round((target - good) * 10000) / 10000;
     if (good <= 0) { check.dataset.state = 'bad'; check.textContent = 'Enter the good quantity.'; }
     else if (total > limit) { check.dataset.state = 'bad'; check.textContent = 'Total (' + fmt(total) + ') is more than 10% above the quantity planned (' + fmt(limit / 1.1) + ' ' + current.unit + '). Please check.'; }
-    else if (diff > 0) { check.dataset.state = 'warn'; check.textContent = 'Good ' + fmt(good) + ' of ' + fmt(target) + ' ' + current.unit + ' ordered. Short by ' + fmt(diff) + '. After saving, choose on the order card: cover from stock, make a balance order, or close it as is.'; }
-    else if (diff < 0) { check.dataset.state = 'ok'; check.textContent = 'Good ' + fmt(good) + ' of ' + fmt(target) + ' ' + current.unit + ' ordered. Extra ' + fmt(-diff) + ' goes to finished goods stock.'; }
+    else if (diff > 0) { check.dataset.state = 'warn'; check.textContent = 'Good ' + fmt(good) + ' of ' + fmt(target) + ' ' + current.unit + ' ordered. Short by ' + fmt(diff) + ' ' + current.unit + '. After saving, choose on the order card: cover from stock, make a balance order, or close it as is.'; }
+    else if (diff < 0) { check.dataset.state = 'ok'; check.textContent = 'Good ' + fmt(good) + ' of ' + fmt(target) + ' ' + current.unit + ' ordered. Extra ' + fmt(-diff) + ' ' + current.unit + ' goes to finished goods stock.'; }
     else { check.dataset.state = 'ok'; check.textContent = 'Good ' + fmt(good) + ' of ' + fmt(target) + ' ' + current.unit + ' ordered.'; }
   }
 
@@ -300,6 +310,8 @@
     document.getElementById('ou-order').value = current.order_id;
     document.getElementById('ou-sub').textContent = current.prod_no + ' · ' + current.product;
     document.getElementById('ou-unit').textContent = current.unit;
+    // current.unit Flask ke output_plan() se aata hai (button ke data-plan me) — chaaron label ke tag me bharo
+    document.querySelectorAll('#ou-form .ou-u').forEach(function (el) { el.textContent = current.unit; });
     document.getElementById('ou-good').value = current.good;
     // PCS product: Good = Spooling me gine hue spool; ye bhi dikhao ki kitne KG ke barabar hai
     document.getElementById('ou-good-help').textContent = current.counted_from_packing

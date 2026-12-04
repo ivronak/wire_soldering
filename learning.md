@@ -44,6 +44,12 @@ Mockups (Part 1) pehle jaisi rah sakti hain — already mostly ban chuki hain.
 **Flask ↔ HTML rule (2026-09-19 — user ne explicitly bola):**  
 AI sirf Python mat sikhaye / HTML khud mat change kare. Jab develop kar rahe ho aur template touch hota hai, user ko clear batao: *“Flask me X → HTML me yahan `name` / form / button / `value`”* taaki kal ko khud pair mil sake.
 
+**Kaam ka batwara (2026-12-02 — user ne bola):**
+- User khud type karega: **Flask** (routes, queries) aur **Jinja** (`{{ }}`, `{% for / if / set %}`, form ke `name`).
+- AI sambhalega: **frontend** (Tailwind classes, CSS, vanilla JS, layout, charts). Jahan Flask/Jinja se judta hai wahan batayega ki kaunsa naam kahan jaa raha hai.
+- Seekhne ka tareeka: (1) concept pehle (2) user ke **apne code** me misaal dikhao (3) hint ki seedhi: shabdon me → khaali jagah wala dhaancha → poora code sirf maangne par (4) user ka likha review, error ka matlab pehle (5) beech-beech me teach-back.
+- Pehle kaam: `changes.md` ke chhote points (Round 1). Har point = ek lesson. Tally Accounting baad me alag plan se.
+
 **Speed vs learning balance:**
 - Zyada chhote steps = zyada confident, thoda slow — **OK, yeh intentional hai.**
 - Speed badhane ka tareeka: har module ke baad "pattern repeat" — Machine Master pe Unit jaisa, kam concept / zyada practice.
