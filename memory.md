@@ -296,6 +296,7 @@ Yeh file **kyun** wala context store karti hai — jab bhi koi bada decision liy
 **Date:** 2026-12-02
 **Kya:** Meeting 3 (1 Dec) ke 14 points `changes.md` me (detail) aur checklist artifact me (titles). Chhote changes pehle, Tally-style Accounting baad me alag plan se. Kaam ka batwara: user = Flask + Jinja, AI = frontend (Tailwind/CSS/JS) + sikhana. Point 5a (scrap unit) ka design: har stage ka scrap KG me store hota hai; Record Output me stage-wise list (stage, KG, PCS equivalent, type) + Good/Rework/Scrap/Loss ke saath unit. Lesson 1 = Jinja unit label, Lesson 2 = Flask `scrap_stages`.
 **Kyun:** User AI ke bina bhi code samajh kar maintain karna chahta hai (copy nahi, khud likhna).
+**Trap (4 Dec, beta):** Dashboard ka beta deploy `flask db upgrade` apne aap nahi chalata — beta DB 5 Nov se atka tha, login 500. Naya model/migration aaye to beta par upgrade alag se chalana. Autogenerate wali "constraint rename" lines fresh DB par fail hoti hain — migration me pehle naam check karo.
 **Dhyan:** Scrap yard ka stock abhi product unit (PCS) me judta dikhta hai (`production_output/posting.py`), jabki scrap KG me bikta hoga — alag sawal, 5a me nahi chheda.
 
 ### Decision: Allowance % + RM used ek hi entry + leftover output se pehle wapas
