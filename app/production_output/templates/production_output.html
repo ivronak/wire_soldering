@@ -221,6 +221,13 @@
               <div><label class="ou-label" for="ou-loss">Process loss</label><label class="ou-num"><input type="number" step="any" min="0" name="loss_qty" id="ou-loss" value="0" /><span class="ou-u"></span></label>
                 <p class="ou-help">Tiny loss (fumes, trimming). Only noted.</p></div>
             </div>
+            {# 5a: stage-wise scrap — har stage ka scrap apni unit (KG) me; JS openOutput() Flask ke plan.scrap_stages se bharta hai #}
+            <div id="ou-stages-wrap" class="mt-3" style="display:none">
+              <div class="ou-label">Scrap by stage (from the routing)</div>
+              <div class="overflow-x-auto rounded-lg"><table class="ou-table">
+                <thead><tr><th>Stage</th><th style="text-align:right">Scrap</th><th style="text-align:right" id="ou-stages-pcs-th">Same as</th><th>Type</th></tr></thead>
+                <tbody id="ou-stages"></tbody></table></div>
+            </div>
             <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 mt-3">
               <div><label class="ou-label">Output date *</label><input type="date" name="output_date" id="ou-date" class="ou-input" required /></div>
               <div id="ou-rack-wrap"><label class="ou-label">Rack</label><select name="rack_id" id="ou-rack" class="ou-input"><option value="">No rack</option></select>
@@ -320,6 +327,18 @@
     document.getElementById('ou-rework').value = 0;
     document.getElementById('ou-scrap').value = current.scrap;
     document.getElementById('ou-loss').value = current.loss || 0;
+    // 5a: stage-wise scrap list (Flask output_plan -> scrap_stages). KG product me "Same as" (PCS) column ki zaroorat nahi
+    var stagesList = current.scrap_stages || [];
+    var showPcs = stagesList.some(function (r) { return r.pcs !== null && r.pcs !== undefined; });
+    document.getElementById('ou-stages-wrap').style.display = stagesList.length ? '' : 'none';
+    document.getElementById('ou-stages-pcs-th').style.display = showPcs ? '' : 'none';
+    document.getElementById('ou-stages').innerHTML = stagesList.map(function (r) {
+      var kind = r.kind === 'Process loss' ? 'Process loss' : 'Scrap yard';
+      var note = r.in_total ? kind : kind + ' · not counted in the totals above';
+      return '<tr><td><b>' + esc(r.stage) + '</b></td><td style="text-align:right"><b>' + fmt(r.qty) + '</b> ' + esc(r.unit) + '</td>' +
+        (showPcs ? '<td style="text-align:right">' + (r.pcs !== null && r.pcs !== undefined ? fmt(r.pcs) + ' ' + esc(current.unit) : '—') + '</td>' : '') +
+        '<td>' + (r.type ? esc(r.type) + '<div class="ou-meta">' + note + '</div>' : note) + '</td></tr>';
+    }).join('');
     // Pehle last stage ka operator (agar User ho), warna jo login hai wahi
     document.getElementById('ou-by').value = current.operator_user_id ? String(current.operator_user_id) : (window.ERP_ME ? String(window.ERP_ME) : '');
     // G2: in-house maal (Flux) FG me nahi, raw material store me jaata hai — rack nahi, aur side ki line bhi alag

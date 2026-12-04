@@ -87,10 +87,10 @@ Size meri andaza hai, code padhne ke baad badal sakti hai.
 - Record Output me scrap `3` likha hai to saath me likha aaye **`3 KG`** ya **`3 Pcs`**. Melting/Casting ka scrap hamesha **KG** me.
 - Design (2 Dec): stage-wise scrap list (har stage apne unit ke saath) + Good / Rework / Scrap / Loss par unit label.
   - [x] L1 — Recorded cards par unit label (Jinja, user ne type kiya, 3 Dec).
-  - [ ] L2 — Flask: `scrap_stages` list.
+  - [x] L2 — Flask: `scrap_stages` list (AI ne likha, owner ne bola "tum likh do", 4 Dec) — `production_output/routes.py` → `scrap_stage_rows()`.
   - [x] Frontend: drawer form ke label par unit tag (AI, 3 Dec).
-  - [ ] Frontend: drawer me stage-wise scrap list (AI, L2 ke baad).
-  - [ ] Ready card ki "was scrap" line me unit (user, Jinja).
+  - [x] Frontend: drawer me stage-wise scrap list (AI, 4 Dec) — "Scrap by stage" table: stage, KG, PCS ke barabar, type. Flux jaisa side stage apni unit me, totals me nahi.
+  - [x] Ready card ki "was scrap" line me unit (user, Jinja — commit `8edbafe`).
 
 **5b. Operator / Supervisor filter**
 - Consumption Variation report me operator/supervisor ke hisaab se filter, taaki pata chale kiske haath me material zyada waste hota hai.
