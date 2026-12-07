@@ -23,6 +23,27 @@ ALLOWED_INVOICE_EXTENSIONS ={"pdf", "png", "jpg", "jpeg"}
 def _allowed_invoice_file(filename):
     return "." in filename and filename.rsplit(".",1)[1].lower() in ALLOWED_INVOICE_EXTENSIONS
 
+def recent_rate_average(raw_material_id, count=3):
+    # Point 6 (rate jump alert): ek raw material ki pichhli `count` PO lines ke rate ka average (naye PO pehle).
+    # Cancelled / deleted PO ginti me nahi — wo asli kharid nahi thi. Draft PO ginti me hai (wo bhi vendor se tay hua rate hai).
+    # Purana rate hi nahi mila (naya material) to None — tab alert nahi dikhta.
+    lines = (
+        PurchaseOrderLine.query
+        .join(PurchaseOrder, PurchaseOrderLine.po_id == PurchaseOrder.id)
+        .filter(
+            PurchaseOrderLine.raw_material_id == raw_material_id,
+            PurchaseOrder.is_deleted == False,
+            PurchaseOrder.status != "Cancelled",
+        )
+        .order_by(PurchaseOrder.id.desc())
+        .limit(count)
+        .all()
+    )
+    if not lines:
+        return None
+    return round(sum(line.rate for line in lines) / len(lines), 2)
+
+
 @purchase_orders_bp.route('/purchase_orders')
 def purchase_orders_list():
     # §10.6: list do hisson me — "pending" (kaam baaki) aur "completed" (kaam khatam)
@@ -56,7 +77,14 @@ def purchase_orders_list():
     tax_rates = TaxRate.query.filter(TaxRate.is_active == True, TaxRate.is_deleted == False).all()
     charges = Charge.query.filter(Charge.is_deleted == False, Charge.is_active == True).order_by(Charge.name).all()
 
-    
+    # Point 6: har material ka pichhle 3 PO ka average rate {material id: average}. Template ise JS ko deta hai
+    # taaki PO form me rate likhte hi pata chale ki rate average se 20%+ upar to nahi. Jis material ka purana rate nahi, wo dict me nahi aata.
+    rate_averages = {}
+    for material in raw_materials:
+        average = recent_rate_average(material.id)
+        if average is not None:
+            rate_averages[material.id] = average
+
     return render_template(
         "purchase_orders.html",
         active_nav='purchase_orders',
@@ -72,6 +100,7 @@ def purchase_orders_list():
         units=units,
         tax_rates=tax_rates,
         charges=charges,
+        rate_averages=rate_averages,
         # Payment terms dropdown ab Payment Terms Master se — sirf live (deleted nahi, active)
         payment_terms=PaymentTerm.query.filter(PaymentTerm.is_deleted == False, PaymentTerm.is_active == True).order_by(PaymentTerm.name).all(),
     )

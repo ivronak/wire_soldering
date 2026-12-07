@@ -92,6 +92,9 @@
     border-color: #0B5BEF;
     box-shadow: 0 0 0 1px #0B5BEF;
   }
+  /* Point 6: rate pichhle 3 order ke average se 20%+ upar ho to rate ke neeche amber chetavni (JS checkRateJump) */
+  .lines-table .rate-alert { display: none; margin-top: 3px; padding: 3px 6px; font-size: 11.5px; line-height: 1.3; text-align: left; color: #B45309; background: #FEF3E2; border: 1px solid #FBD9A5; border-radius: 4px; }
+  .lines-table .rate-alert.on { display: block; }
   .lines-table .line-amount {
     display: block;
     text-align: right;
@@ -385,7 +388,8 @@
                   {% endfor %}
                 </select>
               </td>
-              <td><input type="number" name="rate_0" min="0" step="0.01" placeholder="0.00" class="line-rate text-right tabular-nums" /></td>
+              <td><input type="number" name="rate_0" min="0" step="0.01" placeholder="0.00" class="line-rate text-right tabular-nums" />
+                <div class="rate-alert" role="alert"></div></td>
               <td>
                 <select name="tax_rate_id_0" class="line-tax">
                   <option value="">—</option>
@@ -549,6 +553,9 @@
   var SEARCH_KEY = 'erp.po.searchQ';
   var addAction = "{{ url_for('purchase_orders.purchase_orders_add') }}";
   var chargeOptions = [{% for c in charges|default([]) %}{id: {{ c.id }}, label: {{ (c.code ~ ' — ' ~ c.name)|tojson }}}{% if not loop.last %},{% endif %}{% endfor %}];
+  // Point 6: {material id: pichhle 3 PO ka average rate} Flask (rate_averages) se; 20% se zyada upar = chetavni
+  var RATE_AVERAGES = {{ rate_averages|default({})|tojson }};
+  var RATE_JUMP_PERCENT = 20;
 
   function saveActiveFilter() {
     try { sessionStorage.setItem(FILTER_KEY, activeFilter); } catch (e) {}
@@ -683,9 +690,27 @@
     return html + row('CGST', cgst) + row('SGST', r2(t.tax - cgst));
   }
 
+  // Point 6: line ka rate us material ke pichhle 3 PO average se RATE_JUMP_PERCENT% se upar ho to rate ke neeche chetavni dikhao (sirf alert, save nahi rukta)
+  function checkRateJump(row) {
+    var box = row.querySelector('.rate-alert');
+    if (!box) return;
+    var materialId = row.querySelector('.line-material').value;
+    var rate = parseFloat(row.querySelector('.line-rate').value) || 0;
+    var average = RATE_AVERAGES[materialId];
+    var jump = average ? (rate - average) / average * 100 : 0;
+    if (average && rate > 0 && jump > RATE_JUMP_PERCENT) {
+      box.textContent = Math.round(jump) + '% above the last 3 orders (average ₹' + average.toFixed(2) + ')';
+      box.classList.add('on');
+    } else {
+      box.textContent = '';
+      box.classList.remove('on');
+    }
+  }
+
   function calcTotals() {
     var taxLines = [];
     document.querySelectorAll('.po-line-row').forEach(function (row) {
+      checkRateJump(row);
       var amount = calcLineAmount(row);
       var taxOpt = row.querySelector('.line-tax').selectedOptions[0];
       var pct = taxOpt ? (parseFloat(taxOpt.getAttribute('data-pct')) || 0) : 0;
@@ -1051,6 +1076,7 @@
       el.value = '';
     });
     newRow.querySelector('.line-amount').textContent = '₹0.00';
+    newRow.querySelector('.rate-alert').classList.remove('on');      // pehli line ki chetavni clone me na aaye
     list.appendChild(newRow);
     renumberLines();
   });
