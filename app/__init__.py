@@ -47,6 +47,8 @@ from app.routing.routes import routing_bp
 from app.production_output.routes import production_output_bp
 from app.scrap.routes import scrap_bp
 from app.variance.routes import variance_bp
+from app.performance_sheet.routes import performance_sheet_bp
+from app.review_stock.routes import review_stock_bp
 from app.tour.routes import tour_bp
 from app.stock_transfers.routes import stock_transfers_bp
 from app.stock_adjustments.routes import stock_adjustments_bp
@@ -141,6 +143,8 @@ def create_app():
     app.register_blueprint(production_output_bp)
     app.register_blueprint(scrap_bp)
     app.register_blueprint(variance_bp)
+    app.register_blueprint(performance_sheet_bp)
+    app.register_blueprint(review_stock_bp)
     app.register_blueprint(tour_bp)
     app.register_blueprint(stock_transfers_bp)
     app.register_blueprint(stock_adjustments_bp)

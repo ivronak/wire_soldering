@@ -5,11 +5,22 @@ from datetime import date, datetime
 
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 
-from app.costing.fixed import costed_kg, finalize_month, month_start, next_month, output_kg, period_for, posted_outputs, product_cost_per_unit
+from app.costing.alert import alert_text, cost_increase_alert, get_limit, set_limit
+from app.costing.fixed import (active_categories, carry_forward_lines, costed_kg, finalize_month, made_qty, month_start, next_month, output_kg, period_for,
+                               posted_outputs, product_cost_per_unit, read_category_amounts)
 from app.extensions import db
-from app.models import FixedCostMonth, FixedCostPeriod, ProductionOutput
+from app.models import FixedCostCategory, FixedCostMonth, FixedCostPeriod, FixedCostPeriodLine, ProductionOutput
 
 costing_bp = Blueprint("costing", __name__, template_folder="templates")
+
+
+@costing_bp.app_context_processor
+def inject_cost_alert():
+    # Sales (Quotations) page par banner ke liye: template me {% set ca = cost_alert() %}. Alert nahi to None.
+    def cost_alert():
+        alert = cost_increase_alert()
+        return {**alert, "text": alert_text(alert)} if alert else None
+    return {"cost_alert": cost_alert}
 
 
 def _url(tab, **extra):
@@ -51,7 +62,7 @@ def costing_page():
             continue
         unit = order.product.base_unit.code if order and order.product and order.product.base_unit else ""
         per_unit = product_cost_per_unit(o)
-        material_unit = (o.total_value / o.good_qty) if o.good_qty else 0
+        material_unit = (o.total_value / made_qty(o)) if made_qty(o) else 0
         batch_rows.append({"o": o, "product": order.product.name if order and order.product else "—", "order_no": order.prod_no if order else "",
                            "unit": unit, "kg": output_kg(o), "material_unit": material_unit, "fixed_unit": per_unit - material_unit, "cost_unit": per_unit,
                            "basis": o.fixed_cost_basis or "Material only"})
@@ -75,20 +86,33 @@ def costing_page():
         period = period_for(last_day)
         months.append({"start": start, "key": _month_key(start), "kg": sum(costed_kg(o) for o in outs), "absorbed": sum(o.fixed_cost_total or 0 for o in outs),
                        "outputs": len(outs), "final": final, "estimate": period.monthly_amount if period else None,
-                       "can_finalize": final is None and start <= month_start(today) and bool(outs)})
+                       "can_finalize": final is None and start <= month_start(today) and bool(outs),
+                       # Finalise form me pehle se bhari category-wise rakam (pichhle mahine ki) — {category_id: amount}
+                       "defaults": carry_forward_lines(start) if final is None else {},
+                       "lines": [(l.category.name, l.amount) for l in final.lines] if final else []})
+    cats = FixedCostCategory.query.order_by(FixedCostCategory.sort_order, FixedCostCategory.id).all()
+    current_lines = {l.category_id: l.amount for l in current.lines} if current else {}
+    alert = cost_increase_alert(today)
     return render_template("costing.html", active_nav="costing", tab=tab, today=today, batch_rows=batch_rows, kpi=kpi, any_approx=any_approx,
-                           picked=picked, month_keys=month_keys, month_key=_month_key, periods=periods, current=current, first_output=first_output, months=months)
+                           picked=picked, month_keys=month_keys, month_key=_month_key, periods=periods, current=current, first_output=first_output, months=months,
+                           categories=cats, active_cats=[c for c in cats if c.is_active], current_lines=current_lines,
+                           alert=alert, alert_msg=alert_text(alert) if alert else "", alert_limit=get_limit())
 
 
 @costing_bp.route("/costing/period/add", methods=["POST"])
 def costing_period_add():
     try:
         effective = datetime.strptime((request.form.get("effective_from") or "").strip(), "%Y-%m-%d").date()
-        amount = float(request.form.get("monthly_amount") or 0)
         days = int(request.form.get("working_days") or 0)
     except ValueError:
-        flash("Date, amount and working days must be valid.", "error")
+        flash("Date and working days must be valid.", "error")
         return redirect(_url("fixed"))
+    # Monthly cost = categories ka total (Rent + Salary + ...); alag se total nahi poochte
+    amounts, error = read_category_amounts(request.form)
+    if error:
+        flash(error, "error")
+        return redirect(_url("fixed"))
+    amount = round(sum(amounts.values()), 2)
     note = (request.form.get("note") or "").strip()[:255]
     if amount <= 0:
         flash("Monthly fixed cost must be greater than zero.", "error")
@@ -99,7 +123,10 @@ def costing_period_add():
     elif FixedCostMonth.query.filter_by(month_start=month_start(effective)).first():
         flash("That month is already finalised, so a new estimate cannot start in it.", "error")
     else:
-        db.session.add(FixedCostPeriod(effective_from=effective, monthly_amount=round(amount, 2), working_days=days, note=note))
+        period = FixedCostPeriod(effective_from=effective, monthly_amount=amount, working_days=days, note=note)
+        db.session.add(period)
+        for category_id, value in amounts.items():
+            db.session.add(FixedCostPeriodLine(period=period, category_id=category_id, amount=value))
         db.session.commit()
         flash(f"Fixed cost of ₹{amount:,.0f} a month ({days} working days) will apply from {effective.strftime('%d %b %Y')}. Batches already recorded are not changed.", "success")
     return redirect(_url("fixed"))
@@ -116,23 +143,76 @@ def costing_period_delete(period_id):
     if used or row.effective_from <= date.today():
         flash("This entry is already in use (or its date has started), so it cannot be removed. Add a new entry with a later start date instead.", "error")
     else:
+        for line in list(row.lines):
+            db.session.delete(line)          # category-wise rows pehle (foreign key)
         db.session.delete(row)
         db.session.commit()
         flash("Fixed cost entry removed.", "success")
     return redirect(_url("fixed"))
 
 
+@costing_bp.route("/costing/category/add", methods=["POST"])
+def costing_category_add():
+    name = " ".join((request.form.get("name") or "").split())[:60]
+    if not name:
+        flash("Enter a category name.", "error")
+    else:
+        existing = FixedCostCategory.query.filter(db.func.lower(FixedCostCategory.name) == name.lower()).first()
+        if existing is not None:
+            if not existing.is_active:
+                existing.is_active = True
+                db.session.commit()
+                flash(f"Category “{existing.name}” is active again.", "success")
+            else:
+                flash("That category already exists.", "error")
+        else:
+            last = db.session.query(db.func.max(FixedCostCategory.sort_order)).scalar() or 0
+            db.session.add(FixedCostCategory(name=name, sort_order=last + 1, is_active=True))
+            db.session.commit()
+            flash(f"Category “{name}” added.", "success")
+    return redirect(_url("fixed"))
+
+
+@costing_bp.route("/costing/category/<int:category_id>/toggle", methods=["POST"])
+def costing_category_toggle(category_id):
+    # Hard delete nahi: band karne par naye forms me nahi dikhti, par purane mahino ki rakam record me rehti hai
+    cat = db.session.get(FixedCostCategory, category_id)
+    if cat is None:
+        flash("That category does not exist.", "error")
+    else:
+        cat.is_active = not cat.is_active
+        db.session.commit()
+        flash(f"Category “{cat.name}” is now {'active' if cat.is_active else 'stopped'}.", "success")
+    return redirect(_url("fixed"))
+
+
+@costing_bp.route("/costing/alert/save", methods=["POST"])
+def costing_alert_save():
+    try:
+        limit = float(request.form.get("limit") or 0)
+    except ValueError:
+        limit = -1
+    if limit < 0:
+        flash("Enter the alert limit as a number (₹ per KG, 0 or more).", "error")
+    else:
+        set_limit(limit)
+        db.session.commit()
+        flash(f"Cost increase alert will show when fixed cost rises by ₹{limit:,.0f} per KG or more.", "success")
+    return redirect(_url("fixed"))
+
+
 @costing_bp.route("/costing/month/finalize", methods=["POST"])
 def costing_month_finalize():
     start = _parse_month(request.form.get("month", ""))
-    try:
-        amount = float(request.form.get("final_amount") or 0)
-    except ValueError:
-        amount = 0
     if start is None:
         flash("Choose a valid month.", "error")
         return redirect(_url("months"))
-    ok, result = finalize_month(start, amount)
+    # Final cost = categories ka total; kam / zyada category ki rakam yahin edit hoti hai
+    amounts, error = read_category_amounts(request.form)
+    if error:
+        flash(error, "error")
+        return redirect(_url("months"))
+    ok, result = finalize_month(start, 0, amounts)
     if not ok:
         flash(result, "error")
     else:

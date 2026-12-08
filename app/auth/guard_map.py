@@ -23,10 +23,10 @@ BLUEPRINT_PAGE = {
     "product_categories": "product_categories", "production_lines": "production_lines", "production_orders": "production_orders",
     "production_output": "production_output", "production_planning": "production_planning", "products": "products",
     "purchase_invoices": "purchase_invoices", "purchase_orders": "purchase_orders", "purchase_returns": "purchase_returns",
-    "quotations": "quotations", "racks": "racks", "raw_materials": "raw_materials", "receipts": "receipts",
+    "quotations": "quotations", "racks": "racks", "raw_materials": "raw_materials", "receipts": "receipts", "review_stock": "review_stock",
     "rm_categories": "rm_categories", "routing": "routing", "sales_invoices": "invoices", "sales_profit": "profit",
     "sales_returns": "sales_returns", "scrap": "scrap", "states": "states", "stock_adjustments": "stock_adjustments",
-    "stock_transfers": "stock_transfers", "tax_rates": "tax_rates", "units": "units", "variance": "variance",
+    "stock_transfers": "stock_transfers", "tax_rates": "tax_rates", "units": "units", "variance": "variance", "performance_sheet": "performance_sheet",
     "vendor_types": "vendor_types", "vendors": "vendors", "warehouses": "warehouses", "work_stages": "work_stages",
 }
 
@@ -41,6 +41,8 @@ JSON_ENDPOINTS = {
     "dashboard.machine_queue_move", "grns.grns_po_lines", "inward_qc.inward_qc_grn_lines", "raw_materials.raw_materials_qc_parameters",
     "production_orders.production_orders_expected", "party_documents.party_documents_list", "party_documents.party_documents_add",
     "party_documents.party_documents_delete",
+    # Quotation form ka live "plus / minus vs cost" (sirf farak lautata hai, cost nahi)
+    "quotations.quotations_margin",
     # Ye 4 sirf page ke JS (fetch) se chalte hain aur JSON lautate hain (audit 23 Nov): login / permission na ho to JSON 401 / 403
     "raw_materials.raw_materials_qc_parameters_add", "raw_materials.raw_materials_qc_parameters_edit",
     "raw_materials.raw_materials_qc_parameters_delete", "warehouses.warehouses_branches_add",
@@ -60,6 +62,8 @@ OVERRIDES = {
     "quotations.quotations_new": (("quotations",), E),
     # Stock adjustment Approve alag special permission (sirf Admin / Developer, user ka faisla 23 Nov)
     "stock_adjustments.stock_adjustments_approve": (("stock_adjustments.approve",), E),
+    # Below-cost quotation ka Owner approve: alag special permission (Admin / Developer)
+    "quotations.quotations_approve_loss": (("quotations.approve_loss",), E),
     # Routing ki scrap photo routing page ki hai, scrap page ki nahi
     "routing.routing_scrap_photo": (("routing",), None),
     # Branch add warehouse form ke andar se

@@ -152,18 +152,28 @@ def _read_form():
     last = summary["stages"][-1]
     if last.completed_at and output_date < last.completed_at.date():
         return None, f"The output date cannot be before the last stage finished ({last.completed_at.strftime('%d %b %Y')})."
-    good = request.form.get("good_qty", type=float)
+    good = request.form.get("good_qty", type=float) or 0.0
+    review = request.form.get("review_qty", type=float) or 0.0
     rework = request.form.get("rework_qty", type=float) or 0.0
     scrap = request.form.get("scrap_qty", type=float) or 0.0
     loss = request.form.get("loss_qty", type=float) or 0.0
-    if good is None or good <= 0:
-        return None, "Enter the good quantity (it must be more than zero)."
-    if rework < 0 or scrap < 0 or loss < 0:
-        return None, "Rework, scrap and process loss cannot be negative."
+    if good < 0 or review < 0 or rework < 0 or scrap < 0 or loss < 0:
+        return None, "Quantities cannot be negative."
+    if good + review <= 0:
+        return None, "Enter the approved (good) or review quantity (must be more than zero)."
+    # In-house maal (jaise Flux) RM store me jaata hai, FG me nahi — Review Stock FG ke liye hai, isliye yahan Review allow nahi
+    if review > 0 and order.product is not None and order.product.output_rm_id is not None:
+        return None, "Review quantity is not available for in-house products (they go to raw material stock). Record it as good or scrap."
+    # Unit master me "Whole only" (jaise PCS / BOX) ho to good / review / rework me decimal nahi chalega (scrap / loss KG me hote hain, unpe rule nahi)
+    unit = order.product.base_unit if order.product is not None else None
+    if unit is not None and not unit.allow_decimal:
+        for label, value in (("Good", good), ("Review", review), ("Rework", rework)):
+            if abs(value - round(value)) > 1e-4:
+                return None, f"{label} quantity must be a whole number because {unit.code} does not allow decimals (change this in Masters → Units)."
     # planned_qty me extra pieces pehle se judi hain (Extra %), isliye yahan dobara % nahi jodte; sirf 10% ki chhoot
     allowed = order.planned_qty * OVER_TOLERANCE
-    if good + rework + scrap + loss > allowed + 0.00005:
-        return None, f"Good + rework + scrap + loss ({good + rework + scrap + loss:g}) is more than 10% above the quantity planned ({allowed / OVER_TOLERANCE:g}). Check the numbers."
+    if good + review + rework + scrap + loss > allowed + 0.00005:
+        return None, f"Good + review + rework + scrap + loss ({good + review + rework + scrap + loss:g}) is more than 10% above the quantity planned ({allowed / OVER_TOLERANCE:g}). Check the numbers."
     if not wip_lines(order):
         return None, "No material is in production for this order. Issue material first."
     blocked = leftover_message(order)
@@ -179,7 +189,7 @@ def _read_form():
     recorded_by, person_error = auth_service.read_picked_user(request.form, "recorded_by", label="who recorded this output")
     if person_error:
         return None, person_error
-    return {"order": order, "output_date": output_date, "rack_id": rack_id, "good": round(good, 4), "rework": round(rework, 4), "scrap": round(scrap, 4), "loss": round(loss, 4),
+    return {"order": order, "output_date": output_date, "rack_id": rack_id, "good": round(good, 4), "review": round(review, 4), "rework": round(rework, 4), "scrap": round(scrap, 4), "loss": round(loss, 4),
             "recorded_by": recorded_by, "remarks": (request.form.get("remarks") or "").strip()[:255]}, None
 
 
@@ -203,7 +213,7 @@ def production_output_add():
     prefix = f"BATCH-WS-{data['output_date'].strftime('%Y%m%d')}-"
     batches = ProductionOutput.query.filter(ProductionOutput.batch_no.like(prefix + "%")).count()
     output = ProductionOutput(output_no=f"OUT-{year}-{count + 1:03d}", batch_no=f"{prefix}{batches + 1:03d}", production_order=order,
-                              output_date=data["output_date"], good_qty=data["good"], rework_qty=data["rework"], scrap_qty=data["scrap"], loss_qty=data["loss"],
+                              output_date=data["output_date"], good_qty=data["good"], review_qty=data["review"], rework_qty=data["rework"], scrap_qty=data["scrap"], loss_qty=data["loss"],
                               recorded_by=data["recorded_by"].full_name if data["recorded_by"] else None, recorded_by_user_id=data["recorded_by"].id if data["recorded_by"] else None,
                               remarks=data["remarks"], status="Posted", is_deleted=False,
                               created_by_id=auth_service.actor_id())
@@ -223,7 +233,8 @@ def production_output_add():
     if order.product and order.product.output_rm:
         flash(f"Output {output.output_no} recorded. {output.good_qty:g} {order.product.output_rm.name} went into raw material stock (store) and can now be issued to orders; {order.prod_no} is completed.", "success")
     else:
-        flash(f"Output {output.output_no} recorded. {output.good_qty:g} good went into finished goods as batch {output.batch_no}; {order.prod_no} is completed.{_short_note(order)}", "success")
+        rev_msg = f" {output.review_qty:g} sent to Review Stock." if (output.review_qty or 0) > 0 else ""
+        flash(f"Output {output.output_no} recorded. {output.good_qty:g} approved went into finished goods as batch {output.batch_no}.{rev_msg} {order.prod_no} is completed.{_short_note(order)}", "success")
     return redirect(_list_url("recorded"))
 
 
@@ -296,11 +307,13 @@ def finished_goods_list():
         order = batch.production_order
         # PCS wale product: batch kitne KG ke barabar hai, aur kitne spool / box me bana (production me gine hue)
         count_unit = batch.unit_code.upper() not in ("KG", "KGS", "")
-        rows.append({"batch": batch, "qty": qty, "value": value, "made": sum(m.qty for m in batch.movements if m.movement_type == "OUTPUT_IN" and m.reverses_movement_id is None),
+        bw = (batch.product.unit_weight if batch.product and batch.product.unit_weight else (order.unit_weight or 1))
+        rows.append({"batch": batch, "qty": qty, "value": value,
+                     "made": sum(m.qty for m in batch.movements if m.movement_type in ("OUTPUT_IN", "REVIEW_OK", "REVIEW_DIVERT", "REVIEW_RECYCLE") and m.reverses_movement_id is None),
                      "where": where, "where_type": first_wh.warehouse_type if first_wh else "", "order": order,
                      "rack": batch.rack.name if batch.rack else "",
                      "party": _batch_party(batch) if kind == "FG" else None,
-                     "kg": round(qty * (order.unit_weight or 1), 2) if count_unit and kind == "FG" else None,
+                     "kg": round(qty * bw, 2) if count_unit and kind == "FG" else None,
                      "packs": [p for p in packed_lines(order) if p["unit"] != batch.unit_code] if kind == "FG" else []})
     fg_in_stock = [r for r in rows if r["qty"] > 0.00005] if tab == "fg" else []
     kpi = {"batches": len([r for r in rows if r["qty"] > 0.00005]), "qty": round(sum(r["qty"] for r in rows), 4), "value": round(sum(r["value"] for r in rows), 2)}

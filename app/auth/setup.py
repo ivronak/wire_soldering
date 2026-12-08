@@ -133,8 +133,9 @@ def init_auth(app):
 
     register_cli(app)
 
-    from app.auth import admin_users, admin_roles, admin_access, admin_audit    # P0-7 screens
+    from app.auth import admin_users, admin_roles, admin_access, admin_audit, admin_performance    # P0-7 screens + 13a
     app.register_blueprint(admin_users.admin_users_bp)
     app.register_blueprint(admin_roles.admin_roles_bp)
     app.register_blueprint(admin_access.admin_access_bp)
     app.register_blueprint(admin_audit.admin_audit_bp)
+    app.register_blueprint(admin_performance.admin_performance_bp)

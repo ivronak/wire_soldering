@@ -61,7 +61,8 @@
             {{ 'Revise (R' ~ edit.next_revision ~ ')' if edit.revising else 'Edit' }}
           </button>
           {% endif %}
-          <a href="{{ url_for('quotations.quotations_print', quotation_id=q.id) }}" target="_blank" class="px-4 py-2.5 text-[13.5px] font-semibold text-ink border border-slate-300 rounded bg-white hover:bg-mist">Print</a>
+          {# Point 9: Owner approval se pehle print ka button hi nahi (server bhi rokta hai) #}
+          {% if q.status != 'Waiting approval' %}<a href="{{ url_for('quotations.quotations_print', quotation_id=q.id) }}" target="_blank" class="px-4 py-2.5 text-[13.5px] font-semibold text-ink border border-slate-300 rounded bg-white hover:bg-mist">Print</a>{% endif %}
           <a href="{{ url_for('quotations.quotations_list') }}" class="px-4 py-2.5 text-[13.5px] font-semibold text-ink border border-slate-300 rounded bg-white hover:bg-mist">Back</a>
         </div>
       </div>
@@ -86,12 +87,27 @@
         </div>
         {% endif %}
 
-        {% if below_cost %}
-        {# Below-cost = chetavni (save/continue ruka nahi, sirf invoice Owner approval maangega) isliye amber; laal sirf neeche line ke "Below cost" label par #}
+        {# Point 9: below-cost quotation "Waiting approval" me rukti hai. Cost ka figure sirf Owner (approve permission wale) ko; baaki ko sirf kitna kam (minus) #}
+        {% set is_owner = can_do('quotations.quotations_approve_loss') %}
+        {% if q.status == 'Waiting approval' %}
+        <div id="owner-wait" class="rounded border border-warning-border bg-warning-bg text-warning px-3 py-2.5 text-[13.5px] space-y-1.5">
+          <div><b>Waiting for the Owner.</b> The rate is below today's cost, so this quotation cannot be sent, printed or approved until the Owner allows it.</div>
+          {% for line in q.lines if line.id in below_cost %}<span class="block">· {{ line.product.name }}: {% if is_owner %}price ₹ {{ '{:,.2f}'.format(below_cost[line.id].price) }} against cost ₹ {{ '{:,.2f}'.format(below_cost[line.id].cost) }} <span class="opacity-75">({{ below_cost[line.id].note }})</span>{% else %}<b>−₹ {{ '{:,.2f}'.format(below_cost[line.id].cost - below_cost[line.id].price) }}</b> below cost{% endif %}</span>{% endfor %}
+          {% if is_owner %}
+          <form method="post" action="{{ url_for('quotations.quotations_approve_loss', quotation_id=q.id) }}" class="flex flex-wrap items-end gap-2 pt-1">
+            <div class="flex-1 min-w-[220px]"><label class="block text-[11.5px] font-bold uppercase mb-1" for="loss-note">Why is selling below cost accepted? *</label>
+              <input id="loss-note" name="note" type="text" maxlength="255" required minlength="3" class="w-full px-2.5 py-2 text-[13.5px] border border-slate-300 rounded bg-white text-ink" placeholder="e.g. big repeat customer, trial order"></div>
+            <button type="submit" class="px-4 py-2 text-[13.5px] font-semibold text-white bg-warning border border-warning rounded hover:opacity-90">Owner approve</button>
+          </form>
+          {% else %}
+          <div class="text-[12.5px]">You can still change the rate (Edit) or cancel the quotation. Raise the rate to today's cost or above and it goes back to Draft by itself.</div>
+          {% endif %}
+        </div>
+        {% elif below_cost %}
         <div id="cost-warning" class="rounded border border-warning-border bg-warning-bg text-warning px-3 py-2 text-[13.5px]">
           <b>Price below cost.</b> The rate is lower than the last production cost of:
-          {% for line in q.lines if line.id in below_cost %}<span class="block">· {{ line.product.name }}: price ₹ {{ '{:,.2f}'.format(below_cost[line.id].price) }} against cost ₹ {{ '{:,.2f}'.format(below_cost[line.id].cost) }} <span class="opacity-75">({{ below_cost[line.id].note }})</span></span>{% endfor %}
-          <span class="block mt-1 text-[12.5px]">You can still continue. The invoice of such an order waits for the Owner's approval.</span>
+          {% for line in q.lines if line.id in below_cost %}<span class="block">· {{ line.product.name }}: {% if is_owner %}price ₹ {{ '{:,.2f}'.format(below_cost[line.id].price) }} against cost ₹ {{ '{:,.2f}'.format(below_cost[line.id].cost) }} <span class="opacity-75">({{ below_cost[line.id].note }})</span>{% else %}<b>−₹ {{ '{:,.2f}'.format(below_cost[line.id].cost - below_cost[line.id].price) }}</b> below cost{% endif %}</span>{% endfor %}
+          <span class="block mt-1 text-[12.5px]">{% if q.loss_approved_by %}The Owner ({{ actor_name(q.loss_approved_by) }}) allowed this: {{ q.loss_note }}. {% endif %}The invoice of such an order also waits for the Owner's approval.</span>
         </div>
         {% endif %}
 

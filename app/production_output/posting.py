@@ -5,7 +5,7 @@
 from app.extensions import db
 from app.inventory.money import q2, q4, value_for_out
 from app.inventory.posting import InventoryError, add_movement, balance, next_lot_code, reverse_document, rm_warehouse_of, wip_warehouse_for
-from app.models import FGBatch, FGMovement, StockLot, StockMovement, Warehouse
+from app.models import FGBatch, FGMovement, ReviewStockItem, StockLot, StockMovement, Warehouse
 
 
 def wip_lines(order):
@@ -120,26 +120,56 @@ def post_output(output, order, rack_id=None):
         total_value += value
     scrap_warehouse = _warehouse(branch_id, "SCRAP") if output.scrap_qty > 0 else None
     output.total_value = q2(total_value)
-    output.unit_cost = round(total_value / output.good_qty, 4) if output.good_qty else 0
+    denom_qty = (output.good_qty or 0) + (output.review_qty or 0)
+    output.unit_cost = round(total_value / denom_qty, 4) if denom_qty else 0
+
+    # Total material value Good + Review dono ki hai, isliye Good ke FG movement me sirf uska hissa jaata hai (baaki Review Stock ke Approve / Divert par book hota hai)
+    good_value = q2(output.total_value * (output.good_qty or 0) / denom_qty) if denom_qty else 0
 
     own_rm = order.product.output_rm if order.product else None
+    fg_warehouse = None if own_rm is not None else _warehouse(branch_id, "FG")
     if own_rm is not None:
         # In-house product (jaise Flux): Good maal FG me nahi, us Raw Material ke naye lot me store (RM) warehouse me. Wahan se wire ke order me issue hota hai.
-        store = _warehouse(branch_id, "RM")
-        lot = StockLot(lot_code=next_lot_code(), grn_line_id=None, source="OWN", raw_material_id=own_rm.id, unit_id=own_rm.base_unit_id,
-                       vendor_batch_no=output.batch_no)
-        db.session.add(lot)
-        db.session.flush()
-        add_movement(lot, store, output.output_date, "OWN_IN", output.good_qty, output.total_value, "OWNMADE", output.id, output.output_no, "1",
-                     note=f"Made in house: {order.prod_no}")
-    else:
-        fg_warehouse = _warehouse(branch_id, "FG")
+        if output.good_qty > 0:
+            store = _warehouse(branch_id, "RM")
+            lot = StockLot(lot_code=next_lot_code(), grn_line_id=None, source="OWN", raw_material_id=own_rm.id, unit_id=own_rm.base_unit_id,
+                           vendor_batch_no=output.batch_no)
+            db.session.add(lot)
+            db.session.flush()
+            add_movement(lot, store, output.output_date, "OWN_IN", output.good_qty, good_value, "OWNMADE", output.id, output.output_no, "1",
+                         note=f"Made in house: {order.prod_no}")
+    elif output.good_qty > 0:
         batch = FGBatch(batch_no=output.batch_no, kind="FG", product_id=order.product_id, production_order_id=order.id, output=output,
                         mfg_date=output.output_date, unit_cost=output.unit_cost, rack_id=rack_id)
         db.session.add(batch)
         db.session.flush()
         db.session.add(FGMovement(batch_id=batch.id, warehouse_id=fg_warehouse.id, movement_date=output.output_date, movement_type="OUTPUT_IN",
-                                  qty=q4(output.good_qty), value=output.total_value, ref_type="OUTPUT", ref_id=output.id, ref_no=output.output_no))
+                                  qty=q4(output.good_qty), value=good_value, ref_type="OUTPUT", ref_id=output.id, ref_no=output.output_no))
+
+    # Point 3 (client meeting 3): Review (Hold) qty alag Review Stock table me jaati hai (dispatch ke liye seedha FG me nahi)
+    if (output.review_qty or 0) > 0:
+        from app.routing.pcs import kg_per_piece, pcs_start_stage
+        start = pcs_start_stage(order)
+        uw = (kg_per_piece(order, start) or (order.unit_weight or 1)) if start is not None else (order.unit_weight or 1)
+        yr = output.output_date.year
+        rev_count = ReviewStockItem.query.filter(ReviewStockItem.review_no.like(f"REV-{yr}-%")).count()
+        rev_no = f"REV-{yr}-{rev_count + 1:03d}"
+        while ReviewStockItem.query.filter_by(review_no=rev_no).first() is not None:
+            rev_count += 1
+            rev_no = f"REV-{yr}-{rev_count + 1:03d}"
+        db.session.add(ReviewStockItem(
+            review_no=rev_no,
+            production_output=output,
+            production_order=order,
+            product_id=order.product_id,
+            fg_warehouse_id=fg_warehouse.id if fg_warehouse is not None else None,
+            qty=q4(output.review_qty),
+            remaining_qty=q4(output.review_qty),
+            unit_weight=round(uw, 4),
+            status="Open",
+            note=output.remarks or None,
+            created_by_id=output.created_by_id,
+        ))
     if scrap_warehouse is not None:
         scrap_batch = FGBatch(batch_no=output.batch_no + "-S", kind="SCRAP", product_id=order.product_id, production_order_id=order.id, output=output,
                               mfg_date=output.output_date, unit_cost=0)
@@ -156,6 +186,10 @@ def cancel_output(output):
         qty_now, _value = balance(move.lot_id, move.warehouse_id)
         if qty_now + 0.00005 < move.qty:
             raise InventoryError(f"Cannot cancel: some of {move.lot.lot_code} ({move.raw_material.name}) has already been issued to an order.")
+    # Review Stock par agar koi action (Approve / Divert / Recycle) ho chuka hai to output cancel nahi hoga
+    for r_item in output.review_items:
+        if r_item.actions:
+            raise InventoryError(f"Cannot cancel: {r_item.review_no} in Review Stock already has actions taken.")
     # Pehle jaanch: FG / Scrap batch ka maal abhi pura maujood ho (kisi ne nahi nikala)
     for batch in output.batches:
         booked = sum(m.qty for m in batch.movements if m.movement_type == "OUTPUT_IN" and m.reverses_movement_id is None)
@@ -164,6 +198,9 @@ def cancel_output(output):
             raise InventoryError(f"Cannot cancel: some of batch {batch.batch_no} has already been used or sent out.")
     reverse_document("OUTPUT", output.id, "Reversal: production output cancelled")          # RM WIP me wapas
     reverse_document("OWNMADE", output.id, "Reversal: production output cancelled")         # in-house maal ka lot wapas
+    for r_item in output.review_items:
+        r_item.status = "Cancelled"
+        r_item.remaining_qty = 0
     for batch in output.batches:
         for move in list(batch.movements):
             if move.reverses_movement_id is not None or move.ref_type != "OUTPUT":

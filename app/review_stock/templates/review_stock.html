@@ -1,0 +1,409 @@
+{% extends "base.html" %}
+{% block title %}Review stock · Nrupex ERP{% endblock %}
+
+{% block page_css %}
+<style>
+  .rs-kpi {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+    padding: 13px 16px; display: flex; flex-direction: column; gap: 3px;
+    box-shadow: 0 1px 2px rgba(11,18,32,.04);
+  }
+  .rs-kpi .k { font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-faint); }
+  .rs-kpi .v { font-size: 25px; font-weight: 700; line-height: 1.15; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .rs-kpi .h { font-size: 12px; color: var(--ink-faint); }
+  .rs-kpi.warn { background: var(--warning-bg); border-color: var(--warning-border); }
+  .rs-kpi.warn .v { color: var(--warning); }
+
+  .rs-tabs { display: inline-flex; padding: 3px; gap: 2px; background: #E7ECF4; border-radius: 9px; }
+  .rs-tabs a { padding: 6px 14px; font-size: 13px; font-weight: 600; color: var(--ink-muted); border-radius: 7px; text-decoration: none; white-space: nowrap; }
+  .rs-tabs a.on { background: var(--surface); color: var(--accent-text); box-shadow: 0 1px 2px rgba(11,18,32,.12); }
+  .rs-tabs a span { font-weight: 500; color: var(--ink-faint); margin-left: 4px; font-size: 12px; }
+
+  .rs-table { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width: 960px; }
+  .rs-table thead th {
+    position: sticky; top: 0; z-index: 5; background: var(--surface-3); color: var(--ink-muted);
+    font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em;
+    padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap;
+  }
+  .rs-table tbody td { padding: 11px 12px; border-bottom: 1px solid var(--line-soft); vertical-align: middle; }
+  .rs-table .r { text-align: right; font-variant-numeric: tabular-nums; }
+  .rs-table tbody tr:hover td { background: #F4F7FC; }
+
+  .rs-chip { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; padding: 2px 9px; border-radius: 999px; border: 1px solid; white-space: nowrap; }
+  .rs-chip i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; display: inline-block; }
+  .rs-chip.ok { background: var(--success-bg); color: var(--success); border-color: var(--success-border); }
+  .rs-chip.divert { background: var(--accent-soft); color: var(--accent-text); border-color: var(--accent-border); }
+  .rs-chip.recycle { background: var(--warning-bg); color: var(--warning); border-color: var(--warning-border); }
+
+  .rs-btn {
+    display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px;
+    font-size: 12px; font-weight: 600; border-radius: 7px; border: 1px solid; cursor: pointer; white-space: nowrap;
+  }
+  .rs-btn.ok { background: var(--success-bg); color: var(--success); border-color: var(--success-border); }
+  .rs-btn.ok:hover { background: var(--success); color: #fff; border-color: var(--success); }
+  .rs-btn.divert { background: var(--accent-soft); color: var(--accent-text); border-color: var(--accent-border); }
+  .rs-btn.divert:hover { background: var(--accent); color: #fff; border-color: var(--accent-dark); }
+  .rs-btn.recycle { background: var(--warning-bg); color: var(--warning); border-color: var(--warning-border); }
+  .rs-btn.recycle:hover { background: var(--warning); color: #fff; border-color: var(--warning); }
+
+  .rs-input { width: 100%; padding: 7px 10px; font-size: 13.5px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); }
+  .rs-label { display: block; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-faint); margin-bottom: 4px; }
+  #rs-modal.hidden { display: none; }
+  #rs-modal { display: flex; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="shrink-0 flex flex-wrap items-start justify-between gap-3">
+  <div>
+    <div class="text-[12px] text-ink-faint font-medium">Inventory / Review stock</div>
+    <div class="flex flex-wrap items-center gap-2.5 mt-0.5">
+      <h1 class="text-[22px] font-bold text-ink leading-tight">Review stock (Hold)</h1>
+      <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold bg-warning-bg text-warning border border-warning-border">
+        Not sellable until cleared
+      </span>
+    </div>
+    <p class="text-[12.5px] text-ink-faint mt-0.5">Output held for review after production. Clear items by approving into finished goods, diverting to smaller spools, or sending back to Melting.</p>
+  </div>
+  {% if can_do('production_output.production_output_list', 'GET') %}
+  <a href="{{ url_for('production_output.production_output_list') }}" class="px-3 py-1.5 text-[13px] font-semibold border border-slate-300 bg-white rounded-lg hover:bg-mist">
+    Open Production output &rarr;
+  </a>
+  {% endif %}
+</div>
+
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
+  <div class="rs-kpi {{ 'warn' if kpi.total_kg > 0 else '' }}">
+    <span class="k">Total on hold (KG)</span>
+    <span class="v">{{ '%g'|format(kpi.total_kg) }} KG</span>
+    <span class="h">{{ 'Clear before planning new batches' if kpi.total_kg >= 200 else 'Weight held across open orders' }}</span>
+  </div>
+  <div class="rs-kpi">
+    <span class="k">Total on hold (Units)</span>
+    <span class="v text-[21px]">{{ kpi.unit_text }}</span>
+    <span class="h">remaining across held batches</span>
+  </div>
+  <div class="rs-kpi">
+    <span class="k">Orders in review</span>
+    <span class="v">{{ kpi.open_count }}</span>
+    <span class="h">open hold batches</span>
+  </div>
+  <div class="rs-kpi">
+    <span class="k">Actions resolved</span>
+    <span class="v">{{ kpi.actions_count }}</span>
+    <span class="h">{{ '%g'|format(kpi.cleared_kg) }} KG cleared in total</span>
+  </div>
+</div>
+
+<div class="flex-1 flex flex-col min-h-0 bg-white border border-slate-300 rounded-xl shadow-sm overflow-hidden">
+  <div class="px-3.5 py-2.5 border-b border-slate-200 bg-mist flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+    <div class="rs-tabs">
+      <a href="{{ url_for('review_stock.review_stock_list', tab='open') }}" class="{{ 'on' if tab == 'open' else '' }}">Open review stock<span>{{ kpi.open_count }}</span></a>
+      <a href="{{ url_for('review_stock.review_stock_list', tab='history') }}" class="{{ 'on' if tab == 'history' else '' }}">Action history<span>{{ actions|length }}</span></a>
+    </div>
+    <div class="relative">
+      <svg class="w-4 h-4 text-ink-faint absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35m1.85-5.15a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+      <input id="rs-search" type="search" placeholder="Search review #, order, product…" autocomplete="off" class="rs-input pl-8 w-60 py-1.5 text-[13px]" />
+    </div>
+  </div>
+
+  {% if tab == 'open' %}
+  <div class="flex-1 overflow-auto min-h-0">
+    <table class="rs-table" id="rs-open-table">
+      <thead>
+        <tr>
+          <th>Review #</th>
+          <th>Order &amp; Batch</th>
+          <th>Product</th>
+          <th class="r">Held qty</th>
+          <th class="r">Remaining</th>
+          <th class="r">Weight (KG)</th>
+          <th class="r">Resolve</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for r in item_rows %}
+      {% set it = r.item %}
+        <tr class="rs-row" data-search="{{ (it.review_no ~ ' ' ~ (it.production_order.prod_no if it.production_order else '') ~ ' ' ~ (it.product.name if it.product else '') ~ ' ' ~ (it.production_output.batch_no if it.production_output else ''))|lower }}">
+          <td>
+            <div class="font-mono font-bold text-ink">{{ it.review_no }}</div>
+            <div class="text-[12px] text-ink-faint">{{ it.production_output.output_date.strftime('%d %b %Y') if it.production_output else '' }}</div>
+          </td>
+          <td>
+            <div class="font-mono font-semibold text-ink">{{ it.production_order.prod_no if it.production_order else '—' }}</div>
+            <div class="text-[12px] text-ink-faint font-mono">{{ it.production_output.batch_no if it.production_output else '' }}</div>
+          </td>
+          <td>
+            <div class="font-semibold text-ink">{{ it.product.name if it.product else '—' }}</div>
+            {% if it.note %}<div class="text-[12px] text-ink-faint">{{ it.note }}</div>{% endif %}
+          </td>
+          <td class="r text-ink-muted">{{ '%g'|format(it.qty) }} {{ it.unit_code }}</td>
+          <td class="r font-bold text-warning">{{ '%g'|format(it.remaining_qty) }} {{ it.unit_code }}</td>
+          <td class="r font-semibold text-ink">{{ '%g'|format(it.remaining_kg) }} KG</td>
+          <td class="r">
+            {% if can_edit('review_stock') %}
+            <div class="inline-flex flex-wrap justify-end gap-1.5">
+              <button type="button" class="rs-btn ok rs-act" data-mode="approve" data-item='{{ r.payload|tojson }}'>Approve OK</button>
+              <button type="button" class="rs-btn divert rs-act" data-mode="divert" data-item='{{ r.payload|tojson }}'>Divert spool</button>
+              <button type="button" class="rs-btn recycle rs-act" data-mode="recycle" data-item='{{ r.payload|tojson }}'>Re-cycle</button>
+            </div>
+            {% else %}
+            <span class="text-[12px] text-ink-faint">View only</span>
+            {% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr>
+          <td colspan="7" class="py-14 text-center">
+            <div class="text-[15px] font-bold text-ink">Review stock is empty</div>
+            <div class="text-[13px] text-ink-faint mt-1">When production output is recorded with a Review (Hold) quantity, it appears here order-wise.</div>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="flex-1 overflow-auto min-h-0">
+    <table class="rs-table" id="rs-hist-table">
+      <thead>
+        <tr>
+          <th>When</th>
+          <th>Review #</th>
+          <th>Order / Product</th>
+          <th>Action</th>
+          <th class="r">Cleared</th>
+          <th>Outcome / Batch</th>
+          <th>By &amp; Note</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for a in actions %}
+        <tr class="rs-row" data-search="{{ (a.item.review_no ~ ' ' ~ (a.item.production_order.prod_no if a.item.production_order else '') ~ ' ' ~ (a.item.product.name if a.item.product else '') ~ ' ' ~ (a.target_batch_no or '') ~ ' ' ~ a.action_type)|lower }}">
+          <td class="text-[12.5px] text-ink-muted whitespace-nowrap">{{ a.acted_at|ist }}</td>
+          <td class="font-mono font-bold text-ink">{{ a.item.review_no }}</td>
+          <td>
+            <div class="font-mono text-[12.5px] font-semibold">{{ a.item.production_order.prod_no if a.item.production_order else '—' }}</div>
+            <div class="text-[12px] text-ink-faint">{{ a.item.product.name if a.item.product else '—' }}</div>
+          </td>
+          <td>
+            {% if a.action_type == 'APPROVE' %}<span class="rs-chip ok"><i></i>Approved OK</span>
+            {% elif a.action_type == 'DIVERT' %}<span class="rs-chip divert"><i></i>Diverted spool</span>
+            {% else %}<span class="rs-chip recycle"><i></i>Re-cycled to Melting</span>{% endif %}
+          </td>
+          <td class="r">
+            <div class="font-semibold text-ink">{{ '%g'|format(a.qty) }} {{ a.item.unit_code }}</div>
+            <div class="text-[11.5px] text-ink-faint">{{ '%g'|format(a.kg) }} KG</div>
+          </td>
+          <td>
+            {% if a.action_type == 'DIVERT' and a.target_product %}
+              <div class="font-semibold text-ink">{{ '%g'|format(a.target_qty or 0) }} {{ a.target_product.base_unit.code if a.target_product.base_unit else '' }} · {{ a.target_product.name }}</div>
+            {% elif a.action_type == 'RECYCLE' %}
+              <div class="text-ink-soft">Sent to Scrap / Re-melt yard</div>
+            {% else %}
+              <div class="text-ink-soft">Moved to Finished Goods</div>
+            {% endif %}
+            {% if a.target_batch_no %}<div class="text-[12px] font-mono text-ink-faint">{{ a.target_batch_no }}</div>{% endif %}
+          </td>
+          <td>
+            <div class="text-[12.5px] text-ink">{{ a.acted_by.full_name if a.acted_by else '—' }}</div>
+            {% if a.note %}<div class="text-[12px] text-ink-faint">{{ a.note }}</div>{% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="7" class="py-12 text-center text-ink-faint">No review stock actions recorded yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block modals %}
+{% if can_edit('review_stock') %}
+<div id="rs-modal" class="hidden fixed inset-0 z-50 items-center justify-center p-4" aria-hidden="true">
+  <div id="rs-backdrop" class="absolute inset-0 bg-ink/40"></div>
+  <form id="rs-form" method="post" action="" class="relative w-full max-w-lg bg-white rounded-xl shadow-2xl border border-slate-200 overflow-hidden">
+    <div class="px-5 py-3.5 border-b border-slate-200 bg-mist flex items-start justify-between gap-3">
+      <div>
+        <h2 id="rs-m-title" class="text-[17px] font-bold text-ink">Resolve review stock</h2>
+        <p id="rs-m-sub" class="text-[12.5px] text-ink-faint mt-0.5">—</p>
+      </div>
+      <button type="button" id="rs-close" class="w-8 h-8 text-ink-faint hover:bg-white rounded-lg text-xl flex items-center justify-center" aria-label="Close">&times;</button>
+    </div>
+    <div class="p-5 space-y-3.5">
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="rs-label" for="rs-qty">Quantity from review *</label>
+          <input id="rs-qty" name="qty" type="number" step="any" min="0.0001" required class="rs-input" />
+          <p id="rs-qty-help" class="text-[12px] text-ink-faint mt-1"></p>
+        </div>
+        <div id="rs-rack-wrap">
+          <label class="rs-label" for="rs-rack">FG Rack (optional)</label>
+          <select id="rs-rack" name="rack_id" class="rs-input"><option value="">No rack</option></select>
+        </div>
+      </div>
+
+      <div id="rs-divert-wrap" class="hidden space-y-3 p-3 rounded-lg bg-accent-soft/50 border border-accent-border">
+        <div>
+          <label class="rs-label" for="rs-target-prod">Target smaller spool / product *</label>
+          <select id="rs-target-prod" name="target_product_id" class="rs-input">
+            <option value="">Select product…</option>
+            {% for p in divert_products %}
+            <option value="{{ p.id }}" data-weight="{{ p.unit_weight }}" data-unit="{{ p.unit }}" data-decimal="{{ 1 if p.allow_decimal else 0 }}">{{ p.name }} ({{ p.code }}{% if p.unit %} · {{ '%g'|format(p.unit_weight) }} KG/{{ p.unit }}{% endif %})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="rs-label" for="rs-target-qty">Target quantity produced *</label>
+          <input id="rs-target-qty" name="target_qty" type="number" step="any" min="0.0001" class="rs-input" />
+          <p id="rs-target-help" class="text-[12px] text-ink-muted mt-1">Auto-estimated from weight; adjust to actual spool count.</p>
+        </div>
+      </div>
+
+      <div>
+        <label class="rs-label" for="rs-note">Remarks / Reason</label>
+        <input id="rs-note" name="note" type="text" maxlength="255" class="rs-input" placeholder="Optional note…" />
+      </div>
+    </div>
+    <div class="px-5 py-3 border-t border-slate-200 bg-mist/60 flex justify-end gap-2">
+      <button type="button" id="rs-cancel" class="px-3.5 py-1.5 text-[13px] font-semibold border border-slate-300 bg-white rounded-lg hover:bg-mist">Cancel</button>
+      <button type="submit" id="rs-submit" class="px-4 py-1.5 text-[13px] font-semibold text-white bg-accent border border-accent-dark rounded-lg hover:bg-accent-dark">Confirm</button>
+    </div>
+  </form>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block page_js %}
+<script>
+(function () {
+  var searchEl = document.getElementById('rs-search');
+  if (searchEl) {
+    searchEl.addEventListener('input', function () {
+      var q = searchEl.value.trim().toLowerCase();
+      document.querySelectorAll('.rs-row').forEach(function (tr) {
+        var hay = tr.getAttribute('data-search') || '';
+        tr.classList.toggle('hidden', !!q && hay.indexOf(q) === -1);
+      });
+    });
+  }
+
+  {% if can_edit('review_stock') %}
+  var modal = document.getElementById('rs-modal');
+  var form = document.getElementById('rs-form');
+  var mTitle = document.getElementById('rs-m-title');
+  var mSub = document.getElementById('rs-m-sub');
+  var qtyEl = document.getElementById('rs-qty');
+  var qtyHelp = document.getElementById('rs-qty-help');
+  var rackWrap = document.getElementById('rs-rack-wrap');
+  var rackEl = document.getElementById('rs-rack');
+  var divertWrap = document.getElementById('rs-divert-wrap');
+  var targetProdEl = document.getElementById('rs-target-prod');
+  var targetQtyEl = document.getElementById('rs-target-qty');
+  var targetHelp = document.getElementById('rs-target-help');
+  var submitBtn = document.getElementById('rs-submit');
+  var activeItem = null;
+  var activeMode = '';
+
+  function updateWeightHint() {
+    if (!activeItem) return;
+    var q = parseFloat(qtyEl.value) || 0;
+    var kg = Math.round(q * activeItem.unit_weight * 1000) / 1000;
+    qtyHelp.textContent = 'Max ' + activeItem.remaining_qty + ' ' + activeItem.unit + ' (' + kg + ' KG)';
+    if (activeMode === 'divert') {
+      var opt = targetProdEl.options[targetProdEl.selectedIndex];
+      var tw = opt ? (parseFloat(opt.getAttribute('data-weight')) || 1) : 1;
+      var tu = opt ? (opt.getAttribute('data-unit') || 'unit') : 'unit';
+      var allowTargetDec = opt ? (opt.getAttribute('data-decimal') !== '0') : true;
+      targetQtyEl.step = allowTargetDec ? 'any' : '1';
+      targetQtyEl.min = allowTargetDec ? '0.0001' : '1';
+      if (targetProdEl.value && q > 0) {
+        var est = allowTargetDec ? Math.floor((kg / tw) * 100) / 100 : Math.floor(kg / tw);
+        if (!targetQtyEl.dataset.touched) targetQtyEl.value = est > 0 ? est : '';
+        var usedQty = parseFloat(targetQtyEl.value) || 0;
+        var usedKg = Math.round(usedQty * tw * 1000) / 1000;
+        var leftKg = Math.round((kg - usedKg) * 1000) / 1000;
+        if (leftKg < -0.05) {
+          targetHelp.style.color = '#B42318';
+          targetHelp.textContent = usedQty + ' ' + tu + ' needs ' + usedKg + ' KG, which is more than ' + kg + ' KG available.';
+        } else {
+          targetHelp.style.color = '';
+          targetHelp.textContent = kg + ' KG ÷ ' + tw + ' KG/' + tu + ' = ' + usedQty + ' ' + tu + ' (' + usedKg + ' KG)' + (leftKg > 0.0005 ? ' + ' + leftKg + ' KG trim → Scrap yard' : '');
+        }
+      }
+    }
+  }
+
+  function openAction(btn) {
+    activeItem = JSON.parse(btn.getAttribute('data-item'));
+    activeMode = btn.getAttribute('data-mode');
+    qtyEl.value = activeItem.remaining_qty;
+    qtyEl.max = activeItem.remaining_qty;
+    qtyEl.step = activeItem.allow_decimal ? 'any' : '1';
+    qtyEl.min = activeItem.allow_decimal ? '0.0001' : '1';
+    targetQtyEl.dataset.touched = '';
+    targetQtyEl.value = '';
+    targetProdEl.value = '';
+    document.getElementById('rs-note').value = '';
+
+    rackEl.innerHTML = '<option value="">No rack</option>' + (activeItem.racks || []).map(function (r) {
+      return '<option value="' + r.id + '">' + r.name + '</option>';
+    }).join('');
+
+    mSub.textContent = activeItem.review_no + ' · ' + activeItem.prod_no + ' · ' + activeItem.product;
+    if (activeMode === 'approve') {
+      mTitle.textContent = 'Re-check & Approve (OK)';
+      form.action = '/review_stock/' + activeItem.id + '/approve';
+      rackWrap.classList.remove('hidden');
+      divertWrap.classList.add('hidden');
+      targetProdEl.required = false;
+      targetQtyEl.required = false;
+      submitBtn.textContent = 'Approve to FG stock';
+    } else if (activeMode === 'divert') {
+      mTitle.textContent = 'Divert to smaller spool';
+      form.action = '/review_stock/' + activeItem.id + '/divert';
+      rackWrap.classList.remove('hidden');
+      divertWrap.classList.remove('hidden');
+      targetProdEl.required = true;
+      targetQtyEl.required = true;
+      submitBtn.textContent = 'Divert to FG stock';
+    } else {
+      mTitle.textContent = 'Re-cycle to Melting';
+      form.action = '/review_stock/' + activeItem.id + '/recycle';
+      rackWrap.classList.add('hidden');
+      divertWrap.classList.add('hidden');
+      targetProdEl.required = false;
+      targetQtyEl.required = false;
+      submitBtn.textContent = 'Send to Melting / Scrap';
+    }
+    updateWeightHint();
+    modal.classList.remove('hidden');
+    modal.setAttribute('aria-hidden', 'false');
+  }
+
+  function closeModal() {
+    modal.classList.add('hidden');
+    modal.setAttribute('aria-hidden', 'true');
+  }
+
+  document.querySelectorAll('.rs-act').forEach(function (b) {
+    b.addEventListener('click', function () { openAction(b); });
+  });
+  qtyEl.addEventListener('input', updateWeightHint);
+  targetProdEl.addEventListener('change', function () {
+    targetQtyEl.dataset.touched = '';
+    updateWeightHint();
+  });
+  targetQtyEl.addEventListener('input', function () { targetQtyEl.dataset.touched = '1'; });
+  ['rs-close', 'rs-cancel', 'rs-backdrop'].forEach(function (id) {
+    document.getElementById(id).addEventListener('click', closeModal);
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !modal.classList.contains('hidden')) closeModal();
+  });
+  {% endif %}
+})();
+</script>
+{% endblock %}

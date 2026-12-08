@@ -48,9 +48,15 @@
         {% endif %}
       </div>
 
+      {# Point 7: fixed cost per KG badhi ho to naye quotation me jodne ki yaad #}
+      {% set ca = cost_alert() %}
+      {% if ca %}
+      <div class="shrink-0 border border-amber-300 bg-amber-50 text-amber-900 rounded-lg px-3.5 py-2.5 text-[13.5px]" role="alert"><b>Cost increase:</b> {{ ca.text }}</div>
+      {% endif %}
+
       <div class="flex-1 flex flex-col min-h-0 bg-white border border-slate-300 rounded-lg shadow-sm overflow-hidden">
         <div class="flex items-end gap-1 px-3.5 pt-1.5 border-b border-slate-200 bg-white shrink-0">
-          {% for key, label in (('open', 'Open'), ('approved', 'Approved'), ('ordered', 'Ordered'), ('closed', 'Rejected / Cancelled')) %}
+          {% for key, label in (('open', 'Open'), ('waiting', 'Waiting for Owner'), ('approved', 'Approved'), ('ordered', 'Ordered'), ('closed', 'Rejected / Cancelled')) %}
           <a href="{{ url_for('quotations.quotations_list', tab=key) }}"
             class="px-3 py-2 -mb-px text-[13.5px] border-b-2 {% if tab == key %}border-accent text-accent-text font-semibold{% else %}border-transparent text-ink-faint hover:text-ink{% endif %}">
             {{ label }} <span class="tabular-nums">({{ counts[key] }})</span>
@@ -115,6 +121,7 @@
             <p class="font-semibold text-ink text-[15px]">
               {% if quotations %}No quotation matches your search.
               {% elif tab == 'open' %}No open quotations
+              {% elif tab == 'waiting' %}No quotations waiting for the Owner
               {% elif tab == 'approved' %}No approved quotations waiting
               {% elif tab == 'ordered' %}No finalized orders yet
               {% else %}Nothing rejected or cancelled{% endif %}

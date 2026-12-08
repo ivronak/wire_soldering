@@ -55,6 +55,7 @@ _PAGES = [
     ("stock_adjustments", "Stock adjustment", "Inventory", None, "stock_adjustments.stock_adjustments_list"),
     ("valuation", "Stock valuation", "Inventory", None, "inventory.stock_valuation"),
     ("finished_goods", "Finished goods", "Inventory", None, "production_output.finished_goods_list"),
+    ("review_stock", "Review stock", "Inventory", None, "review_stock.review_stock_list"),
 
     ("production_orders", "Production order", "Manufacturing", None, "production_orders.production_orders_list"),
     ("production_planning", "Production planning", "Manufacturing", None, "production_planning.production_planning_page"),
@@ -64,6 +65,7 @@ _PAGES = [
     ("production_output", "Production output", "Manufacturing", None, "production_output.production_output_list"),
     ("scrap", "Scrap / waste", "Manufacturing", None, "scrap.scrap_list"),
     ("variance", "Consumption variance", "Manufacturing", None, "variance.variance_list"),
+    ("performance_sheet", "Performance sheet", "Manufacturing", None, "performance_sheet.sheet_page"),
     ("costing", "Costing", "Manufacturing", None, "costing.costing_page"),
     # Accounts module (A1): abhi sirf Chart of accounts (dekhna). Vouchers / reports aage ke steps me jodenge.
     ("chart_of_accounts", "Chart of accounts", "Accounts", None, "accounts.chart_page"),
@@ -82,6 +84,8 @@ _ADMIN_PAGES = [
     ("roles", "Roles", ADMIN_MODULE, None, "admin_roles.roles_list"),
     ("admin_access", "Admin access", ADMIN_MODULE, None, "admin_access.access_page"),
     ("audit_log", "Audit log", ADMIN_MODULE, None, "admin_audit.audit_page"),
+    # Point 13a (1 Dec changes): har user ne kitna data entry kiya — Admin/Developer, Staff ko role se diya ja sakta hai (users/roles jaisa)
+    ("performance", "User performance", ADMIN_MODULE, None, "admin_performance.performance_page"),
 ]
 DEVELOPER_ONLY_KEYS = {"admin_access", "audit_log"}
 
@@ -89,6 +93,8 @@ DEVELOPER_ONLY_KEYS = {"admin_access", "audit_log"}
 # Abhi sirf ek: stock adjustment ka Approve (user ka faisla 23 Nov: sirf Admin / Developer ke paas, kisi starter role me nahi).
 _SPECIALS = [
     ("stock_adjustments.approve", "Approve stock adjustments", "Inventory", "stock_adjustments"),
+    # Point 9: aaj ki cost se kam rate wali quotation sirf Owner (Admin / Developer) approve kare; starter roles ko nahi milti
+    ("quotations.approve_loss", "Approve below-cost quotations", "Sales", "quotations"),
 ]
 
 

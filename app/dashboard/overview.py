@@ -361,6 +361,16 @@ def build_overview(user, period="month"):
     if data["machines"] and data["machines"]["down"]:
         attention.append(_attention("warn", "Machine", "%s unavailable (breakdown, maintenance or off)" % _plural(data["machines"]["down"], "machine"),
                                     data["machines"]["url"], "Open machine board"))
+    if can("dashboard") or can("routing"):
+        from app.production_orders.scheduler import now_ist
+        from app.routing.handoff import hot_metal_alerts
+        for ha in hot_metal_alerts(now=now_ist()):
+            level = "bad" if (ha["over"] or ha["wait_min"] >= 60) else "warn"
+            state_note = "Melting approved" if ha["approved"] else "Lab QC pending"
+            text = "%s (%s): Hot metal waiting for %s for %s (%s)" % (
+                ha["line_name"], ha["prod_no"], ha["next_stage"], ha["wait_text"], state_note)
+            target_url = url_for("dashboard.dashboard_page", tab="board") if can("dashboard") else url_for("routing.routing_list")
+            attention.append(_attention(level, "Hot metal", text, target_url, "Open machine board"))
     data["orders"] = None
     if can("production_orders"):
         data["orders"], late = _orders_panel(today)
@@ -371,6 +381,12 @@ def build_overview(user, period="month"):
         data["pipeline"] = _pipeline_panel()
         for step in data["pipeline"]:
             step["url"] = url_for(step["endpoint"])
+        # Point 9: aaj ki cost se kam rate wali quotation Owner ke approval ke liye ruki hai
+        from app.models import Quotation
+        q_waiting = Quotation.query.filter(Quotation.is_deleted == False, Quotation.status == "Waiting approval").count()      # noqa: E712
+        if q_waiting:
+            attention.append(_attention("warn", "Approval", "%s below cost waiting for the Owner" % _plural(q_waiting, "quotation"),
+                                        url_for("quotations.quotations_list", tab="waiting"), "Open quotations"))
     data["top_customers"] = data["top_products"] = None
     if can("invoices"):
         data["top_customers"], data["top_products"] = _top_lists(start, end)
@@ -379,7 +395,28 @@ def build_overview(user, period="month"):
             attention.append(_attention("warn", "Approval", "%s below cost waiting for approval" % _plural(waiting, "invoice"),
                                         url_for("sales_invoices.invoices_list"), "Open invoices"))
 
+    # Point 7: fixed cost per KG pichhle mahine limit se zyada badhi to "naye quotation me jodo" (costing / quotations dekhne walon ko)
+    if can("costing") or can("quotations"):
+        from app.costing.alert import alert_text, cost_increase_alert
+        cost_alert = cost_increase_alert()
+        if cost_alert:
+            attention.append(_attention("warn", "Cost increase", alert_text(cost_alert),
+                                        url_for("costing.costing_page", tab="months") if can("costing") else url_for("quotations.quotations_list"),
+                                        "Open Costing" if can("costing") else "Open Quotations"))
+
     data["stock"] = _stock_panel() if can("valuation") else None
+    if can("review_stock") or can("production_planning") or can("production_output"):
+        from app.review_stock.routes import review_stock_summary
+        rs = review_stock_summary()
+        if rs["count"] > 0:
+            rs_level = "bad" if rs["total_kg"] >= 200 else "warn"
+            rs_url = url_for("review_stock.review_stock_list") if can("review_stock") else url_for("production_output.production_output_list")
+            attention.append(_attention(
+                rs_level, "Review stock",
+                "%g KG (%s) across %s in Review Stock — clear before planning new production" % (
+                    rs["total_kg"], rs["unit_text"], _plural(rs["count"], "order")),
+                rs_url, "Open Review Stock",
+            ))
     data["reorder"] = None
     if can("stock"):
         low = [row for row in stock_alerts()["rows"] if row["status"] != "over"]

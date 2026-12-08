@@ -1,0 +1,743 @@
+{% extends "base.html" %}
+{% block title %}Performance sheet · Nrupex ERP{% endblock %}
+
+{% block page_css %}
+<style>
+  .ps-kpi {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 13px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    box-shadow: 0 1px 2px rgba(11, 18, 32, .04);
+  }
+  .ps-kpi-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .ps-kpi .k { font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-faint); }
+  .ps-kpi .v { font-size: 25px; font-weight: 700; line-height: 1.15; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .ps-kpi .h { font-size: 12px; color: var(--ink-faint); }
+  .ps-kpi.bad { background: var(--stop-bg); border-color: var(--stop-border); }
+  .ps-kpi.bad .v { color: var(--stop); }
+  .ps-kpi.warn { background: var(--warning-bg); border-color: var(--warning-border); }
+  .ps-kpi.warn .v { color: var(--warning); }
+  .ps-kpi.good { background: #F3FAF6; border-color: var(--success-border); }
+  .ps-kpi.good .v { color: var(--success); }
+
+  .ps-prog-track { height: 6px; border-radius: 999px; background: var(--surface-3); overflow: hidden; margin-top: 2px; }
+  .ps-prog-fill { height: 100%; border-radius: 999px; background: var(--success); transition: width .25s ease; }
+
+  .ps-tabs { display: inline-flex; padding: 3px; gap: 2px; background: #E7ECF4; border-radius: 9px; }
+  .ps-tab-btn {
+    padding: 6px 14px; font-size: 13px; font-weight: 600; color: var(--ink-muted);
+    border-radius: 7px; border: 0; background: transparent; cursor: pointer; white-space: nowrap;
+    transition: background-color .12s, color .12s, box-shadow .12s;
+  }
+  .ps-tab-btn.on { background: var(--surface); color: var(--accent-text); box-shadow: 0 1px 2px rgba(11,18,32,.12); }
+  .ps-tab-btn span { font-weight: 500; color: var(--ink-faint); margin-left: 4px; font-size: 12px; }
+
+  .ps-pill {
+    font-size: 12.5px; font-weight: 600; padding: 5px 12px; border-radius: 999px;
+    border: 1px solid var(--line); color: var(--ink-muted); background: var(--surface);
+    cursor: pointer; white-space: nowrap; transition: all .12s;
+  }
+  .ps-pill:hover { background: var(--mist); color: var(--ink); }
+  .ps-pill.on { background: var(--accent-soft); color: var(--accent-text); border-color: var(--accent-border); }
+  .ps-pill span { font-weight: 500; opacity: .78; margin-left: 3px; }
+
+  .ps-input {
+    padding: 6px 10px; font-size: 13px; border: 1px solid var(--line-strong);
+    border-radius: 8px; background: var(--surface); color: var(--ink);
+  }
+  .ps-btn {
+    display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;
+    font-size: 13px; font-weight: 600; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--surface); color: var(--ink); cursor: pointer; text-decoration: none; white-space: nowrap;
+  }
+  .ps-btn:hover { background: var(--mist); }
+
+  .ps-table { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width: 1060px; }
+  .ps-table thead th {
+    position: sticky; top: 0; z-index: 5; background: var(--surface-3); color: var(--ink-muted);
+    font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em;
+    padding: 10px 10px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap;
+  }
+  .ps-table thead th.sortable { cursor: pointer; user-select: none; }
+  .ps-table thead th.sortable:hover { color: var(--ink); background: #DFE6F2; }
+  .ps-table tbody td { padding: 10px 10px; border-bottom: 1px solid var(--line-soft); vertical-align: middle; }
+  .ps-table .r { text-align: right; font-variant-numeric: tabular-nums; }
+  .ps-table tbody tr.ps-order-row { cursor: pointer; transition: background-color .1s; }
+  .ps-table tbody tr.ps-order-row:hover td { background: #F4F7FC; }
+  .ps-table tbody tr.ps-order-row.is-selected td { background: var(--accent-soft); }
+
+  .ps-chip {
+    display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600;
+    padding: 2px 9px; border-radius: 999px; border: 1px solid; white-space: nowrap;
+  }
+  .ps-chip i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; display: inline-block; }
+  .ps-chip.run { background: var(--accent-soft); color: var(--accent-text); border-color: var(--accent-border); }
+  .ps-chip.ok { background: var(--success-bg); color: var(--success); border-color: var(--success-border); }
+  .ps-chip.bad { background: var(--stop-bg); color: var(--stop); border-color: var(--stop-border); }
+  .ps-chip.warn { background: var(--warning-bg); color: var(--warning); border-color: var(--warning-border); }
+  .ps-chip.gone { background: var(--neutral-bg); color: var(--neutral); border-color: var(--neutral-border); }
+
+  .ps-diff-pill {
+    display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700;
+    padding: 2px 8px; border-radius: 6px; font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  .ps-diff-pill.over { background: var(--stop-bg); color: var(--stop); }
+  .ps-diff-pill.saved { background: var(--success-bg); color: var(--success); }
+  .ps-diff-pill.on_plan { background: var(--neutral-bg); color: var(--neutral); font-weight: 600; }
+
+  .ps-extra { color: var(--warning); font-weight: 700; }
+  .ps-zero { color: var(--ink-faint); }
+  .ps-meta { font-size: 12px; color: var(--ink-faint); }
+
+  /* Visual bar comparing worked + extra against planned */
+  .ps-bar-wrap { width: 120px; display: flex; flex-direction: column; gap: 3px; }
+  .ps-bar-track {
+    position: relative; height: 8px; background: var(--surface-3); border-radius: 999px;
+    overflow: hidden; display: flex;
+  }
+  .ps-bar-work { height: 100%; background: var(--accent); }
+  .ps-bar-work.over { background: var(--stop); }
+  .ps-bar-work.saved { background: var(--success); }
+  .ps-bar-extra { height: 100%; background: #F59E0B; }
+  .ps-bar-plan-line {
+    position: absolute; top: 0; bottom: 0; width: 2px; background: var(--ink); opacity: .55; z-index: 2;
+  }
+
+  .ps-person-badge {
+    display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 500;
+    padding: 2px 8px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--line-soft); color: var(--ink-soft);
+  }
+  .ps-avatar {
+    width: 28px; height: 28px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text);
+    border: 1px solid var(--accent-border); display: inline-flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700; flex-shrink: 0; text-transform: uppercase;
+  }
+
+  /* Slide-over drawer */
+  #ps-modal.hidden { display: none; }
+  #ps-modal { display: flex; }
+  .ps-drawer-box { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .ps-drawer-box h3 { font-size: 14.5px; font-weight: 700; color: var(--ink); margin: 0 0 2px; }
+  .ps-drawer-box .sub { font-size: 12px; color: var(--ink-faint); margin: 0 0 10px; }
+  .ps-mini-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .ps-mini-table th {
+    background: var(--surface-3); color: var(--ink-muted); font-size: 11px; font-weight: 700;
+    text-transform: uppercase; padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: left;
+  }
+  .ps-mini-table td { padding: 8px; border-bottom: 1px solid var(--line-soft); vertical-align: middle; }
+  .ps-mini-table tr:last-child td { border-bottom: 0; }
+  .ps-mini-table .r { text-align: right; font-variant-numeric: tabular-nums; }
+</style>
+{% endblock %}
+
+{% macro diff_badge(d, pct=None) %}
+  {% if d > tolerance %}
+    <span class="ps-diff-pill over">+{{ '%.2f'|format(d) }} h{% if pct is not none %} (+{{ '%g'|format(pct) }}%){% endif %}</span>
+  {% elif d < -tolerance %}
+    <span class="ps-diff-pill saved">{{ '%.2f'|format(d) }} h{% if pct is not none %} ({{ '%g'|format(pct) }}%){% endif %}</span>
+  {% else %}
+    <span class="ps-diff-pill on_plan">On plan</span>
+  {% endif %}
+{% endmacro %}
+
+{% block content %}
+{# Header & primary server filters #}
+<div class="shrink-0 flex flex-wrap items-start justify-between gap-3">
+  <div>
+    <div class="text-[12px] text-ink-faint font-medium">Manufacturing / Performance sheet</div>
+    <div class="flex flex-wrap items-center gap-2.5 mt-0.5">
+      <h1 class="text-[22px] font-bold text-ink leading-tight">Performance sheet</h1>
+      <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold bg-info-bg text-info border border-info-border"
+            title="Expected counts finished stages only. Hold time is excluded. Correction time counts after Complete correction.">
+        Total = Worked + Melting correction
+      </span>
+    </div>
+    <p class="text-[12.5px] text-ink-faint mt-0.5">Compare planned stage hours against actual time worked and Melting lab corrections. Click any order row for stage-by-stage breakdown.</p>
+  </div>
+
+  <form method="get" class="flex flex-wrap items-end gap-2 bg-white border border-slate-300 rounded-xl px-3 py-2 shadow-sm">
+    <div>
+      <label for="ps-name" class="block text-[11px] font-bold uppercase tracking-wide text-ink-faint mb-0.5">Operator / In-charge</label>
+      <select id="ps-name" name="name" class="ps-input min-w-[165px]" onchange="this.form.submit()">
+        <option value="">Everyone</option>
+        {% for p in people %}<option value="{{ p }}" {{ 'selected' if p == name else '' }}>{{ p }}</option>{% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="ps-month" class="block text-[11px] font-bold uppercase tracking-wide text-ink-faint mb-0.5">Month</label>
+      <input id="ps-month" type="month" name="month" value="{{ month }}" class="ps-input" onchange="this.form.submit()" />
+    </div>
+    <noscript><button type="submit" class="px-3 py-1.5 text-[13px] font-semibold bg-accent text-white rounded-lg border border-accent-dark">Apply</button></noscript>
+    {% if name or month %}
+    <a href="{{ url_for('performance_sheet.sheet_page') }}" class="ps-btn text-accent-text border-accent-border bg-accent-soft hover:bg-accent-soft">Reset</a>
+    {% endif %}
+    <button type="button" id="ps-export" class="ps-btn" title="Download visible orders as CSV">
+      <svg class="w-4 h-4 text-ink-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/></svg>
+      Export CSV
+    </button>
+  </form>
+</div>
+
+{# KPI Summary Strip #}
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
+  <div class="ps-kpi">
+    <div class="ps-kpi-top">
+      <span class="k">Orders tracked</span>
+      <span class="text-[11.5px] font-semibold text-ink-muted">{{ kpi.completed }} done · {{ kpi.running }} running</span>
+    </div>
+    <span class="v">{{ kpi.orders }}</span>
+    <span class="h">{{ '%.1f'|format(kpi.total_hours) }} h total vs {{ '%.1f'|format(kpi.total_expected) }} h planned</span>
+  </div>
+
+  <div class="ps-kpi {{ 'good' if kpi.orders and kpi.on_plan_pct >= 75 else '' }}">
+    <div class="ps-kpi-top">
+      <span class="k">On-plan rate</span>
+      <span class="text-[11.5px] font-semibold text-success">{{ kpi.on_plan + kpi.saved }} / {{ kpi.orders }}</span>
+    </div>
+    <span class="v">{{ kpi.on_plan_pct if kpi.orders else '—' }}{{ '%' if kpi.orders else '' }}</span>
+    <div class="ps-prog-track"><div class="ps-prog-fill" style="width:{{ kpi.on_plan_pct }}%"></div></div>
+    <span class="h">{{ kpi.on_plan }} on plan · {{ kpi.saved }} faster than plan</span>
+  </div>
+
+  <div class="ps-kpi {{ 'bad' if kpi.over else '' }}">
+    <div class="ps-kpi-top">
+      <span class="k">Over plan</span>
+      {% if kpi.orders %}
+      <span class="text-[11.5px] font-bold {{ 'text-stop' if kpi.net_diff > tolerance else 'text-success' }}">
+        Net {{ '+' if kpi.net_diff > 0 else '' }}{{ '%.1f'|format(kpi.net_diff) }} h
+      </span>
+      {% endif %}
+    </div>
+    <span class="v">{{ kpi.over }}</span>
+    <span class="h">exceeded planned hours (&gt; {{ tolerance }} h)</span>
+  </div>
+
+  <div class="ps-kpi {{ 'warn' if kpi.extra > 0 else '' }}">
+    <div class="ps-kpi-top">
+      <span class="k">Corrections extra</span>
+      <span class="text-[11.5px] font-semibold text-warning">{{ kpi.corrections }} test{{ '' if kpi.corrections == 1 else 's' }}</span>
+    </div>
+    <span class="v">{{ '%.1f'|format(kpi.extra) }} h</span>
+    <span class="h">Melting "Need correction" rework</span>
+  </div>
+</div>
+
+{# Selected person spotlight banner (when filtered by name) #}
+{% if name and people_rows %}
+{% set sp = people_rows[0] %}
+<div class="shrink-0 bg-accent-soft border border-accent-border rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+  <div class="flex items-center gap-2.5">
+    <span class="ps-avatar">{{ sp.name[:2] }}</span>
+    <div>
+      <div class="text-[13.5px] font-bold text-ink">Viewing {{ sp.name }}</div>
+      <div class="text-[12px] text-ink-muted">{{ sp.orders }} order{{ '' if sp.orders == 1 else 's' }} · {{ sp.on_plan_pct }}% on/under plan · {{ sp.corrections }} correction{{ '' if sp.corrections == 1 else 's' }}</div>
+    </div>
+  </div>
+  <div class="flex flex-wrap items-center gap-4 text-[13px]">
+    <div><span class="text-ink-faint">Expected:</span> <b class="tabular-nums">{{ '%.2f'|format(sp.expected) }} h</b></div>
+    <div><span class="text-ink-faint">Total:</span> <b class="tabular-nums">{{ '%.2f'|format(sp.total) }} h</b></div>
+    <div><span class="text-ink-faint">Extra:</span> <b class="tabular-nums text-warning">{{ '%.2f'|format(sp.extra) }} h</b></div>
+    <div>{{ diff_badge(sp.diff, sp.pct_diff) }}</div>
+    <a href="{{ url_for('performance_sheet.sheet_page', month=month or None) }}" class="text-[12.5px] font-semibold text-accent-text hover:underline">Show everyone</a>
+  </div>
+</div>
+{% endif %}
+
+{# Main Workspace Card: View Tabs + Interactive Toolbar + Data Table #}
+<div class="flex-1 flex flex-col min-h-0 bg-white border border-slate-300 rounded-xl shadow-sm overflow-hidden">
+  <div class="px-3.5 py-2.5 border-b border-slate-200 bg-mist flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+    <div class="flex flex-wrap items-center gap-2.5">
+      <div class="ps-tabs" role="tablist">
+        <button type="button" class="ps-tab-btn on" data-view="orders" role="tab" aria-selected="true">Order log<span>{{ rows|length }}</span></button>
+        {% if people_rows %}
+        <button type="button" class="ps-tab-btn" data-view="people" role="tab" aria-selected="false">By person<span>{{ people_rows|length }}</span></button>
+        {% endif %}
+      </div>
+
+      {% if month_options and month_options|length > 1 %}
+      <div class="hidden xl:flex items-center gap-1 pl-2 border-l border-slate-300">
+        <a href="{{ url_for('performance_sheet.sheet_page', name=name or None) }}" class="ps-pill {{ 'on' if not month else '' }}">All months</a>
+        {% for m in month_options[:4] %}
+        <a href="{{ url_for('performance_sheet.sheet_page', month=m.value, name=name or None) }}" class="ps-pill {{ 'on' if month == m.value else '' }}">{{ m.label }}</a>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+
+    <div id="ps-orders-tools" class="flex flex-wrap items-center gap-2">
+      <div class="flex flex-wrap items-center gap-1">
+        <button type="button" class="ps-pill on" data-filter="all">All<span>{{ rows|length }}</span></button>
+        <button type="button" class="ps-pill" data-filter="over">Over plan<span>{{ kpi.over }}</span></button>
+        <button type="button" class="ps-pill" data-filter="on_plan">On plan<span>{{ kpi.on_plan }}</span></button>
+        <button type="button" class="ps-pill" data-filter="saved">Saved<span>{{ kpi.saved }}</span></button>
+        {% if kpi.corrections %}
+        <button type="button" class="ps-pill" data-filter="corr">Corrections</button>
+        {% endif %}
+      </div>
+      <div class="relative">
+        <svg class="w-4 h-4 text-ink-faint absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35m1.85-5.15a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+        <input id="ps-search" type="search" placeholder="Search order, product, person…" autocomplete="off" class="ps-input pl-8 w-56" />
+      </div>
+    </div>
+  </div>
+
+  {# TAB 1: ORDERS TABLE #}
+  <div id="ps-view-orders" class="flex-1 overflow-auto min-h-0">
+    <table class="ps-table" id="ps-orders-table">
+      <thead>
+        <tr>
+          <th class="sortable" data-sort="order">Order</th>
+          <th class="sortable" data-sort="product">Product</th>
+          <th class="sortable" data-sort="date">Date</th>
+          <th>Team</th>
+          <th>Plan vs Actual</th>
+          <th class="r sortable" data-sort="expected">Expected</th>
+          <th class="r sortable" data-sort="actual">Worked</th>
+          <th class="r sortable" data-sort="extra">Extra</th>
+          <th class="r sortable" data-sort="total">Total</th>
+          <th class="r sortable" data-sort="diff">Difference</th>
+          <th>Status</th>
+          <th class="r">Details</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for r in rows %}
+        {% set bar_max = [r.expected, r.total, 0.01]|max %}
+        {% set work_pct = [((r.actual / bar_max) * 100), 100]|min %}
+        {% set extra_pct = [((r.extra / bar_max) * 100), 100 - work_pct]|min %}
+        {% set plan_pct = [((r.expected / bar_max) * 100), 99]|min %}
+        <tr class="ps-order-row"
+            tabindex="0"
+            data-status="{{ r.status_key }}"
+            data-corr="{{ 1 if r.extra > 0 else 0 }}"
+            data-search="{{ (r.order.prod_no ~ ' ' ~ (r.order.product.name if r.order.product else '') ~ ' ' ~ (r.operators|join(' ')) ~ ' ' ~ (r.handler or '') ~ ' ' ~ (r.line_name or ''))|lower }}"
+            data-order="{{ r.order.prod_no }}"
+            data-product="{{ (r.order.product.name if r.order.product else '')|lower }}"
+            data-date="{{ r.date.isoformat() }}"
+            data-expected="{{ r.expected }}"
+            data-actual="{{ r.actual }}"
+            data-extra="{{ r.extra }}"
+            data-total="{{ r.total }}"
+            data-diff="{{ r.diff }}"
+            data-detail='{{ r.detail | tojson }}'>
+          <td>
+            <div class="font-mono font-bold text-ink">{{ r.order.prod_no }}</div>
+            <div class="ps-meta">{{ r.stages_done }}/{{ r.stages_total }} stages{% if r.line_name %} · {{ r.line_name }}{% endif %}</div>
+          </td>
+          <td>
+            <div class="font-medium text-ink">{{ r.order.product.name if r.order.product else '—' }}</div>
+            {% if r.hold_minutes > 0 %}
+            <div class="ps-meta">Hold excluded: {{ r.hold_minutes }} min</div>
+            {% endif %}
+          </td>
+          <td class="whitespace-nowrap text-ink-soft">{{ r.date.strftime('%d %b %Y') }}</td>
+          <td>
+            {% if r.operators %}
+              <div class="flex flex-wrap gap-1">
+                {% for op in r.operators %}<span class="ps-person-badge">{{ op }}</span>{% endfor %}
+              </div>
+            {% else %}
+              <span class="ps-zero">—</span>
+            {% endif %}
+            {% if r.handler %}
+            <div class="ps-meta mt-0.5">In-charge: {{ r.handler }}</div>
+            {% endif %}
+          </td>
+          <td>
+            <div class="ps-bar-wrap" title="Blue/Green/Red = Worked · Amber = Corrections · Dark line = Expected ({{ '%.2f'|format(r.expected) }} h)">
+              <div class="ps-bar-track">
+                <div class="ps-bar-work {{ r.status_key }}" style="width:{{ '%.1f'|format(work_pct) }}%"></div>
+                {% if r.extra > 0 %}
+                <div class="ps-bar-extra" style="width:{{ '%.1f'|format(extra_pct) }}%"></div>
+                {% endif %}
+                {% if r.expected > 0 %}
+                <div class="ps-bar-plan-line" style="left:{{ '%.1f'|format(plan_pct) }}%"></div>
+                {% endif %}
+              </div>
+              <div class="flex justify-between text-[11px] text-ink-faint tabular-nums">
+                <span>{{ '%.1f'|format(r.total) }}h</span>
+                <span>plan {{ '%.1f'|format(r.expected) }}h</span>
+              </div>
+            </div>
+          </td>
+          <td class="r text-ink-soft">{{ '%.2f'|format(r.expected) }} h</td>
+          <td class="r text-ink-soft">{{ '%.2f'|format(r.actual) }} h</td>
+          <td class="r">
+            {% if r.extra %}
+              <span class="ps-extra">{{ '%.2f'|format(r.extra) }} h</span>
+              {% if r.corrections %}<div class="ps-meta">{{ r.corrections }} test{{ '' if r.corrections == 1 else 's' }}</div>{% endif %}
+            {% else %}
+              <span class="ps-zero">—</span>
+            {% endif %}
+          </td>
+          <td class="r font-bold text-ink">{{ '%.2f'|format(r.total) }} h</td>
+          <td class="r">{{ diff_badge(r.diff, r.pct_diff) }}</td>
+          <td>
+            {% if r.finished %}
+              <span class="ps-chip ok"><i></i>Completed</span>
+            {% else %}
+              <span class="ps-chip run"><i></i>Running</span>
+            {% endif %}
+          </td>
+          <td class="r">
+            <button type="button" class="ps-btn ps-open-detail px-2.5 py-1 text-[12px]" aria-label="View breakdown for {{ r.order.prod_no }}">
+              Breakdown
+            </button>
+          </td>
+        </tr>
+      {% else %}
+        <tr>
+          <td colspan="12" class="py-14 text-center">
+            <div class="text-[15px] font-bold text-ink">No production orders match</div>
+            <div class="text-[13px] text-ink-faint mt-1">Orders appear here once their first stage starts. Try clearing the operator or month filter.</div>
+          </td>
+        </tr>
+      {% endfor %}
+        <tr id="ps-no-filter-match" class="hidden">
+          <td colspan="12" class="py-12 text-center">
+            <div class="text-[14.5px] font-bold text-ink">No orders match your current search or filter</div>
+            <div class="text-[12.5px] text-ink-faint mt-1">Try switching the status pill back to All or clearing the search box.</div>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  {# TAB 2: BY PERSON SUMMARY TABLE #}
+  {% if people_rows %}
+  <div id="ps-view-people" class="hidden flex-1 overflow-auto min-h-0">
+    <table class="ps-table" style="min-width:860px">
+      <thead>
+        <tr>
+          <th>Person</th>
+          <th class="r">Orders</th>
+          <th>On-plan rate</th>
+          <th class="r">Over / Saved</th>
+          <th class="r">Expected</th>
+          <th class="r">Total</th>
+          <th class="r">Extra (corr.)</th>
+          <th class="r">Net diff</th>
+          <th class="r">Filter</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for p in people_rows %}
+        <tr>
+          <td>
+            <div class="flex items-center gap-2.5">
+              <span class="ps-avatar">{{ p.name[:2] }}</span>
+              <div>
+                <div class="font-semibold text-ink">{{ p.name }}</div>
+                <div class="ps-meta">{{ p.corrections }} correction test{{ '' if p.corrections == 1 else 's' }}</div>
+              </div>
+            </div>
+          </td>
+          <td class="r font-semibold text-ink">{{ p.orders }}</td>
+          <td>
+            <div class="flex items-center gap-2 min-w-[130px]">
+              <div class="ps-prog-track flex-1 m-0"><div class="ps-prog-fill" style="width:{{ p.on_plan_pct }}%"></div></div>
+              <span class="text-[12.5px] font-semibold tabular-nums text-ink-soft w-9 text-right">{{ p.on_plan_pct }}%</span>
+            </div>
+          </td>
+          <td class="r text-[12.5px]">
+            {% if p.over %}<span class="text-stop font-semibold">{{ p.over }} over</span>{% else %}<span class="ps-zero">0 over</span>{% endif %}
+            <span class="text-ink-faint mx-1">·</span>
+            {% if p.saved %}<span class="text-success font-semibold">{{ p.saved }} saved</span>{% else %}<span class="ps-zero">0 saved</span>{% endif %}
+          </td>
+          <td class="r text-ink-soft">{{ '%.2f'|format(p.expected) }} h</td>
+          <td class="r font-bold text-ink">{{ '%.2f'|format(p.total) }} h</td>
+          <td class="r">{% if p.extra %}<span class="ps-extra">{{ '%.2f'|format(p.extra) }} h</span>{% else %}<span class="ps-zero">—</span>{% endif %}</td>
+          <td class="r">{{ diff_badge(p.diff, p.pct_diff) }}</td>
+          <td class="r">
+            <a href="{{ url_for('performance_sheet.sheet_page', name=p.name, month=month or None) }}" class="ps-btn px-2.5 py-1 text-[12px] text-accent-text border-accent-border bg-accent-soft">
+              View orders &rarr;
+            </a>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+
+  <div class="px-3.5 py-2 border-t border-slate-200 bg-mist/60 text-[12px] text-ink-faint flex flex-wrap items-center justify-between gap-2 shrink-0">
+    <span>Expected &amp; worked hours count finished stages only so running orders are compared fairly. Hold time is excluded.</span>
+    <span class="flex items-center gap-3">
+      <span><i class="inline-block w-2.5 h-2.5 rounded-sm bg-accent align-middle mr-1"></i>Worked</span>
+      <span><i class="inline-block w-2.5 h-2.5 rounded-sm bg-amber-500 align-middle mr-1"></i>Correction</span>
+      <span><i class="inline-block w-0.5 h-3 bg-ink align-middle mr-1"></i>Planned</span>
+    </span>
+  </div>
+</div>
+{% endblock %}
+
+{% block modals %}
+<div id="ps-modal" class="hidden fixed inset-0 z-50 items-stretch justify-end" aria-hidden="true">
+  <div id="ps-backdrop" class="absolute inset-0 bg-ink/40"></div>
+  <div role="dialog" aria-labelledby="ps-drawer-title" class="relative ml-auto h-full w-full max-w-3xl bg-mist border-l border-slate-200 flex flex-col shadow-2xl">
+    <div class="px-5 py-3.5 border-b border-slate-200 bg-white flex items-center justify-between gap-3 shrink-0">
+      <div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <h2 id="ps-drawer-title" class="text-[17px] font-bold text-ink font-mono">—</h2>
+          <span id="ps-drawer-status"></span>
+        </div>
+        <p id="ps-drawer-sub" class="text-[12.5px] text-ink-faint mt-0.5">—</p>
+      </div>
+      <button type="button" id="ps-close" class="w-9 h-9 text-ink-faint hover:bg-mist rounded-lg text-xl flex items-center justify-center" aria-label="Close">&times;</button>
+    </div>
+    <div id="ps-drawer-body" class="flex-1 overflow-y-auto p-4 space-y-4"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block page_js %}
+<script>
+(function () {
+  function esc(t) {
+    return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) {
+      return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c];
+    });
+  }
+  function fmtH(v) { return (v == null ? '—' : Number(v).toFixed(2) + ' h'); }
+
+  // 1) Tab switching (Order log / By person)
+  var tabBtns = document.querySelectorAll('.ps-tab-btn');
+  var viewOrders = document.getElementById('ps-view-orders');
+  var viewPeople = document.getElementById('ps-view-people');
+  var ordersTools = document.getElementById('ps-orders-tools');
+  tabBtns.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var target = btn.getAttribute('data-view');
+      tabBtns.forEach(function (b) {
+        var active = b === btn;
+        b.classList.toggle('on', active);
+        b.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+      if (target === 'people' && viewPeople) {
+        viewOrders.classList.add('hidden');
+        viewPeople.classList.remove('hidden');
+        if (ordersTools) ordersTools.classList.add('hidden');
+      } else {
+        viewOrders.classList.remove('hidden');
+        if (viewPeople) viewPeople.classList.add('hidden');
+        if (ordersTools) ordersTools.classList.remove('hidden');
+      }
+    });
+  });
+
+  // 2) Client-side instant filtering + search
+  var activeFilter = 'all';
+  var searchEl = document.getElementById('ps-search');
+  var filterPills = document.querySelectorAll('#ps-orders-tools [data-filter]');
+  var orderRows = Array.prototype.slice.call(document.querySelectorAll('#ps-orders-table tbody tr.ps-order-row'));
+  var emptyFilterRow = document.getElementById('ps-no-filter-match');
+
+  function applyFilters() {
+    var q = (searchEl ? searchEl.value : '').trim().toLowerCase();
+    var shown = 0;
+    orderRows.forEach(function (tr) {
+      var st = tr.getAttribute('data-status');
+      var hasCorr = tr.getAttribute('data-corr') === '1';
+      var hay = tr.getAttribute('data-search') || '';
+      var matchStatus = (activeFilter === 'all') ||
+        (activeFilter === 'corr' ? hasCorr : st === activeFilter);
+      var matchSearch = !q || hay.indexOf(q) !== -1;
+      var show = matchStatus && matchSearch;
+      tr.classList.toggle('hidden', !show);
+      if (show) shown++;
+    });
+    if (emptyFilterRow && orderRows.length) {
+      emptyFilterRow.classList.toggle('hidden', shown > 0);
+    }
+  }
+
+  filterPills.forEach(function (pill) {
+    pill.addEventListener('click', function () {
+      activeFilter = pill.getAttribute('data-filter');
+      filterPills.forEach(function (p) { p.classList.toggle('on', p === pill); });
+      applyFilters();
+    });
+  });
+  if (searchEl) searchEl.addEventListener('input', applyFilters);
+
+  // 3) Column sorting
+  var tbody = document.querySelector('#ps-orders-table tbody');
+  var sortState = { key: '', dir: 1 };
+  document.querySelectorAll('#ps-orders-table thead th.sortable').forEach(function (th) {
+    th.addEventListener('click', function () {
+      var key = th.getAttribute('data-sort');
+      sortState.dir = (sortState.key === key) ? -sortState.dir : (key === 'diff' || key === 'total' || key === 'extra' || key === 'date' ? -1 : 1);
+      sortState.key = key;
+      var numKeys = { expected: 1, actual: 1, extra: 1, total: 1, diff: 1 };
+      orderRows.sort(function (a, b) {
+        var av = a.getAttribute('data-' + key) || '';
+        var bv = b.getAttribute('data-' + key) || '';
+        if (numKeys[key]) return (parseFloat(av) - parseFloat(bv)) * sortState.dir;
+        return av.localeCompare(bv) * sortState.dir;
+      });
+      orderRows.forEach(function (tr) { tbody.insertBefore(tr, emptyFilterRow); });
+    });
+  });
+
+  // 4) Slide-over Order Breakdown Drawer
+  var modal = document.getElementById('ps-modal');
+  var drawerTitle = document.getElementById('ps-drawer-title');
+  var drawerSub = document.getElementById('ps-drawer-sub');
+  var drawerStatus = document.getElementById('ps-drawer-status');
+  var drawerBody = document.getElementById('ps-drawer-body');
+  var selectedRow = null;
+
+  function stageStatusBadge(st) {
+    if (st === 'Done') return '<span class="ps-chip ok"><i></i>Done</span>';
+    if (st === 'In progress') return '<span class="ps-chip run"><i></i>In progress</span>';
+    if (st === 'On hold') return '<span class="ps-chip warn"><i></i>On hold</span>';
+    return '<span class="ps-chip gone"><i></i>' + esc(st || 'Pending') + '</span>';
+  }
+  function qcBadge(res) {
+    if (res === 'Pass') return '<span class="ps-chip ok"><i></i>Pass</span>';
+    if (res === 'Need correction') return '<span class="ps-chip warn"><i></i>Need correction</span>';
+    return '<span class="ps-chip bad"><i></i>' + esc(res) + '</span>';
+  }
+  function diffPill(d) {
+    if (d == null) return '<span class="ps-zero">—</span>';
+    if (d > {{ tolerance }}) return '<span class="ps-diff-pill over">+' + Number(d).toFixed(2) + ' h</span>';
+    if (d < -{{ tolerance }}) return '<span class="ps-diff-pill saved">' + Number(d).toFixed(2) + ' h</span>';
+    return '<span class="ps-diff-pill on_plan">On plan</span>';
+  }
+
+  function openDrawer(tr) {
+    var d = JSON.parse(tr.getAttribute('data-detail'));
+    if (selectedRow) selectedRow.classList.remove('is-selected');
+    selectedRow = tr;
+    tr.classList.add('is-selected');
+
+    drawerTitle.textContent = d.prod_no;
+    drawerStatus.innerHTML = d.finished
+      ? '<span class="ps-chip ok"><i></i>Completed</span>'
+      : '<span class="ps-chip run"><i></i>Running (' + d.stages_done + '/' + d.stages_total + ' stages)</span>';
+    drawerSub.textContent = d.product +
+      (d.line ? ' · ' + d.line : '') +
+      (d.handler ? ' · In-charge: ' + d.handler : '') +
+      ' · ' + d.date;
+
+    var maxH = Math.max(d.expected || 0, d.total || 0, 0.01);
+    var workW = Math.min(((d.actual || 0) / maxH) * 100, 100);
+    var extraW = Math.min(((d.extra || 0) / maxH) * 100, 100 - workW);
+    var planLeft = Math.min(((d.expected || 0) / maxH) * 100, 99.5);
+
+    var html = '';
+    html += '<section class="ps-drawer-box">' +
+      '<div class="grid grid-cols-2 sm:grid-cols-4 gap-3">' +
+        '<div class="rounded-lg border border-slate-200 bg-mist/50 p-2.5"><div class="text-[11px] font-bold uppercase text-ink-faint">Expected</div><div class="text-[18px] font-bold text-ink tabular-nums">' + fmtH(d.expected) + '</div></div>' +
+        '<div class="rounded-lg border border-slate-200 bg-mist/50 p-2.5"><div class="text-[11px] font-bold uppercase text-ink-faint">Worked</div><div class="text-[18px] font-bold text-ink tabular-nums">' + fmtH(d.actual) + '</div></div>' +
+        '<div class="rounded-lg border border-slate-200 bg-mist/50 p-2.5"><div class="text-[11px] font-bold uppercase text-ink-faint">Extra (corr.)</div><div class="text-[18px] font-bold ' + (d.extra > 0 ? 'text-warning' : 'text-ink-faint') + ' tabular-nums">' + fmtH(d.extra) + '</div></div>' +
+        '<div class="rounded-lg border border-slate-200 bg-mist/50 p-2.5"><div class="text-[11px] font-bold uppercase text-ink-faint">Total vs Plan</div><div class="mt-0.5">' + diffPill(d.diff) + '</div></div>' +
+      '</div>' +
+      '<div class="mt-3">' +
+        '<div class="flex justify-between text-[12px] text-ink-muted mb-1"><span>Time composition (' + fmtH(d.total) + ' total)</span><span>Planned: <b>' + fmtH(d.expected) + '</b></span></div>' +
+        '<div class="ps-bar-track" style="height:10px">' +
+          '<div class="ps-bar-work ' + esc(d.status_key) + '" style="width:' + workW.toFixed(1) + '%"></div>' +
+          (d.extra > 0 ? '<div class="ps-bar-extra" style="width:' + extraW.toFixed(1) + '%"></div>' : '') +
+          (d.expected > 0 ? '<div class="ps-bar-plan-line" style="left:' + planLeft.toFixed(1) + '%"></div>' : '') +
+        '</div>' +
+        (d.hold_minutes > 0 ? '<div class="ps-meta mt-2">Total hold time excluded from worked hours: <b>' + d.hold_minutes + ' min</b></div>' : '') +
+      '</div>' +
+    '</section>';
+
+    html += '<section class="ps-drawer-box"><h3>Stage-by-stage breakdown</h3><p class="sub">Expected and worked hours for every stage in the routing.</p>' +
+      '<div class="overflow-x-auto"><table class="ps-mini-table"><thead><tr><th>Stage</th><th>Operator</th><th>Status</th><th class="r">Expected</th><th class="r">Worked</th><th class="r">Hold</th><th class="r">Diff</th></tr></thead><tbody>';
+    (d.stages || []).forEach(function (s) {
+      var timeInfo = s.started_at ? (esc(s.started_at) + (s.completed_at ? ' → ' + esc(s.completed_at) : ' → running')) : 'Not started';
+      html += '<tr>' +
+        '<td><div class="font-semibold text-ink">' + esc(s.name) + '</div><div class="ps-meta">' + timeInfo + '</div></td>' +
+        '<td>' + (s.operator ? esc(s.operator) : '<span class="ps-zero">—</span>') + '</td>' +
+        '<td>' + stageStatusBadge(s.status) + '</td>' +
+        '<td class="r">' + fmtH(s.planned) + '</td>' +
+        '<td class="r font-semibold">' + (s.actual != null ? fmtH(s.actual) : '<span class="ps-zero">—</span>') + '</td>' +
+        '<td class="r">' + (s.hold_minutes ? s.hold_minutes + 'm' : '<span class="ps-zero">—</span>') + '</td>' +
+        '<td class="r">' + diffPill(s.diff) + '</td>' +
+      '</tr>';
+    });
+    html += '</tbody></table></div></section>';
+
+    html += '<section class="ps-drawer-box"><h3>Melting / Lab QC tests &amp; corrections</h3>' +
+      '<p class="sub">Extra correction time runs from Start correction to Complete correction.</p>';
+    if (d.qcs && d.qcs.length) {
+      html += '<div class="overflow-x-auto"><table class="ps-mini-table"><thead><tr><th>Stage</th><th>Tested</th><th>Result</th><th class="r">Extra time</th><th>Remarks</th></tr></thead><tbody>';
+      d.qcs.forEach(function (q) {
+        var corrWin = q.corr_started_at ? (esc(q.corr_started_at) + (q.corr_completed_at ? ' → ' + esc(q.corr_completed_at) : ' → in progress')) : '';
+        html += '<tr>' +
+          '<td class="font-semibold text-ink">' + esc(q.stage || 'Melting') + '</td>' +
+          '<td><div>' + esc(q.tested_by || '—') + '</div><div class="ps-meta">' + esc(q.tested_at) + '</div></td>' +
+          '<td>' + qcBadge(q.result) + '</td>' +
+          '<td class="r">' + (q.correction_hours != null ? '<span class="ps-extra">' + fmtH(q.correction_hours) + '</span>' : '<span class="ps-zero">—</span>') + (corrWin ? '<div class="ps-meta">' + corrWin + '</div>' : '') + '</td>' +
+          '<td class="text-ink-muted">' + (q.remarks ? esc(q.remarks) : '<span class="ps-zero">—</span>') + '</td>' +
+        '</tr>';
+      });
+      html += '</tbody></table></div>';
+    } else {
+      html += '<div class="text-[12.5px] text-ink-faint py-2">No Lab QC tests recorded for this order.</div>';
+    }
+    html += '</section>';
+
+    drawerBody.innerHTML = html;
+    modal.classList.remove('hidden');
+    modal.setAttribute('aria-hidden', 'false');
+  }
+
+  function closeDrawer() {
+    modal.classList.add('hidden');
+    modal.setAttribute('aria-hidden', 'true');
+    if (selectedRow) {
+      selectedRow.classList.remove('is-selected');
+      selectedRow = null;
+    }
+  }
+
+  orderRows.forEach(function (tr) {
+    tr.addEventListener('click', function () { openDrawer(tr); });
+    tr.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDrawer(tr); }
+    });
+  });
+  ['ps-close', 'ps-backdrop'].forEach(function (id) {
+    document.getElementById(id).addEventListener('click', closeDrawer);
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !modal.classList.contains('hidden')) closeDrawer();
+  });
+
+  // 5) Export visible orders as CSV
+  var exportBtn = document.getElementById('ps-export');
+  if (exportBtn) {
+    exportBtn.addEventListener('click', function () {
+      var csvRows = [['Order', 'Product', 'Date', 'Operators', 'In-charge', 'Expected (h)', 'Worked (h)', 'Extra (h)', 'Total (h)', 'Difference (h)', 'Status']];
+      orderRows.forEach(function (tr) {
+        if (tr.classList.contains('hidden')) return;
+        var d = JSON.parse(tr.getAttribute('data-detail'));
+        csvRows.push([
+          d.prod_no, d.product, d.date, (d.operators || []).join('; '), d.handler || '',
+          d.expected, d.actual, d.extra, d.total, d.diff, d.finished ? 'Completed' : 'Running'
+        ]);
+      });
+      var csv = csvRows.map(function (row) {
+        return row.map(function (cell) {
+          return '"' + String(cell == null ? '' : cell).replace(/"/g, '""') + '"';
+        }).join(',');
+      }).join('\r\n');
+      var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'performance-sheet.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    });
+  }
+})();
+</script>
+{% endblock %}

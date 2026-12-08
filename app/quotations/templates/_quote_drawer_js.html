@@ -2,7 +2,8 @@
 <script>
   // Python se aaya data: products (last rate, GST), customers (state, payment terms), charges, apni branch ka state (IGST ya CGST+SGST)
   var PRODUCTS = {{ products|tojson }};
-  var CUSTOMERS = {{ customer_rows|tojson }};
+  var PRODUCT_CATEGORIES = {{ product_categories|tojson }};
+  var CUSTOMERS ={{ customer_rows|tojson }};
   var COMPANY_STATE = {{ company_state_id|tojson }};
   var CHARGES = [{% for c in charges %}{id: {{ c.id }}, name: {{ c.name|tojson }}}{% if not loop.last %},{% endif %}{% endfor %}];
   var EDIT = {{ (edit if (edit is defined and edit) else none)|tojson }};
@@ -23,12 +24,90 @@
   ['btn-close-q', 'btn-cancel-q', 'q-backdrop'].forEach(function (id) { document.getElementById(id).addEventListener('click', closeDrawer); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeDrawer(); });
 
+  // ---------- Product picker (Category -> Alloy -> Thickness -> ... -> final product) ----------
+  // Production order form jaisa: ek ke baad ek box. Customer ko product ka naam dikhta hai, internal code nahi.
+  var NOT_SET = '(not set)';
+  function attrValue(p, field) {
+    var v = (p.attributes || {})[field];
+    return (v === undefined || v === null || String(v).trim() === '') ? NOT_SET : String(v);
+  }
+  function naturalSort(a, b) { if (a === NOT_SET) return 1; if (b === NOT_SET) return -1; return String(a).localeCompare(String(b), undefined, {numeric: true, sensitivity: 'base'}); }
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function categoryFields(catId) {
+    var c = PRODUCT_CATEGORIES.filter(function (x) { return String(x.id) === String(catId); })[0];
+    return c ? c.fields : [];
+  }
+  function chosenValues(tr) { return Array.from(tr.querySelectorAll('.step-sel')).map(function (s) { return s.value || undefined; }); }
+  function matching(tr, upto) {
+    var catId = tr.querySelector('.cat-sel').value, fields = categoryFields(catId), chosen = chosenValues(tr);
+    return PRODUCTS.filter(function (p) {
+      if (String(p.category_id) !== String(catId)) return false;
+      return fields.every(function (f, i) { return i >= upto || chosen[i] === undefined || attrValue(p, f) === chosen[i]; });
+    });
+  }
+  // Category badli ya koi step badla: aage ke steps dobara banao, last me product dropdown bharo
+  function rebuildSteps(tr, fromIndex) {
+    var catId = tr.querySelector('.cat-sel').value, fields = categoryFields(catId), box = tr.querySelector('.steps');
+    var keep = chosenValues(tr).slice(0, fromIndex);
+    box.innerHTML = '';
+    fields.forEach(function (field, i) {
+      var seen = {};
+      PRODUCTS.filter(function (p) {
+        return String(p.category_id) === String(catId) && keep.every(function (v, k) { return v === undefined || attrValue(p, fields[k]) === v; });
+      }).forEach(function (p) { seen[attrValue(p, field)] = true; });
+      var values = Object.keys(seen).sort(naturalSort);
+      // Pehle wale (chune ya khali) steps hamesha dikhte hain; agla ek step tabhi jab pichle sab chune ja chuke ho; usse aage nahi
+      if (i > keep.length) return;
+      if (i === keep.length && !keep.every(function (v) { return v !== undefined; })) return;
+      var sel = document.createElement('select');
+      sel.className = 'ql-input step-sel mt-1';
+      sel.setAttribute('data-field', field);
+      sel.innerHTML = '<option value="">' + esc(field) + '…</option>' + values.map(function (v) { return '<option value="' + esc(v) + '">' + esc(v) + '</option>'; }).join('');
+      if (i < keep.length) sel.value = keep[i];
+      sel.addEventListener('change', function () { var idx = Array.from(box.children).indexOf(sel); rebuildSteps(tr, idx + 1); });
+      box.appendChild(sel);
+    });
+    fillProducts(tr);
+  }
+  function fillProducts(tr) {
+    var catId = tr.querySelector('.cat-sel').value, fields = categoryFields(catId);
+    var chosen = chosenValues(tr), sel = tr.querySelector('.p-sel'), prev = sel.value;
+    var allChosen = fields.length === chosen.length && chosen.every(function (v) { return v !== undefined; });
+    var list = catId ? matching(tr, fields.length) : [];
+    sel.innerHTML = '';
+    var blank = document.createElement('option'); blank.value = '';
+    blank.textContent = !catId ? 'Pick a category first' : (allChosen || !fields.length ? (list.length ? 'Select product…' : 'No product matches') : 'Choose the options above');
+    sel.appendChild(blank);
+    if (catId && (allChosen || !fields.length)) {
+      list.forEach(function (p) { var o = document.createElement('option'); o.value = p.id; o.textContent = p.name; sel.appendChild(o); });
+      if (list.length === 1) sel.value = list[0].id; else if (prev && list.some(function (p) { return String(p.id) === prev; })) sel.value = prev;
+    }
+    sel.disabled = !(catId && (allChosen || !fields.length) && list.length);
+    onProduct(tr);
+  }
+  // Edit ke time: product ke attributes se category aur steps wapas set karo
+  function setPickerFromProduct(tr, productId) {
+    var p = PRODUCTS.filter(function (x) { return String(x.id) === String(productId); })[0];
+    if (!p) return;
+    var catSel = tr.querySelector('.cat-sel'); catSel.value = p.category_id;
+    var fields = categoryFields(p.category_id);
+    rebuildSteps(tr, 0);
+    fields.forEach(function (f, i) {
+      var sel = tr.querySelectorAll('.step-sel')[i]; if (!sel) return;
+      sel.value = attrValue(p, f);
+      rebuildSteps(tr, i + 1);
+    });
+    tr.querySelector('.p-sel').value = p.id;
+    onProduct(tr);
+  }
+
   function addLine() {
     var i = lineCount++;
     var tr = document.createElement('tr');
-    var opts = '<option value="">Select product…</option>' + PRODUCTS.map(function (p) { return '<option value="' + p.id + '">' + p.code + ' — ' + p.name + '</option>'; }).join('');
+    var catOpts = '<option value="">Select category…</option>' + PRODUCT_CATEGORIES.map(function (c) { return '<option value="' + c.id + '">' + esc(c.name) + '</option>'; }).join('');
     tr.innerHTML =
-      '<td><select class="ql-input p-sel" name="product_id_' + i + '">' + opts + '</select><div class="ql-hint p-hint"></div></td>' +
+      '<td><select class="ql-input cat-sel">' + catOpts + '</select><div class="steps"></div>' +
+      '<select class="ql-input p-sel mt-1" name="product_id_' + i + '" disabled><option value="">Pick a category first</option></select><div class="ql-hint p-hint"></div></td>' +
       '<td><input class="ql-input num q-in" type="number" step="any" min="0" name="qty_' + i + '"><div class="ql-hint u-hint"></div></td>' +
       '<td><input class="ql-input num r-in" type="number" step="any" min="0" name="rate_' + i + '"><div class="ql-hint w-hint" style="color:var(--warning);font-weight:600"></div></td>' +
       '<td><input class="ql-input num d-in" type="number" step="any" min="0" max="100" value="0" name="discount_' + i + '"></td>' +
@@ -37,6 +116,7 @@
       '<td class="text-center"><button type="button" class="rm text-stop text-[18px] leading-none px-1" title="Remove this line">&times;</button></td>';
     tbody.appendChild(tr);
     document.getElementById('line-count').value = lineCount;
+    tr.querySelector('.cat-sel').addEventListener('change', function () { rebuildSteps(tr, 0); });
     tr.querySelector('.p-sel').addEventListener('change', function () { onProduct(tr); });
     tr.querySelectorAll('input,select').forEach(function (el) { el.addEventListener('input', recalc); el.addEventListener('change', recalc); });
     tr.querySelector('.rm').addEventListener('click', function () { tr.remove(); recalc(); });
@@ -60,7 +140,8 @@
   function onProduct(tr) {
     var p = PRODUCTS.filter(function (x) { return String(x.id) === tr.querySelector('.p-sel').value; })[0];
     tr.querySelector('.u-hint').textContent = p ? 'in ' + p.unit : '';
-    tr.querySelector('.p-hint').textContent = ((p && p.last_rate) ? 'Last quoted rate: ₹ ' + p.last_rate : '') + ((p && p.last_cost) ? ((p.last_rate ? ' · ' : '') + 'Last made cost: ₹ ' + p.last_cost + ' (' + p.cost_note + ')') : '');
+    // Cost ka figure salesperson ko nahi dikhate — sirf last quoted rate; plus/minus farak recalc() me /quotations/margin se aata hai
+    tr.querySelector('.p-hint').textContent = (p && p.last_rate) ? 'Last quoted rate: ₹ ' + p.last_rate : '';
     // GST product master se aata hai (Tax Master ka rate) — yahan badalte nahi; badalna ho to Product master me
     tr.querySelector('.t-id').value = p ? p.tax_rate_id : '';
     tr.querySelector('.t-id').setAttribute('data-pct', p ? p.tax_pct : 0);
@@ -71,15 +152,40 @@
     recalc();
   }
 
+  // Plus/minus farak: server se poochte hain (cost browser tak nahi aata). Wahi product+rate+discount dobara ho to dobara nahi poochte.
+  var MARGIN_URL = {{ url_for('quotations.quotations_margin')|tojson }};
+  var marginTimers = new WeakMap();
+  function scheduleMargin(tr) {
+    var pid = tr.querySelector('.p-sel').value, rate = tr.querySelector('.r-in').value, disc = tr.querySelector('.d-in').value || '0';
+    var wh = tr.querySelector('.w-hint');
+    var key = pid + '|' + rate + '|' + disc;
+    if (!pid || !(parseFloat(rate) > 0)) { tr.removeAttribute('data-below'); tr.removeAttribute('data-mkey'); wh.textContent = ''; return; }
+    if (tr.getAttribute('data-mkey') === key) return;
+    tr.setAttribute('data-mkey', key);
+    clearTimeout(marginTimers.get(tr));
+    marginTimers.set(tr, setTimeout(function () {
+      fetch(MARGIN_URL + '?product_id=' + encodeURIComponent(pid) + '&rate=' + encodeURIComponent(rate) + '&discount=' + encodeURIComponent(disc), {headers: {'Accept': 'application/json'}})
+        .then(function (r) { return r.json(); })
+        .then(function (m) {
+          if (tr.getAttribute('data-mkey') !== key) return;   // beech me line badal gayi
+          if (!m.known) { wh.textContent = ''; tr.removeAttribute('data-below'); }
+          else if (m.below) { wh.style.color = 'var(--stop, #B42318)'; wh.textContent = '− ₹ ' + money(Math.abs(m.diff)) + ' below cost'; tr.setAttribute('data-below', '1'); }
+          else { wh.style.color = 'var(--ok, #067647)'; wh.textContent = '+ ₹ ' + money(Math.abs(m.diff)) + ' above cost'; tr.removeAttribute('data-below'); }
+          recalc();
+        })
+        .catch(function () { /* network gaya to bas hint nahi dikhta; save par server phir se check karta hai */ });
+    }, 300));
+  }
+
   // Hisaab server (app/tax.py) jaisa: line discount -> charges (items ki value ke anupaat me lines me bant-te hain) -> GST har line apne rate se
   function recalc() {
     var lines = [], gross = 0, disc = 0, items = 0, lossNames = [];
     tbody.querySelectorAll('tr').forEach(function (tr) {
       var q = parseFloat(tr.querySelector('.q-in').value) || 0, r = parseFloat(tr.querySelector('.r-in').value) || 0, d = parseFloat(tr.querySelector('.d-in').value) || 0;
-      // Price below cost: (discount ke baad) rate product ki sabse nayi poori cost se kam ho to laal chetavni (save nahi rukta)
+      // Cost server batata hai (/quotations/margin) — browser me cost ka figure aata hi nahi. Yahan sirf us line ka pichla jawab dikhate hain.
       var prod = PRODUCTS.filter(function (x) { return String(x.id) === tr.querySelector('.p-sel').value; })[0];
-      var net1 = r2(r * (1 - d / 100)), wh = tr.querySelector('.w-hint');
-      if (prod && prod.last_cost && r > 0 && prod.last_cost > net1) { wh.textContent = 'Below cost ₹ ' + prod.last_cost; lossNames.push(prod.name); } else { wh.textContent = ''; }
+      if (prod && r > 0 && tr.getAttribute('data-below') === '1') lossNames.push(prod.name);
+      scheduleMargin(tr);
       var g = r2(q * r), dd = r2(g * d / 100), net = r2(g - dd);
       tr.querySelector('.amt').textContent = money(net);
       lines.push({net: net, pct: parseFloat(tr.querySelector('.t-id').getAttribute('data-pct')) || 0}); gross += g; disc += dd; items += net;
@@ -114,7 +220,7 @@
     document.getElementById('t-gst-rows').innerHTML = gst;
     document.getElementById('t-grand').textContent = money(r2(taxable + tax));
     var cw = document.getElementById('cost-warn');
-    if (lossNames.length) { cw.textContent = 'Price below cost: ' + lossNames.join(', ') + '. You can still save, but this order will sell at a loss and its invoice will need approval from the Owner.'; cw.classList.remove('hidden'); }
+    if (lossNames.length) { cw.textContent = 'Price below cost: ' + lossNames.join(', ') + '. You can still save, but the quotation will be kept as "Waiting for Owner" and cannot be sent or printed until the Owner approves.'; cw.classList.remove('hidden'); }
     else { cw.classList.add('hidden'); }
   }
 
@@ -139,7 +245,7 @@
     EDIT.lines.forEach(function (ln) {
       var tr = addLine();
       tr.querySelector('.q-in').value = ln.qty; tr.querySelector('.r-in').value = ln.rate; tr.querySelector('.d-in').value = ln.discount;
-      tr.querySelector('.p-sel').value = ln.product_id; onProduct(tr);
+      setPickerFromProduct(tr, ln.product_id);
     });
     EDIT.charges.forEach(function (ch) {
       var tr = addCharge();

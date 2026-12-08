@@ -77,6 +77,7 @@ PAGE_ICONS = {
     "stock_adjustments": "M12 9v3m0 0v3m0-3h3m-3 0H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z",
     "valuation": _COIN,
     "finished_goods": "M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4",
+    "review_stock": "M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z",
     "production_orders": _CLIPBOARD,
     "production_planning": "M9 12l2 2 4-4m5 2a9 9 0 11-18 0 9 9 0 0118 0z",
     "material_plan": "M8 7V3m8 4V3M4 11h16M5 5h14a1 1 0 011 1v13a1 1 0 01-1 1H5a1 1 0 01-1-1V6a1 1 0 011-1z",
@@ -86,10 +87,13 @@ PAGE_ICONS = {
     "scrap": "M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16",
     "variance": "M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z",
     "costing": "M9 8h6m-6 4h6m-3 4l-3-4m0-8h.01M12 21a9 9 0 100-18 9 9 0 000 18z",
+    "performance_sheet": "M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0zM9 3h6",
     "users": _PEOPLE,
     "roles": MODULE_ICONS["Administration"],
     "admin_access": "M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4",
     "audit_log": "M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01",
+    # Point 13a: bar-chart icon (User performance)
+    "performance": "M9 17V9m4 8V5m4 12v-6M5 21h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v14a2 2 0 002 2z",
 }
 DEFAULT_ICON = _DOC
 

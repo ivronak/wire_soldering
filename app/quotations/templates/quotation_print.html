@@ -31,7 +31,7 @@
         {% for line in q.lines %}
         <tr>
           <td>{{ loop.index }}</td>
-          <td><span class="mat-name">{{ line.product.name }}</span><span class="mat-sub">{{ line.product.code }}</span></td>
+          <td><span class="mat-name">{{ line.product.name }}</span></td>
           <td class="num">{{ '{:,.3f}'.format(line.qty).rstrip('0').rstrip('.') }} {{ line.product.base_unit.code if line.product.base_unit else '' }}</td>
           <td class="num">{{ '{:,.2f}'.format(line.rate) }}</td>
           <td class="num">{{ '%g'|format(line.discount_percent) if line.discount_percent else '—' }}</td>

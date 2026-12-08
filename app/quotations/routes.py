@@ -3,14 +3,15 @@
 import os
 from datetime import date, datetime
 
-from flask import Blueprint, current_app, flash, redirect, render_template, request, send_from_directory, url_for
+from flask import Blueprint, current_app, flash, jsonify, redirect, render_template, request, send_from_directory, url_for
 from werkzeug.security import safe_join
 from werkzeug.utils import secure_filename
 
 from app.extensions import db
 from app.auth import service as auth_service
-from app.models import Charge, Customer, PaymentTerm, Product, Quotation, QuotationCharge, QuotationLine, QuotationRevision, TaxRate
+from app.models import Charge, Customer, PaymentTerm, Product, ProductCategories, Quotation, QuotationCharge, QuotationLine, QuotationRevision, TaxRate
 from app.tax import line_value
+from app.timeutil import utc_now
 from app.dispatch.stock import dispatch_state, dispatched_qty
 from app.sales_invoices.billing import billing_state
 from app.costing.full_cost import last_costs
@@ -25,11 +26,14 @@ quotations_bp = Blueprint("quotations", __name__, template_folder="templates")
 NEXT_STATUS = {
     "Draft": ("Sent", "Cancelled"),
     "Sent": ("Approved", "Rejected"),
+    # Point 9: aaj ki cost se kam rate — Owner approve kare tab tak aage nahi badhti (Owner approve = Draft). Cancel kar sakte hain.
+    "Waiting approval": ("Cancelled",),
     # Approved -> Ordered manual status se nahi, "Finalize" se hota hai (customer PO + production orders)
 }
 PO_FILE_EXTENSIONS = {"pdf", "png", "jpg", "jpeg"}
 TABS = {
     "open": ("Draft", "Sent"),
+    "waiting": ("Waiting approval",),
     "approved": ("Approved",),
     "ordered": ("Ordered",),
     "closed": ("Rejected", "Cancelled"),
@@ -68,13 +72,16 @@ def form_context():
     for line in QuotationLine.query.join(Quotation).filter(Quotation.is_deleted == False).order_by(QuotationLine.id.desc()).all():
         last_rate.setdefault(line.product_id, line.rate)
     sellable = sellable_products()
-    costs = last_costs([p.id for p in sellable])        # product ki sabse nayi poori cost (andaaza) — rate us se kam ho to warning
+    # Point 9: cost ka figure page ke JS me nahi bhejte (salesperson ko sirf plus / minus dikhta hai, /quotations/margin se). Product ke category + attributes
+    # cascading picker (Category -> Alloy -> Thickness -> Flux -> Spool) ke liye. Customer ko dikhne wali cheez me product code nahi aata (print me hata diya).
     products = [{"id": p.id, "code": p.code, "name": p.name, "unit": p.base_unit.code if p.base_unit else "",
                  "tax_rate_id": p.tax_rate_id, "tax_label": p.tax_rate.label if p.tax_rate else "", "tax_pct": p.tax_rate.rate_percent if p.tax_rate else 0,
-                 "last_rate": last_rate.get(p.id), "last_cost": costs[p.id]["cost"] if p.id in costs else None,
-                 "cost_note": f"batch {costs[p.id]['batch_no']}, {costs[p.id]['date']}" if p.id in costs else ""} for p in sellable]
+                 "last_rate": last_rate.get(p.id), "category_id": p.category_id, "attributes": p.attributes or {}} for p in sellable]
+    used_category_ids = {p["category_id"] for p in products}
+    categories = [c for c in ProductCategories.query.order_by(ProductCategories.name).all() if c.id in used_category_ids]
     return {
         "customers": customers, "products": products,
+        "product_categories": [{"id": c.id, "name": c.name, "fields": list(c.attribute_fields or [])} for c in categories],
         "customer_rows": [{"id": c.id, "state_id": c.state_id, "payment_terms_id": c.payment_terms_id} for c in customers],
         "company_state_id": branch.state_id if branch else None, "today": date.today().isoformat(),
         "charges": Charge.query.filter_by(is_deleted=False, is_active=True).order_by(Charge.name).all(),
@@ -107,6 +114,32 @@ def below_cost_lines(quotation):
         if info and info["cost"] > price:
             out[line.id] = {"cost": info["cost"], "price": price, "note": f"batch {info['batch_no']}, {info['date']}"}
     return out
+
+
+def specs_below_cost(line_specs):
+    """Point 9: form se aayi lines (read_form ke dicts) me se jinka (discount ke baad) rate aaj ki (sabse nayi) cost se kam hai — [(product name, price, cost)].
+    Aisi quotation 'Waiting approval' me jaati hai. Jis product ki koi cost abhi bani hi nahi (kabhi output nahi hua) uspe lock nahi lagta."""
+    costs = last_costs([spec["product_id"] for spec in line_specs])
+    out = []
+    for spec in line_specs:
+        info = costs.get(spec["product_id"])
+        price = round((spec["rate"] or 0) * (1 - (spec["discount_percent"] or 0) / 100), 2)
+        if info and info["cost"] > price:
+            out.append((db.session.get(Product, spec["product_id"]).name, price, info["cost"]))
+    return out
+
+
+@quotations_bp.route("/quotations/margin")
+def quotations_margin():
+    """Quotation form ka live plus / minus: (discount ke baad rate) - (aaj ki cost). Sirf FARAK lautata hai, cost ka figure nahi (salesperson ko cost nahi dikhti)."""
+    product_id = request.args.get("product_id", type=int)
+    rate = request.args.get("rate", type=float) or 0.0
+    discount = min(max(request.args.get("discount", type=float) or 0.0, 0.0), 100.0)
+    info = last_costs([product_id]).get(product_id) if product_id else None
+    if not info or rate <= 0:
+        return jsonify({"known": False})
+    diff = round(round(rate * (1 - discount / 100), 2) - info["cost"], 2)
+    return jsonify({"known": True, "diff": diff, "below": diff < 0})
 
 
 @quotations_bp.route("/quotations")
@@ -309,12 +342,18 @@ def quotations_add():
     if error:
         flash(error, "error")
         return redirect(url_for("quotations.quotations_list", new=1))
-    quotation = Quotation(quote_no=next_quote_no(data["quote_date"]), customer_id=data["customer"].id, status="Draft", revision_no=0,
-                          created_by_id=auth_service.actor_id())       # W1: kisne banaya (login user, apne aap)
+    # Point 9: koi line aaj ki cost se kam rate par ho to "Waiting approval" — Owner approve na kare tak Sent / Print / Approve / Finalize nahi
+    below = specs_below_cost(data["lines"])
+    quotation = Quotation(quote_no=next_quote_no(data["quote_date"]), customer_id=data["customer"].id, status="Waiting approval" if below else "Draft",
+                          revision_no=0, created_by_id=auth_service.actor_id())       # W1: kisne banaya (login user, apne aap)
     _fill(quotation, data)
     db.session.add(quotation)
     db.session.commit()
-    flash(f"Quotation {quotation.quote_no} saved as Draft. Mark it Sent once you give it to the customer.", "success")
+    if below:
+        flash(f"Quotation {quotation.quote_no} is saved but waiting for the Owner: the rate of {', '.join(n for n, _p, _c in below)} is below cost. "
+              "It cannot be sent or printed until the Owner approves it.", "error")
+    else:
+        flash(f"Quotation {quotation.quote_no} saved as Draft. Mark it Sent once you give it to the customer.", "success")
     return redirect(url_for("quotations.quotations_detail", quotation_id=quotation.id))
 
 
@@ -325,7 +364,7 @@ def quotations_update(quotation_id):
     quotation = Quotation.query.filter_by(id=quotation_id, is_deleted=False).first_or_404()
     back = redirect(url_for("quotations.quotations_detail", quotation_id=quotation.id, edit=1))
     done = redirect(url_for("quotations.quotations_detail", quotation_id=quotation.id))
-    if quotation.status not in ("Draft", "Sent"):
+    if quotation.status not in ("Draft", "Sent", "Waiting approval"):
         flash(f"A {quotation.status} quotation cannot be changed.", "error")
         return done
     data, error = read_form(customer=quotation.customer)
@@ -347,18 +386,53 @@ def quotations_update(quotation_id):
     db.session.flush()
     db.session.expire(quotation, ["lines", "charge_lines"])
     after = snapshot(quotation)
+    # Point 9: naye rate ab bhi aaj ki cost se kam hain to Owner ka approval dobara chahiye (pichhla approval bekaar); theek ho gaye to Waiting se wapas Draft
+    below = specs_below_cost(data["lines"])
+    if below:
+        quotation.loss_note, quotation.loss_approved_by_id, quotation.loss_approved_at = None, None, None
     if revising:
         quotation.revision_no += 1
-        quotation.status = "Draft"
+        quotation.status = "Waiting approval" if below else "Draft"
         db.session.add(QuotationRevision(quotation_id=quotation.id, revision_no=quotation.revision_no, note=reason, snapshot=before,
                                          changes="\n".join(diff_versions(before, after)) or None,
                                          old_total=before["grand_total"], new_total=after["grand_total"],
                                          created_by_id=auth_service.actor_id()))     # W1: kisne revise kiya
-        flash(f"{quotation.quote_no} revised to R{quotation.revision_no}. Mark it Sent again when you give the new rates to the customer.", "success")
+        if below:
+            flash(f"{quotation.quote_no} revised to R{quotation.revision_no}, but the rate of {', '.join(n for n, _p, _c in below)} is below cost, so it waits for the Owner.", "error")
+        else:
+            flash(f"{quotation.quote_no} revised to R{quotation.revision_no}. Mark it Sent again when you give the new rates to the customer.", "success")
     else:
-        flash(f"{quotation.quote_no} updated.", "success")
+        if below:
+            quotation.status = "Waiting approval"
+            flash(f"{quotation.quote_no} updated, but the rate of {', '.join(n for n, _p, _c in below)} is below cost, so it waits for the Owner.", "error")
+        else:
+            if quotation.status == "Waiting approval":
+                quotation.status = "Draft"
+            flash(f"{quotation.quote_no} updated.", "success")
     db.session.commit()
     return done
+
+
+@quotations_bp.route("/quotations/<int:quotation_id>/approve_loss", methods=["POST"])
+def quotations_approve_loss(quotation_id):
+    """Point 9: Owner (Admin / Developer, special permission) ne aaj ki cost se kam rate wali quotation ko mili ijaazat di: Waiting approval -> Draft.
+    Wajah likhna zaroori (invoice ke loss approval jaisa). Uske baad normal flow: Sent -> Approved -> Finalize."""
+    quotation = Quotation.query.filter_by(id=quotation_id, is_deleted=False).first_or_404()
+    back = redirect(url_for("quotations.quotations_detail", quotation_id=quotation.id))
+    if quotation.status != "Waiting approval":
+        flash("This quotation is not waiting for approval.", "error")
+        return back
+    note = (request.form.get("note") or "").strip()[:255]
+    if len(note) < 3:
+        flash("Write why selling below cost is accepted.", "error")
+        return back
+    quotation.status = "Draft"
+    quotation.loss_note = note
+    quotation.loss_approved_by_id = auth_service.actor_id()
+    quotation.loss_approved_at = utc_now()
+    db.session.commit()
+    flash(f"{quotation.quote_no} approved by the Owner. It is now a Draft: mark it Sent when you give it to the customer.", "success")
+    return back
 
 
 def edit_data(quotation):
@@ -380,7 +454,7 @@ def edit_data(quotation):
 @quotations_bp.route("/quotations/<int:quotation_id>")
 def quotations_detail(quotation_id):
     quotation = Quotation.query.filter_by(id=quotation_id, is_deleted=False).first_or_404()
-    editable = quotation.status in ("Draft", "Sent")
+    editable = quotation.status in ("Draft", "Sent", "Waiting approval")
     return render_template("quotation_detail.html", active_nav="quotations", q=quotation, summary=quotation.summary,
                            next_statuses=NEXT_STATUS.get(quotation.status, ()), expired=is_expired(quotation),
                            edit=edit_data(quotation) if editable else None, open_edit=request.args.get("edit") == "1" and editable,
@@ -389,7 +463,7 @@ def quotations_detail(quotation_id):
                            po_file_name=os.path.basename(quotation.po_file) if quotation.po_file else None,
                            dispatch_status=dispatch_state(quotation),
                            billing_status=billing_state(quotation),
-                           below_cost=below_cost_lines(quotation) if quotation.status in ("Draft", "Sent", "Approved") else {},
+                           below_cost=below_cost_lines(quotation) if quotation.status in ("Draft", "Sent", "Waiting approval", "Approved") else {},
                            line_costs=line_cost_map(quotation) if quotation.status == "Approved" else {},
                            sent_qty={line.id: dispatched_qty(line) for line in quotation.lines} if quotation.status == "Ordered" else {},
                            **(form_context() if editable else {}), **(finalize_context(quotation) if quotation.status == "Approved" else {}))
@@ -399,6 +473,10 @@ def quotations_detail(quotation_id):
 def quotations_print(quotation_id):
     # Customer ko dene wala A4 print (letterhead). Internal note print me nahi aata.
     quotation = Quotation.query.filter_by(id=quotation_id, is_deleted=False).first_or_404()
+    if quotation.status == "Waiting approval":
+        # Owner approve se pehle customer ko jaane wala print nahi (Point 9)
+        flash("This quotation is below cost and waits for the Owner. It can be printed after approval.", "error")
+        return redirect(url_for("quotations.quotations_detail", quotation_id=quotation.id))
     return render_template("quotation_print.html", q=quotation, summary=quotation.summary)
 
 

@@ -244,6 +244,25 @@
                 {% for q in st.lab_qcs %}
                 <div class="rt-meta">{{ q.tested_at.strftime('%d %b %H:%M') }} · {{ q.tested_by }} · <b style="color:{{ '#1F7A4D' if q.result == 'Pass' else ('#B45309' if q.result == 'Need correction' else '#B42318') }}">{{ q.result }}</b>{% if q.tc_file %} · <a href="{{ url_for('routing.routing_tc', qc_id=q.id) }}" target="_blank" style="color:#0A3CA6;font-weight:600">View TC</a> · <a href="{{ url_for('routing.routing_tc_print', qc_id=q.id) }}" target="_blank" style="color:#0A3CA6;font-weight:600">Print TC</a>{% endif %}{% if q.remarks %} · {{ q.remarks }}{% endif %}</div>
                 {% for c in (q.corrections or []) %}<div class="rt-meta" style="padding-left:12px">+ {{ '%g'|format(c.qty) }} {{ c.unit }} {{ c.material }} added by {{ c.added_by }} · issued automatically ({{ c.issue_no }}){% if c.reason %} · {{ c.reason }}{% endif %}</div>{% endfor %}
+                {# Point 1: "Need correction" ke baad machine dobara chalti hai — extra time stage ke Start / Complete jaisa naapte hain #}
+                {% if q.result == 'Need correction' %}
+                  {% if q.corr_completed_at %}
+                  <div class="rt-meta" style="padding-left:12px;color:#B45309;font-weight:600">Correction run: {{ q.correction_hours }} h extra ({{ tshort(q.corr_started_at) }} → {{ tshort(q.corr_completed_at) }})</div>
+                  {% elif q.corr_started_at %}
+                  <div class="rt-meta" style="padding-left:12px;color:#B45309;font-weight:600">Correction running since {{ tshort(q.corr_started_at) }}</div>
+                    {% if can_edit('routing') %}
+                    <form method="post" action="{{ url_for('routing.routing_correction_complete', qc_id=q.id) }}" style="padding-left:12px;margin-top:4px;display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+                      <input type="datetime-local" name="completed_at" class="rt-input" style="width:auto" title="Leave empty for now" />
+                      <button type="submit" class="rt-btn outline" style="padding:3px 10px">Complete correction</button>
+                    </form>
+                    {% endif %}
+                  {% elif loop.last and can_edit('routing') %}
+                  <form method="post" action="{{ url_for('routing.routing_correction_start', qc_id=q.id) }}" style="padding-left:12px;margin-top:4px;display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+                    <input type="datetime-local" name="started_at" class="rt-input" style="width:auto" title="Leave empty for now" />
+                    <button type="submit" class="rt-btn outline" style="padding:3px 10px">Start correction</button>
+                  </form>
+                  {% endif %}
+                {% endif %}
                 {% endfor %}
                 {% if st.status != 'Pending' and not lab_qc_passed(st) %}
                 {% if can_edit('routing') %}<button type="button" class="rt-labqc-btn rt-btn outline" data-stage="{{ st.id }}" data-name="{{ st.stage_name }}" data-lines='{{ lab_lines(o, st)|tojson }}' style="margin-top:6px;padding:4px 12px">Record lab test + TC</button>{% endif %}

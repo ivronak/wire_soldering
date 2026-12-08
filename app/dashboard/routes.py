@@ -11,7 +11,7 @@ from app.models import Machines, ProductionLine, ProductionOrder, ProductionOrde
 from app.dashboard.assign import (assign_and_start, eligible_orders_for_machine, queue_assign, queueable_orders_for_machine, start_requirements,
                                   tile_waiting, waiting_stages)
 from app.production_orders.scheduler import live_schedule, now_ist, persist_schedule, queue_orders, today_ist
-from app.routing.handoff import hot_handoffs, hours_text as handoff_text
+from app.routing.handoff import hot_handoffs, hot_metal_alerts, hours_text as handoff_text
 
 dashboard_bp = Blueprint("dashboard", __name__, template_folder="templates")
 
@@ -92,14 +92,45 @@ def incoming_by_machine(now):
     orders = ProductionOrder.query.filter(ProductionOrder.is_deleted == False, ProductionOrder.status == "In production").all()
     out = {}
     for h in hot_handoffs(orders, now):
+        wait_info = h["wait"]
+        if h["waiting"] and not wait_info and h["prev_stage"].completed_at:
+            mins = max((now - h["prev_stage"].completed_at).total_seconds() / 60, 0.0)
+            wait_text = "waiting " + handoff_text(mins)
+        elif wait_info:
+            wait_text = "waiting " + handoff_text(wait_info["minutes"]) + " (limit " + handoff_text(wait_info["limit"]) + ")"
+        else:
+            wait_text = "now" if h["minutes_left"] <= 0.5 else "in " + handoff_text(h["minutes_left"])
         out.setdefault(h["machine_id"], []).append({"prod_no": h["order"].prod_no, "stage": h["stage"].stage_name, "prev_stage": h["prev_stage"].stage_name,
-                                                    "minutes_left": h["minutes_left"], "waiting": h["waiting"], "over": bool(h["wait"] and h["wait"]["over"]),
-                                                    # C12: maal taiyar hai aur casting ka intezaar: "waiting 35 m (limit 60 m)" — limit paar ho to laal
-                                                    "text": ("waiting " + handoff_text(h["wait"]["minutes"]) + " (limit " + handoff_text(h["wait"]["limit"]) + ")") if h["wait"]
-                                                    else ("now" if h["minutes_left"] <= 0.5 else "in " + handoff_text(h["minutes_left"]))})
+                                                    "minutes_left": h["minutes_left"], "waiting": h["waiting"], "over": bool(wait_info and wait_info["over"]),
+                                                    "text": wait_text})
     for rows in out.values():
         rows.sort(key=lambda r: r["minutes_left"])
     return out
+
+
+_CAT_CYCLE = ("cat1", "cat2", "cat3", "cat4", "cat5", "cat6", "cat7")
+
+
+def _stage_visual(name, stage_no=0):
+    # Stage section ka rang (theme.js cat1..cat7 — red/green/amber/blue status ke liye reserved) aur icon key
+    low = (name or "").lower()
+    if "flux" in low:
+        return "cat2", "beaker"
+    if "melt" in low or "furnace" in low:
+        return "cat7", "flame"
+    if "cast" in low or "ingot" in low or "billet" in low:
+        return "cat1", "ingot"
+    if "extru" in low:
+        return "cat3", "extrusion"
+    if "draw" in low or "wire" in low:
+        return "cat4", "wire"
+    if "spool" in low or "wind" in low:
+        return "cat5", "spool"
+    if "test" in low or "qc" in low or "lab" in low:
+        return "cat6", "qc"
+    if "pack" in low or "box" in low:
+        return "cat6", "box"
+    return _CAT_CYCLE[(max(stage_no, 1) - 1) % len(_CAT_CYCLE)], "gear"
 
 
 def machine_board(today=None, now=None):
@@ -125,8 +156,11 @@ def machine_board(today=None, now=None):
         waiting = queue.get(machine.id, [])
         state = "running" if runs else ("free" if machine.status == "active" else "inactive")
         held = bool(runs) and all(r["held"] for r in runs)          # sab hold par ho to card "On hold" dikhta hai
-        return {"id": machine.id, "code": machine.code, "name": machine.name, "stage_name": machine.work_stage.name if machine.work_stage else "",
-                "stage_id": machine.work_stage_id, "stage_no": stage_no.get(machine.work_stage_id, 0),
+        sname = machine.work_stage.name if machine.work_stage else ""
+        sno = stage_no.get(machine.work_stage_id, 0)
+        cat_theme, icon_key = _stage_visual(sname, sno)
+        return {"id": machine.id, "code": machine.code, "name": machine.name, "stage_name": sname,
+                "stage_id": machine.work_stage_id, "stage_no": sno, "theme": cat_theme, "icon": icon_key,
                 "capacity": machine.capacity_text, "state": state, "runs": runs, "next": waiting[0] if waiting else None,
                 "queue_count": len(waiting), "master_inactive": machine.status != "active", "held": held,
                 # G27: kharab / maintenance / retired — tile par alag rang aur naam se dikhta hai (pehle sab "Inactive" tha)
@@ -148,7 +182,7 @@ def machine_board(today=None, now=None):
         stages = []
         for t in group["machines"]:
             if not stages or stages[-1]["id"] != t["stage_id"]:
-                stages.append({"id": t["stage_id"], "no": t["stage_no"], "name": t["stage_name"], "machines": []})
+                stages.append({"id": t["stage_id"], "no": t["stage_no"], "name": t["stage_name"], "theme": t["theme"], "icon": t["icon"], "machines": []})
             stages[-1]["machines"].append(t)
         for st in stages:
             st["running"] = len([t for t in st["machines"] if t["state"] == "running"])
@@ -166,7 +200,7 @@ def machine_board(today=None, now=None):
     # G27: "Unavailable" = machine ka status Active nahi (breakdown / maintenance / retired) — chahe us par abhi koi run ho ya na ho
     total["down"] = len([t for g in groups for t in g["machines"] if t["mstatus"] != "active"])
     total["orders"] = len({r["order_id"] for rows in running.values() for r in rows})
-    return {"groups": groups, "total": total, "now": now}
+    return {"groups": groups, "total": total, "now": now, "hot_alerts": hot_metal_alerts(now=now)}
 
 
 def day_text(day):

@@ -63,6 +63,7 @@ def units_add():
     name = (request.form.get("name") or "").strip()
     # Checkbox tick ho to "1" aata hai; nahi to None
     is_base = request.form.get("is_base_unit") == "1"
+    allow_decimal = request.form.get("allow_decimal") == "1"
 
     if not code or not name:
         flash("Code and Name are required.", "error")
@@ -75,6 +76,7 @@ def units_add():
             existing.is_deleted = False
             existing.name = name
             existing.is_base_unit = is_base
+            existing.allow_decimal = allow_decimal
             existing.is_active = True
             db.session.commit()
             flash("Unit restored with this code.", "success")
@@ -86,6 +88,7 @@ def units_add():
         code=code,
         name=name,
         is_base_unit=is_base,
+        allow_decimal=allow_decimal,
         is_active=True,
         is_deleted=False,
     ))
@@ -113,6 +116,7 @@ def units_edit(unit_id):
     code = (request.form.get("code") or "").strip().upper()
     name = (request.form.get("name") or "").strip()
     is_base = request.form.get("is_base_unit") == "1"
+    allow_decimal = request.form.get("allow_decimal") == "1"
     q = (request.form.get("q") or "").strip()
     status = (request.form.get("status") or "all").strip().lower()
 
@@ -129,6 +133,7 @@ def units_edit(unit_id):
     unit.code = code
     unit.name = name
     unit.is_base_unit = is_base
+    unit.allow_decimal = allow_decimal
     db.session.commit()
     flash("Unit updated.", "success")
     return redirect(url_for("units.units_list", q=q or None, status=status)) 

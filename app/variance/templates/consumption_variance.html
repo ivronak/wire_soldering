@@ -92,12 +92,25 @@
 
 <div class="flex flex-wrap items-center justify-between gap-2 shrink-0">
   <div class="cv-tabs">
-    <a href="{{ url_for('variance.variance_list', tab='done') }}" class="{{ 'on' if tab == 'done' else '' }}">Completed orders<span>{{ done_count }}</span></a>
-    <a href="{{ url_for('variance.variance_list', tab='running') }}" class="{{ 'on' if tab == 'running' else '' }}">In production, so far<span>{{ running_count }}</span></a>
+    {# Tab / result badalne par operator filter bhi saath rahe, isliye operator=operator_filter har link me #}
+    <a href="{{ url_for('variance.variance_list', tab='done', result=result_filter, operator=operator_filter) }}" class="{{ 'on' if tab == 'done' else '' }}">Completed orders<span>{{ done_count }}</span></a>
+    <a href="{{ url_for('variance.variance_list', tab='running', result=result_filter, operator=operator_filter) }}" class="{{ 'on' if tab == 'running' else '' }}">In production, so far<span>{{ running_count }}</span></a>
   </div>
-  <div class="cv-filter flex gap-1.5">
-    {% for key, label in (('all', 'All'), ('over', 'Used more'), ('under', 'Used less'), ('ok', 'On plan')) %}
-    <a href="{{ url_for('variance.variance_list', tab=tab, result=key) }}" class="{{ 'on' if result_filter == key else '' }}">{{ label }}</a>{% endfor %}
+  <div class="flex flex-wrap items-center gap-3">
+    {# Operator = us line ka incharge (Production Lines master ka "handler"). Dropdown chunte hi form submit hota hai; tab aur result hidden me saath jaate hain #}
+    <form method="get" class="flex items-center gap-1.5">
+      <input type="hidden" name="tab" value="{{ tab }}"><input type="hidden" name="result" value="{{ result_filter }}">
+      <label for="cv-operator" class="text-[12.5px] font-semibold text-ink-muted">Operator</label>
+      <select id="cv-operator" name="operator" class="cv-input" style="width:auto;padding:4px 10px;font-size:12.5px" onchange="this.form.submit()">
+        <option value="">All operators</option>
+        {% for name in operators %}<option value="{{ name }}" {{ 'selected' if name == operator_filter else '' }}>{{ name }}</option>{% endfor %}
+      </select>
+      <noscript><button type="submit" class="cv-btn ghost">Show</button></noscript>
+    </form>
+    <div class="cv-filter flex gap-1.5">
+      {% for key, label in (('all', 'All'), ('over', 'Used more'), ('under', 'Used less'), ('ok', 'On plan')) %}
+      <a href="{{ url_for('variance.variance_list', tab=tab, result=key, operator=operator_filter) }}" class="{{ 'on' if result_filter == key else '' }}">{{ label }}</a>{% endfor %}
+    </div>
   </div>
 </div>
 

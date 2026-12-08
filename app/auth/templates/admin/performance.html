@@ -1,0 +1,533 @@
+{% extends "base.html" %}
+{% block title %}User performance · Nrupex ERP{% endblock %}
+
+{% block page_css %}
+<style>
+  .up-kpi {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 13px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    box-shadow: 0 1px 2px rgba(11, 18, 32, .04);
+  }
+  .up-kpi-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .up-kpi .k { font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-faint); }
+  .up-kpi .v { font-size: 24px; font-weight: 700; line-height: 1.15; color: var(--ink); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .up-kpi .h { font-size: 12px; color: var(--ink-faint); }
+
+  .up-prog-track { height: 6px; border-radius: 999px; background: var(--surface-3); overflow: hidden; margin-top: 2px; }
+  .up-prog-fill { height: 100%; border-radius: 999px; background: var(--accent); transition: width .25s ease; }
+
+  .up-seg { display: inline-flex; padding: 3px; gap: 2px; background: #E7ECF4; border-radius: 9px; }
+  .up-seg a {
+    padding: 5px 12px; font-size: 12.5px; font-weight: 600; color: var(--ink-muted);
+    border-radius: 7px; text-decoration: none; white-space: nowrap; transition: all .12s;
+  }
+  .up-seg a:hover { color: var(--ink); }
+  .up-seg a.on { background: var(--surface); color: var(--accent-text); box-shadow: 0 1px 2px rgba(11,18,32,.12); }
+
+  .up-pill {
+    font-size: 12.5px; font-weight: 600; padding: 5px 12px; border-radius: 999px;
+    border: 1px solid var(--line); color: var(--ink-muted); background: var(--surface);
+    cursor: pointer; white-space: nowrap; transition: all .12s;
+  }
+  .up-pill:hover { background: var(--mist); color: var(--ink); }
+  .up-pill.on { background: var(--accent-soft); color: var(--accent-text); border-color: var(--accent-border); }
+  .up-pill span { font-weight: 500; opacity: .78; margin-left: 3px; }
+
+  .up-input {
+    padding: 6px 10px; font-size: 13px; border: 1px solid var(--line-strong);
+    border-radius: 8px; background: var(--surface); color: var(--ink);
+  }
+  .up-btn {
+    display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;
+    font-size: 13px; font-weight: 600; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--surface); color: var(--ink); cursor: pointer; white-space: nowrap;
+  }
+  .up-btn:hover { background: var(--mist); }
+
+  .up-mix-bar { height: 10px; border-radius: 999px; background: var(--surface-3); overflow: hidden; display: flex; gap: 2px; }
+  .up-mix-seg { height: 100%; transition: width .25s ease; }
+
+  .up-table { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width: 920px; }
+  .up-table thead th {
+    position: sticky; top: 0; z-index: 5; background: var(--surface-3); color: var(--ink-muted);
+    font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em;
+    padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap;
+  }
+  .up-table thead th.sortable { cursor: pointer; user-select: none; }
+  .up-table thead th.sortable:hover { color: var(--ink); background: #DFE6F2; }
+  .up-table tbody td { padding: 10px 12px; border-bottom: 1px solid var(--line-soft); vertical-align: middle; }
+  .up-table .r { text-align: right; font-variant-numeric: tabular-nums; }
+  .up-table tbody tr.up-user-row { cursor: pointer; transition: background-color .1s; }
+  .up-table tbody tr.up-user-row:hover td { background: #F4F7FC; }
+  .up-table tbody tr.up-user-row.is-selected td { background: var(--accent-soft); }
+  .up-table tbody tr.is-zero { opacity: .78; }
+
+  .up-rank {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 24px; height: 24px; border-radius: 999px; font-size: 12px; font-weight: 700;
+    background: var(--neutral-bg); color: var(--neutral);
+  }
+  .up-rank.r1 { background: #FEF3C7; color: #92400E; border: 1px solid #FDE68A; }
+  .up-rank.r2 { background: #E2E8F0; color: #334155; border: 1px solid #CBD5E1; }
+  .up-rank.r3 { background: #FFEDD5; color: #9A3412; border: 1px solid #FED7AA; }
+
+  .up-avatar {
+    width: 32px; height: 32px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text);
+    border: 1px solid var(--accent-border); display: inline-flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700; flex-shrink: 0; text-transform: uppercase;
+  }
+  .up-avatar.zero { background: var(--neutral-bg); color: var(--neutral); border-color: var(--neutral-border); }
+
+  .up-act-bar { width: 130px; height: 7px; border-radius: 999px; background: var(--surface-3); overflow: hidden; display: flex; }
+  .up-act-seg { height: 100%; }
+
+  .up-dot { display: inline-block; width: 8px; height: 8px; border-radius: 999px; margin-right: 5px; vertical-align: middle; }
+
+  /* Drawer */
+  #up-modal.hidden { display: none; }
+  #up-modal { display: flex; }
+  .up-drawer-box { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+</style>
+{% endblock %}
+
+{% block content %}
+{# Header + Period switcher + Export #}
+<div class="shrink-0 flex flex-wrap items-start justify-between gap-3">
+  <div>
+    <div class="text-[12px] text-ink-faint font-medium">Administration / User performance</div>
+    <div class="flex flex-wrap items-center gap-2.5 mt-0.5">
+      <h1 class="text-[22px] font-bold text-ink leading-tight">User performance</h1>
+      <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold bg-info-bg text-info border border-info-border"
+            title="Entries created before {{ tracking_from.strftime('%d %b %Y') }} were not tagged with created_by_id.">
+        Tracking since {{ tracking_from.strftime('%d %b %Y') }}
+      </span>
+    </div>
+    <p class="text-[12.5px] text-ink-faint mt-0.5">Document entry activity across Purchase, Production, Sales, and QC. Click any user to see their document-type breakdown.</p>
+  </div>
+
+  <div class="flex flex-wrap items-center gap-2">
+    <div class="up-seg" role="navigation" aria-label="Time period">
+      {% for p_key, p_label in periods %}
+      <a href="{{ url_for('admin_performance.performance_page', period=p_key) }}" class="{{ 'on' if period == p_key else '' }}">{{ p_label }}</a>
+      {% endfor %}
+    </div>
+    <button type="button" id="up-export" class="up-btn" title="Download user summary as CSV">
+      <svg class="w-4 h-4 text-ink-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/></svg>
+      Export CSV
+    </button>
+  </div>
+</div>
+
+{# KPI Summary Cards #}
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
+  <div class="up-kpi">
+    <div class="up-kpi-top">
+      <span class="k">Documents entered</span>
+      <span class="text-[11.5px] font-semibold text-ink-muted">{{ 'all tracked' if period == 'all' else period }}</span>
+    </div>
+    <span class="v">{{ kpi.total_docs }}</span>
+    <span class="h">across {{ columns|length }} modules (incl. drafts/cancelled)</span>
+  </div>
+
+  <div class="up-kpi">
+    <div class="up-kpi-top">
+      <span class="k">Active contributors</span>
+      <span class="text-[11.5px] font-semibold text-accent-text">{{ kpi.contributor_pct }}%</span>
+    </div>
+    <span class="v">{{ kpi.contributors }} <span class="text-[15px] font-semibold text-ink-faint">/ {{ kpi.total_users }}</span></span>
+    <div class="up-prog-track"><div class="up-prog-fill" style="width:{{ kpi.contributor_pct }}%"></div></div>
+    <span class="h">{{ kpi.total_users - kpi.contributors }} active user{{ '' if (kpi.total_users - kpi.contributors) == 1 else 's' }} with 0 entries</span>
+  </div>
+
+  <div class="up-kpi">
+    <div class="up-kpi-top">
+      <span class="k">Busiest area</span>
+      {% if kpi.busiest_cat %}
+      <span class="text-[11.5px] font-semibold text-ink-muted">{{ kpi.busiest_cat.pct }}% of entries</span>
+      {% endif %}
+    </div>
+    <span class="v">{{ kpi.busiest_cat.label if kpi.busiest_cat else '—' }}</span>
+    <span class="h">{{ (kpi.busiest_cat.total ~ ' documents entered') if kpi.busiest_cat else 'No entries in this period' }}</span>
+  </div>
+
+  <div class="up-kpi">
+    <div class="up-kpi-top">
+      <span class="k">Top contributor</span>
+      {% if kpi.top_user %}
+      <span class="text-[11.5px] font-semibold text-success">{{ kpi.top_user.share_pct }}% share</span>
+      {% endif %}
+    </div>
+    <span class="v text-[20px]">{{ kpi.top_user.user.full_name if kpi.top_user else '—' }}</span>
+    <span class="h">{{ (kpi.top_user.total ~ ' documents entered') if kpi.top_user else 'No activity recorded yet' }}</span>
+  </div>
+</div>
+
+{# Module Mix Strip #}
+{% if kpi.total_docs > 0 %}
+<div class="shrink-0 bg-white border border-slate-300 rounded-xl px-4 py-3 shadow-sm">
+  <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+    <span class="text-[12.5px] font-bold text-ink">Workload distribution by module</span>
+    <div class="flex flex-wrap items-center gap-4 text-[12px] text-ink-muted">
+      {% for cs in category_summary %}
+      <span class="inline-flex items-center gap-1.5">
+        <span class="up-dot m-0" style="background:{{ cs.color }}"></span>
+        <b class="text-ink">{{ cs.label }}</b>
+        <span class="tabular-nums">{{ cs.total }} ({{ cs.pct }}%)</span>
+      </span>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="up-mix-bar" role="img" aria-label="Module mix bar">
+    {% for cs in category_summary %}
+    {% if cs.total > 0 %}
+    <div class="up-mix-seg" style="width:{{ cs.pct }}%;background:{{ cs.color }}" title="{{ cs.label }}: {{ cs.total }} ({{ cs.pct }}%)"></div>
+    {% endif %}
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+{# Leaderboard Table Card #}
+<div class="flex-1 flex flex-col min-h-0 bg-white border border-slate-300 rounded-xl shadow-sm overflow-hidden">
+  <div class="px-3.5 py-2.5 border-b border-slate-200 bg-mist flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+    <div class="flex flex-wrap items-center gap-2">
+      <div class="relative">
+        <svg class="w-4 h-4 text-ink-faint absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35m1.85-5.15a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+        <input id="up-search" type="search" placeholder="Search name, code or role…" autocomplete="off" class="up-input pl-8 w-56" />
+      </div>
+
+      {% if roles %}
+      <select id="up-role" class="up-input" aria-label="Filter by role">
+        <option value="">All roles</option>
+        {% for role_name in roles %}<option value="{{ role_name|lower }}">{{ role_name }}</option>{% endfor %}
+      </select>
+      {% endif %}
+    </div>
+
+    <div class="flex flex-wrap items-center gap-1.5">
+      <button type="button" class="up-pill on" data-activity="all">All users<span>{{ rows|length }}</span></button>
+      <button type="button" class="up-pill" data-activity="active">With entries<span>{{ kpi.contributors }}</span></button>
+      <button type="button" class="up-pill" data-activity="zero">No entries<span>{{ kpi.total_users - kpi.contributors }}</span></button>
+    </div>
+  </div>
+
+  <div class="flex-1 overflow-auto min-h-0">
+    <table class="up-table" id="up-table">
+      <thead>
+        <tr>
+          <th style="width:58px">#</th>
+          <th class="sortable" data-sort="name">User</th>
+          <th class="sortable" data-sort="role">Role</th>
+          {% for c in columns %}
+          <th class="r sortable" data-sort="cat{{ loop.index0 }}">
+            <span class="up-dot" style="background:{{ cat_colors[loop.index0 % cat_colors|length] }}"></span>{{ c }}
+          </th>
+          {% endfor %}
+          <th class="r sortable" data-sort="total">Total</th>
+          <th style="width:165px">Activity mix</th>
+          <th class="r" style="width:105px">Details</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        <tr class="up-user-row {{ 'is-zero' if row.total == 0 else '' }}"
+            tabindex="0"
+            data-name="{{ row.user.full_name|lower }}"
+            data-role="{{ row.role_name|lower }}"
+            data-search="{{ (row.user.full_name ~ ' ' ~ (row.user.code or '') ~ ' ' ~ row.role_name)|lower }}"
+            data-total="{{ row.total }}"
+            {% for n in row.cells %}data-cat{{ loop.index0 }}="{{ n }}" {% endfor %}
+            data-detail='{{ row.detail | tojson }}'>
+          <td>
+            <span class="up-rank {{ 'r1' if loop.index == 1 and row.total > 0 else ('r2' if loop.index == 2 and row.total > 0 else ('r3' if loop.index == 3 and row.total > 0 else '')) }}">
+              {{ loop.index }}
+            </span>
+          </td>
+          <td>
+            <div class="flex items-center gap-2.5">
+              <span class="up-avatar {{ 'zero' if row.total == 0 else '' }}">{{ row.user.full_name[:2] }}</span>
+              <div>
+                <div class="font-semibold text-ink">{{ row.user.full_name }}</div>
+                <div class="text-[11.5px] text-ink-faint">
+                  {% if row.user.code %}<span class="font-mono">{{ row.user.code }}</span> · {% endif %}
+                  Last login: {{ row.detail.last_login }}
+                </div>
+              </div>
+            </div>
+          </td>
+          <td>
+            <span class="inline-block px-2 py-0.5 rounded text-[11.5px] font-semibold border
+              {% if row.role_key == 'developer' %}bg-ink text-white border-ink{% elif row.role_key == 'admin' %}bg-accent-soft text-accent-text border-accent-border{% else %}bg-neutral-bg text-neutral border-neutral-border{% endif %}">
+              {{ row.role_name }}
+            </span>
+          </td>
+          {% for n in row.cells %}
+          <td class="r {% if n == 0 %}text-ink-faint{% else %}font-medium text-ink{% endif %}">
+            {{ n if n else '—' }}
+          </td>
+          {% endfor %}
+          <td class="r">
+            {% if row.total %}
+              <div class="font-bold text-ink">{{ row.total }}</div>
+              <div class="text-[11px] text-ink-faint">{{ row.share_pct }}%</div>
+            {% else %}
+              <span class="text-ink-faint">—</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if row.total > 0 %}
+            <div class="up-act-bar" title="{{ row.total }} docs ({{ row.share_pct }}% of total)">
+              {% for n in row.cells %}
+              {% if n > 0 %}
+              {% set seg_w = (n / row.total) * row.bar_pct %}
+              <div class="up-act-seg" style="width:{{ '%.1f'|format(seg_w) }}%;background:{{ cat_colors[loop.index0 % cat_colors|length] }}"></div>
+              {% endif %}
+              {% endfor %}
+            </div>
+            {% else %}
+            <span class="text-[12px] text-ink-faint">No entries</span>
+            {% endif %}
+          </td>
+          <td class="r">
+            <button type="button" class="up-btn px-2.5 py-1 text-[12px]" aria-label="View breakdown for {{ row.user.full_name }}">
+              Breakdown
+            </button>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="{{ 7 + columns|length }}" class="py-12 text-ink-faint text-center">No active users found.</td></tr>
+        {% endfor %}
+        <tr id="up-no-match" class="hidden">
+          <td colspan="{{ 7 + columns|length }}" class="py-12 text-center">
+            <div class="text-[14.5px] font-bold text-ink">No users match your filter</div>
+            <div class="text-[12.5px] text-ink-faint mt-1">Clear the search box or switch the role / activity filter.</div>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="px-3.5 py-2 border-t border-slate-200 bg-mist/60 text-[12px] text-ink-faint flex flex-wrap items-center justify-between gap-2 shrink-0">
+    <span>A document counts as soon as it is entered — cancelling it later does not remove it from this count.</span>
+    <span>Entries before {{ tracking_from.strftime('%d %b %Y') }} are not tagged with a user.</span>
+  </div>
+</div>
+{% endblock %}
+
+{% block modals %}
+<div id="up-modal" class="hidden fixed inset-0 z-50 items-stretch justify-end" aria-hidden="true">
+  <div id="up-backdrop" class="absolute inset-0 bg-ink/40"></div>
+  <div role="dialog" aria-labelledby="up-drawer-title" class="relative ml-auto h-full w-full max-w-xl bg-mist border-l border-slate-200 flex flex-col shadow-2xl">
+    <div class="px-5 py-3.5 border-b border-slate-200 bg-white flex items-center justify-between gap-3 shrink-0">
+      <div class="flex items-center gap-3">
+        <span id="up-drawer-avatar" class="up-avatar">U</span>
+        <div>
+          <h2 id="up-drawer-title" class="text-[17px] font-bold text-ink">—</h2>
+          <p id="up-drawer-sub" class="text-[12.5px] text-ink-faint mt-0.5">—</p>
+        </div>
+      </div>
+      <button type="button" id="up-close" class="w-9 h-9 text-ink-faint hover:bg-mist rounded-lg text-xl flex items-center justify-center" aria-label="Close">&times;</button>
+    </div>
+    <div id="up-drawer-body" class="flex-1 overflow-y-auto p-4 space-y-3"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block page_js %}
+<script>
+(function () {
+  var CAT_COLORS = {{ cat_colors | tojson }};
+  function esc(t) {
+    return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) {
+      return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c];
+    });
+  }
+
+  var searchEl = document.getElementById('up-search');
+  var roleEl = document.getElementById('up-role');
+  var actPills = document.querySelectorAll('[data-activity]');
+  var userRows = Array.prototype.slice.call(document.querySelectorAll('#up-table tbody tr.up-user-row'));
+  var emptyRow = document.getElementById('up-no-match');
+  var activityMode = 'all';
+
+  function applyFilters() {
+    var q = (searchEl ? searchEl.value : '').trim().toLowerCase();
+    var role = roleEl ? roleEl.value : '';
+    var shown = 0;
+    userRows.forEach(function (tr) {
+      var total = parseInt(tr.getAttribute('data-total') || '0', 10);
+      var hay = tr.getAttribute('data-search') || '';
+      var trRole = tr.getAttribute('data-role') || '';
+      var matchAct = (activityMode === 'all') ||
+        (activityMode === 'active' && total > 0) ||
+        (activityMode === 'zero' && total === 0);
+      var matchRole = !role || trRole === role;
+      var matchSearch = !q || hay.indexOf(q) !== -1;
+      var show = matchAct && matchRole && matchSearch;
+      tr.classList.toggle('hidden', !show);
+      if (show) shown++;
+    });
+    if (emptyRow && userRows.length) {
+      emptyRow.classList.toggle('hidden', shown > 0);
+    }
+  }
+
+  if (searchEl) searchEl.addEventListener('input', applyFilters);
+  if (roleEl) roleEl.addEventListener('change', applyFilters);
+  actPills.forEach(function (pill) {
+    pill.addEventListener('click', function () {
+      activityMode = pill.getAttribute('data-activity');
+      actPills.forEach(function (p) { p.classList.toggle('on', p === pill); });
+      applyFilters();
+    });
+  });
+
+  // Sorting
+  var tbody = document.querySelector('#up-table tbody');
+  var sortState = { key: 'total', dir: -1 };
+  document.querySelectorAll('#up-table thead th.sortable').forEach(function (th) {
+    th.addEventListener('click', function () {
+      var key = th.getAttribute('data-sort');
+      var isText = (key === 'name' || key === 'role');
+      sortState.dir = (sortState.key === key) ? -sortState.dir : (isText ? 1 : -1);
+      sortState.key = key;
+      userRows.sort(function (a, b) {
+        var av = a.getAttribute('data-' + key) || '';
+        var bv = b.getAttribute('data-' + key) || '';
+        if (isText) return av.localeCompare(bv) * sortState.dir;
+        return (parseInt(av, 10) - parseInt(bv, 10)) * sortState.dir;
+      });
+      userRows.forEach(function (tr) { tbody.insertBefore(tr, emptyRow); });
+    });
+  });
+
+  // Breakdown drawer
+  var modal = document.getElementById('up-modal');
+  var dAvatar = document.getElementById('up-drawer-avatar');
+  var dTitle = document.getElementById('up-drawer-title');
+  var dSub = document.getElementById('up-drawer-sub');
+  var dBody = document.getElementById('up-drawer-body');
+  var selectedRow = null;
+
+  function openDrawer(tr) {
+    var d = JSON.parse(tr.getAttribute('data-detail'));
+    if (selectedRow) selectedRow.classList.remove('is-selected');
+    selectedRow = tr;
+    tr.classList.add('is-selected');
+
+    dAvatar.textContent = (d.name || 'U').slice(0, 2);
+    dTitle.textContent = d.name;
+    dSub.textContent = d.role + (d.code ? ' · ' + d.code : '') + ' · Last login: ' + d.last_login;
+
+    var html = '';
+    html += '<section class="up-drawer-box">' +
+      '<div class="flex items-center justify-between mb-2">' +
+        '<span class="text-[12px] font-bold uppercase tracking-wide text-ink-faint">Total documents entered</span>' +
+        '<span class="text-[22px] font-bold text-ink tabular-nums">' + d.total + '</span>' +
+      '</div>';
+    if (d.total > 0) {
+      html += '<div class="up-mix-bar">';
+      d.categories.forEach(function (c, i) {
+        if (c.count > 0) {
+          html += '<div class="up-mix-seg" style="width:' + c.pct + '%;background:' + CAT_COLORS[i % CAT_COLORS.length] + '" title="' + esc(c.label) + ': ' + c.count + '"></div>';
+        }
+      });
+      html += '</div><div class="flex flex-wrap gap-3 mt-2.5 text-[12px] text-ink-muted">';
+      d.categories.forEach(function (c, i) {
+        html += '<span><span class="up-dot" style="background:' + CAT_COLORS[i % CAT_COLORS.length] + '"></span><b>' + esc(c.label) + ':</b> ' + c.count + ' (' + c.pct + '%)</span>';
+      });
+      html += '</div>';
+    } else {
+      html += '<div class="text-[12.5px] text-ink-faint">No document entries recorded for this period.</div>';
+    }
+    html += '</section>';
+
+    d.categories.forEach(function (c, i) {
+      var color = CAT_COLORS[i % CAT_COLORS.length];
+      html += '<section class="up-drawer-box">' +
+        '<div class="flex items-center justify-between mb-2">' +
+          '<div class="font-bold text-[14px] text-ink flex items-center"><span class="up-dot" style="background:' + color + '"></span>' + esc(c.label) + '</div>' +
+          '<span class="text-[13px] font-bold tabular-nums text-ink">' + c.count + ' docs</span>' +
+        '</div>';
+      if (c.docs && c.docs.length) {
+        var maxDoc = Math.max.apply(null, c.docs.map(function (x) { return x.count; }).concat([1]));
+        html += '<div class="space-y-2">';
+        c.docs.forEach(function (doc) {
+          var w = Math.round((doc.count / maxDoc) * 100);
+          html += '<div>' +
+            '<div class="flex justify-between text-[12.5px] mb-0.5"><span class="text-ink-soft">' + esc(doc.name) + '</span><b class="tabular-nums text-ink">' + doc.count + '</b></div>' +
+            '<div class="up-prog-track" style="height:5px;margin-top:0"><div class="up-prog-fill" style="width:' + w + '%;background:' + color + '"></div></div>' +
+          '</div>';
+        });
+        html += '</div>';
+      } else {
+        html += '<div class="text-[12px] text-ink-faint">No ' + esc(c.label.toLowerCase()) + ' entries in this period.</div>';
+      }
+      html += '</section>';
+    });
+
+    dBody.innerHTML = html;
+    modal.classList.remove('hidden');
+    modal.setAttribute('aria-hidden', 'false');
+  }
+
+  function closeDrawer() {
+    modal.classList.add('hidden');
+    modal.setAttribute('aria-hidden', 'true');
+    if (selectedRow) {
+      selectedRow.classList.remove('is-selected');
+      selectedRow = null;
+    }
+  }
+
+  userRows.forEach(function (tr) {
+    tr.addEventListener('click', function () { openDrawer(tr); });
+    tr.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDrawer(tr); }
+    });
+  });
+  ['up-close', 'up-backdrop'].forEach(function (id) {
+    document.getElementById(id).addEventListener('click', closeDrawer);
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !modal.classList.contains('hidden')) closeDrawer();
+  });
+
+  // Export CSV
+  var exportBtn = document.getElementById('up-export');
+  if (exportBtn) {
+    exportBtn.addEventListener('click', function () {
+      var headers = ['Rank', 'Name', 'Code', 'Role'].concat({{ columns | tojson }}).concat(['Total', 'Share %']);
+      var csvRows = [headers];
+      var rank = 0;
+      userRows.forEach(function (tr) {
+        if (tr.classList.contains('hidden')) return;
+        rank++;
+        var d = JSON.parse(tr.getAttribute('data-detail'));
+        var row = [rank, d.name, d.code || '', d.role];
+        d.categories.forEach(function (c) { row.push(c.count); });
+        row.push(d.total);
+        var shareEl = tr.querySelector('td:nth-last-child(3) div:last-child');
+        row.push(shareEl ? shareEl.textContent.replace('%', '').trim() : '0');
+        csvRows.push(row);
+      });
+      var csv = csvRows.map(function (r) {
+        return r.map(function (c) { return '"' + String(c == null ? '' : c).replace(/"/g, '""') + '"'; }).join(',');
+      }).join('\r\n');
+      var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'user-performance.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    });
+  }
+})();
+</script>
+{% endblock %}

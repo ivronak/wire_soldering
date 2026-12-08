@@ -62,6 +62,52 @@ def metal_wait(order, stage, now=None):
     return {"since": prev.completed_at, "minutes": round(minutes, 1), "limit": int(limit), "over": minutes > limit, "prev_name": prev.stage_name}
 
 
+def hot_metal_alerts(orders=None, now=None):
+    """Point 2 (changes.md): garam stage (Melting) poora / approve ho gaya aur agla stage abhi Pending hai to
+    har waiting order ki list — chahe max_wait_minutes bhara ho ya na ho, aur chahe agle stage par machine assign hui ho ya nahi."""
+    now = now or now_ist()
+    if orders is None:
+        from app.models import ProductionOrder
+        orders = ProductionOrder.query.filter(ProductionOrder.is_deleted == False, ProductionOrder.status == "In production").all()
+    alerts = []
+    for order in orders:
+        stages = list(order.stages)
+        for index in range(1, len(stages)):
+            stage, prev = stages[index], stages[index - 1]
+            if stage.status != "Pending" or not (prev.work_stage and prev.work_stage.is_batch) or prev.status != "Done":
+                continue
+            since = prev.completed_at
+            wait_sec = max(int((now - since).total_seconds()), 0) if since else 0
+            wait_min = round(wait_sec / 60, 1)
+            requires_qc = bool(prev.work_stage and prev.work_stage.requires_lab_qc)
+            pass_qc = next((q for q in reversed(prev.lab_qcs) if q.result == "Pass"), None)
+            approved = (not requires_qc) or bool(pass_qc)
+            approved_sec = max(int((now - pass_qc.tested_at).total_seconds()), 0) if (pass_qc and pass_qc.tested_at) else None
+            limit = int(prev.work_stage.max_wait_minutes) if prev.work_stage and prev.work_stage.max_wait_minutes else None
+            over = bool(limit and wait_min > limit)
+            alerts.append({
+                "order_id": order.id,
+                "prod_no": order.prod_no,
+                "product": order.product.name if order.product else "",
+                "line_name": order.line.name if order.line else "No line",
+                "prev_stage": prev.stage_name,
+                "next_stage": stage.stage_name,
+                "machines": [row.machine_name for row in stage.machines],
+                "wait_sec": wait_sec,
+                "wait_min": wait_min,
+                "wait_text": hours_text(wait_min) if since else "—",
+                "approved": approved,
+                "requires_qc": requires_qc,
+                "approved_sec": approved_sec,
+                "approved_text": hours_text(approved_sec / 60) if approved_sec is not None else "",
+                "limit": limit,
+                "limit_text": hours_text(limit) if limit else "",
+                "over": over,
+            })
+    alerts.sort(key=lambda a: (not a["over"], not a["approved"], -a["wait_sec"]))
+    return alerts
+
+
 def stage_clash(order, stage, orders, now=None):
     """Is stage ko abhi shuru karne par kisi doosre order ke garam maal se takrao ho to {message, machine_name, other_order, minutes_left} warna None.
     Takrao tab jab is stage ka plan time (planned_hours) us maal ke aane ke time se zyada ho (gap me poora nahi hota)."""

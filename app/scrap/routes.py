@@ -6,7 +6,9 @@ from flask import Blueprint, abort, flash, redirect, render_template, request, u
 
 from app.extensions import db
 from app.auth import service as auth_service
-from app.models import FGBatch, ProductionOrder, ProductionOrderStage, ScrapPack, ScrapPackItem, ScrapType
+from app.inventory.money import q4
+from app.models import FGBatch, FGMovement, ProductionOrder, ProductionOrderStage, ScrapPack, ScrapPackItem, ScrapType
+from app.production_orders.scheduler import today_ist
 from app.routing.routes import side_stage_info
 from app.scrap.barcode import code128_svg
 
@@ -51,12 +53,25 @@ def yard_rows():
         if output is None or output.is_deleted or output.status != "Posted":
             continue
         qty, _value = batch.balance
+        is_review_remelt = any(m.movement_type == "REVIEW_RECYCLE" for m in batch.movements)
+        is_divert_trim = any(m.movement_type == "REVIEW_DIVERT_SCRAP" for m in batch.movements)
         kinds = {}
-        for st in batch.production_order.stages:
-            if st.scrap_qty and st.scrap_kind != "Process loss":
-                name = st.scrap_type.name if st.scrap_type else "Not set"
-                kinds[name] = round(kinds.get(name, 0) + st.scrap_qty, 2)
-        rows.append({"batch": batch, "qty": qty, "types": kinds, "order": batch.production_order,
+        if is_review_remelt:
+            booked = sum(m.qty for m in batch.movements if m.movement_type == "REVIEW_RECYCLE" and m.reverses_movement_id is None)
+            kinds["Review stock re-melt"] = round(booked, 2)
+        elif is_divert_trim:
+            booked = sum(m.qty for m in batch.movements if m.movement_type == "REVIEW_DIVERT_SCRAP" and m.reverses_movement_id is None)
+            kinds["Divert trim scrap"] = round(booked, 2)
+        else:
+            for st in batch.production_order.stages:
+                if st.scrap_qty and st.scrap_kind != "Process loss":
+                    name = st.scrap_type.name if st.scrap_type else "Not set"
+                    kinds[name] = round(kinds.get(name, 0) + st.scrap_qty, 2)
+        reused = [
+            {"prod_no": m.ref_no or "", "qty": round(-m.qty, 3), "date": m.movement_date, "note": m.note or ""}
+            for m in batch.movements if m.movement_type == "MELT_REUSE" and m.reverses_movement_id is None
+        ]
+        rows.append({"batch": batch, "qty": qty, "types": kinds, "order": batch.production_order, "reused": reused,
                      "where": next((m.warehouse.name for m in batch.movements if m.warehouse is not None), ""),
                      "pack": active_pack_of(batch)})
     return rows
@@ -103,12 +118,65 @@ def scrap_list():
         by_stage[e["stage"]] = by_stage.get(e["stage"], 0) + e["qty"]
     batch_kg = sum(o.planned_qty * o.unit_weight for o in {e["order"].id: e["order"] for e in events}.values())
     total_scrap = sum(e["qty"] for e in events)
+    melt_orders = []
+    # Sirf Yard tab ko "Send to Melting" ki list chahiye, baaki tabs par order scan nahi karte
+    for o in (ProductionOrder.query.filter(ProductionOrder.is_deleted == False, ProductionOrder.status.in_(("Released", "In production"))).order_by(ProductionOrder.id.desc()).all()
+              if tab == "yard" else []):
+        ms = next((s for s in o.stages if s.work_stage and s.work_stage.is_batch and s.status in ("Pending", "In progress")), None)
+        if ms is not None:
+            melt_orders.append({"id": o.id, "prod_no": o.prod_no, "product": o.product.name if o.product else "", "stage": ms.stage_name, "status": ms.status})
+
     kpi = {"yard": yard_qty, "floor": round(sum(e["qty"] for e in events if e["where"] == "On the floor"), 2),
            "loss": round(sum(e["qty"] for e in events if e["kind"] == "Process loss"), 2),
            "rate": round(100 * total_scrap / batch_kg, 1) if batch_kg else 0}
     return render_template("scrap.html", active_nav="scrap", tab=tab, kind=kind, events=shown, all_count=len(events), yard=yard, packs=packs,
-                           to_pack=sorted(to_pack.values(), key=lambda d: d["date"], reverse=True),
+                           to_pack=sorted(to_pack.values(), key=lambda d: d["date"], reverse=True), melt_orders=melt_orders,
                            kpi=kpi, by_type=_bars(by_type), by_stage=_bars(by_stage))
+
+
+@scrap_bp.route("/scrap/melt/<int:batch_id>", methods=["POST"])
+def scrap_melt_reuse(batch_id):
+    """Scrap yard / Review re-cycle batch ko wapas Melting stage ke production order me issue karna."""
+    batch = FGBatch.query.filter_by(id=batch_id, kind="SCRAP").first_or_404()
+    if active_pack_of(batch) is not None:
+        flash("Open the scrap pack first before sending this batch to Melting.", "error")
+        return redirect(url_for("scrap.scrap_list", tab="yard"))
+    avail, _ = batch.balance
+    qty = request.form.get("qty", type=float)
+    if qty is None or qty <= 0:
+        flash("Enter a quantity greater than zero to melt.", "error")
+        return redirect(url_for("scrap.scrap_list", tab="yard"))
+    if qty > avail + 0.00005:
+        flash(f"Only {avail:g} KG is available in {batch.batch_no}.", "error")
+        return redirect(url_for("scrap.scrap_list", tab="yard"))
+    qty = q4(min(qty, avail))
+    order_id = request.form.get("production_order_id", type=int)
+    order = ProductionOrder.query.filter_by(id=order_id, is_deleted=False).first() if order_id else None
+    if order is None or order.status not in ("Released", "In production"):
+        flash("Select a Released or In production order.", "error")
+        return redirect(url_for("scrap.scrap_list", tab="yard"))
+    melt_stage = next((s for s in order.stages if s.work_stage and s.work_stage.is_batch and s.status in ("Pending", "In progress")), None)
+    if melt_stage is None:
+        flash(f"{order.prod_no} does not have an open Melting stage.", "error")
+        return redirect(url_for("scrap.scrap_list", tab="yard"))
+    first_wh = next((m.warehouse for m in batch.movements if m.warehouse is not None), None)
+    if first_wh is None:
+        flash("No warehouse found on this scrap batch.", "error")
+        return redirect(url_for("scrap.scrap_list", tab="yard"))
+    note = (request.form.get("note") or "").strip()[:180]
+    db.session.add(FGMovement(
+        batch_id=batch.id, warehouse_id=first_wh.id, movement_date=today_ist(),
+        movement_type="MELT_REUSE", qty=q4(-qty), value=0,
+        ref_type="PROD", ref_id=order.id, ref_no=order.prod_no,
+        note=note or f"Re-melted into {order.prod_no} ({melt_stage.stage_name})",
+    ))
+    if melt_stage.status == "In progress" and melt_stage.qty_in is not None:
+        melt_stage.qty_in = round(melt_stage.qty_in + qty, 4)
+    add_note = f"Re-melt: +{qty:g} KG from {batch.batch_no}"
+    melt_stage.notes = ((melt_stage.notes + " | " if melt_stage.notes else "") + add_note)[:255]
+    db.session.commit()
+    flash(f"Sent {qty:g} KG from {batch.batch_no} to Melting of {order.prod_no}.", "success")
+    return redirect(url_for("scrap.scrap_list", tab="yard"))
 
 
 # ---------------- Scrap label + barcode (client change #8) ----------------

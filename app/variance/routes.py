@@ -7,7 +7,7 @@ from flask import Blueprint, flash, redirect, render_template, request, url_for
 from app.auth import service as auth_service      # W1 'kisne kiya': auth_service.actor_id() = logged-in user ki id
 
 from app.extensions import db
-from app.models import ProductionOrder, ProductionOutput, StockMovement
+from app.models import ProductionLine, ProductionOrder, ProductionOutput, StockMovement
 from app.production_orders.scheduler import now_ist
 from app.production_output.posting import material_table, wip_lines
 
@@ -92,7 +92,7 @@ def order_variance(order, output=None):
     if final:
         weight = order.unit_weight or 1
         ordered = order.planned_qty
-        out_total = output.good_qty + output.rework_qty + output.scrap_qty + output.loss_qty
+        out_total = output.good_qty + (output.review_qty or 0) + output.rework_qty + output.scrap_qty + output.loss_qty
         output_kg = round(out_total * weight, 4)
         result["output"] = {
             "ordered": ordered, "good": output.good_qty, "rework": output.rework_qty, "scrap": output.scrap_qty, "loss": output.loss_qty,
@@ -140,6 +140,13 @@ def variance_list():
     result_filter = request.args.get("result", "all")
     if result_filter not in ("all", "over", "under", "ok"):
         result_filter = "all"
+    # Operator filter (client meeting 3, point 5b): ?operator=Naam aaye to sirf us line-incharge (ProductionLine.handler) ki line ke orders.
+    # Khaali = sab. Naam list me na ho (galat URL) to bhi filter hata dete hain.
+    lines = ProductionLine.query.filter_by(is_deleted=False).all()
+    operators = sorted({line.handler for line in lines if line.handler})
+    operator_filter = (request.args.get("operator") or "").strip()
+    if operator_filter not in operators:
+        operator_filter = ""
 
     outputs = ProductionOutput.query.filter_by(status="Posted", is_deleted=False).order_by(ProductionOutput.id.desc()).all()
     done_rows = []
@@ -152,6 +159,9 @@ def variance_list():
 
     rows = done_rows if tab == "done" else running_rows
     shown = [r for r in rows if result_filter == "all" or r["v"]["status"] == result_filter]
+    # Order ki line ka incharge chuna hua naam ho tabhi dikhao (line set na ho to us order ka koi operator nahi, isliye bahar)
+    if operator_filter:
+        shown = [r for r in shown if r["order"].line and r["order"].line.handler == operator_filter]
     kpi = {
         "checked": len(done_rows),
         "over": round(sum(max(r["v"]["impact"], 0) for r in done_rows), 2),
@@ -159,7 +169,7 @@ def variance_list():
         "yield": round(sum(r["v"]["output"]["yield_pct"] for r in done_rows) / len(done_rows), 1) if done_rows else None,
         "review": len([r for r in done_rows if r["output"].reviewed_at is None]),
     }
-    return render_template("consumption_variance.html", active_nav="variance", tab=tab, result_filter=result_filter, rows=shown, kpi=kpi, packing_rows=packing_check(),
+    return render_template("consumption_variance.html", active_nav="variance", tab=tab, result_filter=result_filter, operator_filter=operator_filter, operators=operators, rows=shown, kpi=kpi, packing_rows=packing_check(),
                            done_count=len(done_rows), running_count=len(running_rows), tolerance=TOLERANCE_PCT)
 
 

@@ -152,7 +152,10 @@
       </div>
       {% set unit = x.production_order.product.base_unit.code if x.production_order.product and x.production_order.product.base_unit else 'unit' %}
       <div class="ou-nums">
-        <div><b>{{ '%g'|format(x.good_qty) }} <span class="ou-u">{{ unit }}</span></b><small>Good</small></div>
+        <div><b>{{ '%g'|format(x.good_qty) }} <span class="ou-u">{{ unit }}</span></b><small>Approved</small></div>
+        {% if (x.review_qty or 0) > 0 %}
+        <div><b style="color:#B45309">{{ '%g'|format(x.review_qty) }} <span class="ou-u">{{ unit }}</span></b><small>Review</small></div>
+        {% endif %}
         <div><b>{{ '%g'|format(x.rework_qty) }} <span class="ou-u">{{ unit }}</span></b><small>Rework</small></div>
         <div><b>{{ '%g'|format(x.scrap_qty) }} <span class="ou-u">{{ unit }}</span></b><small>Scrap</small></div>
         <div><b>{{ '%g'|format(x.loss_qty) }} <span class="ou-u">{{ unit }}</span></b><small>Loss</small></div>
@@ -212,15 +215,16 @@
             <h3>1. What came out?</h3>
             <p class="sub">We filled this from the routing. Change it if the real count is different. Use the same unit as the order (<b id="ou-unit">KG</b>).</p>
             <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <div><label class="ou-label" for="ou-good">Good *</label><label class="ou-num"><input type="number" step="any" min="0" name="good_qty" id="ou-good" required /><span class="ou-u"></span></label>
+              <div><label class="ou-label" for="ou-good">Approved (Good) *</label><label class="ou-num"><input type="number" step="any" min="0" name="good_qty" id="ou-good" required /><span class="ou-u"></span></label>
                 <p class="ou-help" id="ou-good-help">Ready to sell. This becomes finished goods stock.</p></div>
-              <div><label class="ou-label" for="ou-rework">Rework</label><label class="ou-num"><input type="number" step="any" min="0" name="rework_qty" id="ou-rework" value="0" /><span class="ou-u"></span></label>
-                <p class="ou-help">Needs to be redone. Only noted for now.</p></div>
-              <div><label class="ou-label" for="ou-scrap">Scrap</label><label class="ou-num"><input type="number" step="any" min="0" name="scrap_qty" id="ou-scrap" value="0" /><span class="ou-u"></span></label>
+              <div><label class="ou-label" for="ou-review">Review (Hold)</label><label class="ou-num"><input type="number" step="any" min="0" name="review_qty" id="ou-review" value="0" /><span class="ou-u"></span></label>
+                <p class="ou-help">Needs re-check. Goes to Review Stock (not sellable yet).</p></div>
+              <div><label class="ou-label" for="ou-scrap">Rejected (Scrap)</label><label class="ou-num"><input type="number" step="any" min="0" name="scrap_qty" id="ou-scrap" value="0" /><span class="ou-u"></span></label>
                 <p class="ou-help">Saleable waste. Goes to the scrap yard.</p></div>
               <div><label class="ou-label" for="ou-loss">Process loss</label><label class="ou-num"><input type="number" step="any" min="0" name="loss_qty" id="ou-loss" value="0" /><span class="ou-u"></span></label>
                 <p class="ou-help">Tiny loss (fumes, trimming). Only noted.</p></div>
             </div>
+            <input type="hidden" name="rework_qty" id="ou-rework" value="0" />
             {# 5a: stage-wise scrap — har stage ka scrap apni unit (KG) me; JS openOutput() Flask ke plan.scrap_stages se bharta hai #}
             <div id="ou-stages-wrap" class="mt-3" style="display:none">
               <div class="ou-label">Scrap by stage (from the routing)</div>
@@ -249,7 +253,8 @@
           <div class="text-[11px] font-bold uppercase tracking-wide text-ink-faint mb-1">What happens when you record</div>
           <ol>
             <li>The raw material given to production is <b>marked as used</b>.</li>
-            <li id="ou-s-fg-li"><b id="ou-s-good">0</b> good goes into <b>finished goods</b> with its own batch number.</li>
+            <li id="ou-s-fg-li"><b id="ou-s-good">0</b> approved goes into <b>finished goods</b> with its own batch number.</li>
+            <li id="ou-s-review-li" style="display:none"><b id="ou-s-review">0</b> goes to <b>Review Stock</b> (hold) for re-check, spool divert, or re-melt.</li>
             <li id="ou-s-scrap-li"><b id="ou-s-scrap">0</b> scrap goes to the <b>scrap yard</b>.</li>
             <li>The order is marked <b>Completed</b>.</li>
           </ol>
@@ -286,26 +291,30 @@
     if (!current) return;
     document.querySelectorAll('#ou-form .ou-num input').forEach(fitNum);
     var good = parseFloat(document.getElementById('ou-good').value) || 0;
+    var review = parseFloat(document.getElementById('ou-review').value) || 0;
     var rework = parseFloat(document.getElementById('ou-rework').value) || 0;
     var scrap = parseFloat(document.getElementById('ou-scrap').value) || 0;
     var loss = parseFloat(document.getElementById('ou-loss').value) || 0;
-    var total = good + rework + scrap + loss;
+    var total = good + review + rework + scrap + loss;
     var totalValue = current.materials.reduce(function (s, m) { return s + m.value; }, 0);
     document.getElementById('ou-s-good').textContent = fmt(good) + ' ' + current.unit;
+    document.getElementById('ou-s-fg-li').style.display = good > 0 ? 'block' : 'none';
+    document.getElementById('ou-s-review').textContent = fmt(review) + ' ' + current.unit;
+    document.getElementById('ou-s-review-li').style.display = review > 0 ? 'block' : 'none';
     // G19: scrap KG me jaata hai — PCS product me ho to saath me KG (nominal weight se) bhi dikhao
     var isKg = /^kgs?$/i.test(current.unit || '');
     document.getElementById('ou-s-scrap').textContent = fmt(scrap) + ' ' + current.unit + (!isKg && current.unit_weight ? ' (about ' + fmt(scrap * current.unit_weight) + ' KG)' : '');
     document.getElementById('ou-s-scrap-li').style.display = scrap > 0 ? 'block' : 'none';
     document.getElementById('ou-s-unit').textContent = current.unit;
     document.getElementById('ou-s-total').textContent = inr(totalValue);
-    document.getElementById('ou-s-cost').textContent = good > 0 ? inr(totalValue / good) : '—';
+    document.getElementById('ou-s-cost').textContent = (good + review) > 0 ? inr(totalValue / (good + review)) : '—';
     var check = document.getElementById('ou-check');
     // C18: ordered ke saath GOOD qty compare hoti hai (scrap nahi ginte): "180 of 200 PCS ordered. Short by 20."
     var limit = current.planned * 1.1;      // planned me extra pieces pehle se judi hain
     // Short / Extra customer ki qty se (quotation order me planned = customer + extra pieces); stock order me planned hi target
     var target = current.customer_qty !== null && current.customer_qty !== undefined ? current.customer_qty : current.planned;
     var diff = Math.round((target - good) * 10000) / 10000;
-    if (good <= 0) { check.dataset.state = 'bad'; check.textContent = 'Enter the good quantity.'; }
+    if (good + review <= 0) { check.dataset.state = 'bad'; check.textContent = 'Enter the approved or review quantity.'; }
     else if (total > limit) { check.dataset.state = 'bad'; check.textContent = 'Total (' + fmt(total) + ') is more than 10% above the quantity planned (' + fmt(limit / 1.1) + ' ' + current.unit + '). Please check.'; }
     else if (diff > 0) { check.dataset.state = 'warn'; check.textContent = 'Good ' + fmt(good) + ' of ' + fmt(target) + ' ' + current.unit + ' ordered. Short by ' + fmt(diff) + ' ' + current.unit + '. After saving, choose on the order card: cover from stock, make a balance order, or close it as is.'; }
     else if (diff < 0) { check.dataset.state = 'ok'; check.textContent = 'Good ' + fmt(good) + ' of ' + fmt(target) + ' ' + current.unit + ' ordered. Extra ' + fmt(-diff) + ' ' + current.unit + ' goes to finished goods stock.'; }
@@ -324,6 +333,7 @@
     document.getElementById('ou-good-help').textContent = current.counted_from_packing
       ? 'Filled from the ' + current.unit + ' counted at the spooling stage. Ready to sell; this becomes finished goods stock.'
       : (current.goes_to_store ? 'This becomes raw material stock of ' + current.goes_to_store + '.' : 'Ready to sell. This becomes finished goods stock.');
+    document.getElementById('ou-review').value = 0;
     document.getElementById('ou-rework').value = 0;
     document.getElementById('ou-scrap').value = current.scrap;
     document.getElementById('ou-loss').value = current.loss || 0;
@@ -387,7 +397,7 @@
   {% endif %}
   {% if can_edit('production_output') %}
   ['ou-close', 'ou-cancel', 'ou-backdrop'].forEach(function (id) { document.getElementById(id).addEventListener('click', closeOutput); });
-  ['ou-good', 'ou-rework', 'ou-scrap', 'ou-loss'].forEach(function (id) { document.getElementById(id).addEventListener('input', refresh); });
+  ['ou-good', 'ou-review', 'ou-scrap', 'ou-loss'].forEach(function (id) { document.getElementById(id).addEventListener('input', refresh); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !modal.classList.contains('hidden')) closeOutput(); });
   {% endif %}
 </script>

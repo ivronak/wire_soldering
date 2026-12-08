@@ -19,6 +19,8 @@ class Unit(CreatedAtMixin, db.Model):
     code = db.Column(db.String(10), unique=True, nullable=False)
     name = db.Column(db.String(100), nullable=False)
     is_base_unit = db.Column(db.Boolean, default=False, nullable=False)
+    # Unit me decimal allow hai ya sirf whole numbers (jaise KG = True, PCS/BOX = False)
+    allow_decimal = db.Column(db.Boolean, default=True, server_default="1", nullable=False)
     #soft-delete : True : In Use, False : Stopped (hard delete nahi)
     is_active = db.Column(db.Boolean, default=True, nullable=False)
     is_deleted = db.Column(db.Boolean, default=False, nullable=False)
@@ -2160,7 +2162,8 @@ class ProductionOutput(CreatedAtMixin, db.Model):
     production_order = db.relationship("ProductionOrder", foreign_keys=[production_order_id], backref="outputs")
 
     output_date = db.Column(db.Date, nullable=False)
-    good_qty = db.Column(db.Float, nullable=False)                               # order ki unit me (KG / roll ...)
+    good_qty = db.Column(db.Float, nullable=False)                               # order ki unit me (KG / roll ...) — Approved (FG stock)
+    review_qty = db.Column(db.Float, default=0, server_default="0", nullable=False)  # Point 3: Review (Hold) stock me gaya qty
     rework_qty = db.Column(db.Float, default=0, nullable=False)                  # abhi sirf record (dobara kaam ke liye); stock nahi banta
     scrap_qty = db.Column(db.Float, default=0, nullable=False)                   # saleable scrap (Scrap warehouse me jaata hai)
     loss_qty = db.Column(db.Float, default=0, server_default="0", nullable=False)  # process loss: sirf record, stock nahi
@@ -2234,6 +2237,50 @@ class FixedCostMonth(CreatedAtMixin, db.Model):
     total_kg = db.Column(db.Float, nullable=False)
     final_per_kg = db.Column(db.Float, nullable=False)
     finalized_at = db.Column(db.DateTime, default=utc_now, nullable=True)
+
+
+# ======================= Point 7 (client meeting 3): Fixed cost ki category-wise baant =======================
+class FixedCostCategory(CreatedAtMixin, db.Model):
+    # Fixed cost ki category master (Rent, Salary, Light Bill...). Hard delete nahi — band karne ke liye is_active = False (purani rows ke reference bane rahte hain).
+    __tablename__ = "fixed_cost_categories"
+
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(60), unique=True, nullable=False)
+    sort_order = db.Column(db.Integer, default=0, server_default="0", nullable=False)
+    is_active = db.Column(db.Boolean, default=True, server_default="1", nullable=False)
+
+
+class FixedCostPeriodLine(CreatedAtMixin, db.Model):
+    # Estimate ki ek category ki rakam. FixedCostPeriod.monthly_amount = in sab rows ka total (purani period rows jin me ye lines nahi, ek lump-sum hain).
+    __tablename__ = "fixed_cost_period_lines"
+
+    id = db.Column(db.Integer, primary_key=True)
+    period_id = db.Column(db.Integer, db.ForeignKey("fixed_cost_periods.id"), nullable=False)
+    period = db.relationship("FixedCostPeriod", backref=db.backref("lines", order_by="FixedCostPeriodLine.id"))
+    category_id = db.Column(db.Integer, db.ForeignKey("fixed_cost_categories.id"), nullable=False)
+    category = db.relationship("FixedCostCategory")
+    amount = db.Column(db.Float, nullable=False)
+
+
+class FixedCostMonthLine(CreatedAtMixin, db.Model):
+    # Finalize ke waqt ki ek category ki asli rakam. FixedCostMonth.final_amount = in sab ka total. Agle mahine ke liye carry forward yahin se aata hai.
+    __tablename__ = "fixed_cost_month_lines"
+
+    id = db.Column(db.Integer, primary_key=True)
+    month_id = db.Column(db.Integer, db.ForeignKey("fixed_cost_months.id"), nullable=False)
+    month = db.relationship("FixedCostMonth", backref=db.backref("lines", order_by="FixedCostMonthLine.id"))
+    category_id = db.Column(db.Integer, db.ForeignKey("fixed_cost_categories.id"), nullable=False)
+    category = db.relationship("FixedCostCategory")
+    amount = db.Column(db.Float, nullable=False)
+
+
+class AppSetting(CreatedAtMixin, db.Model):
+    # Chhoti app-wide settings (key -> value text). Abhi: costing ka cost-increase alert limit (Rs per KG).
+    __tablename__ = "app_settings"
+
+    id = db.Column(db.Integer, primary_key=True)
+    key = db.Column(db.String(60), unique=True, nullable=False)
+    value = db.Column(db.String(255), nullable=True)
 
 
 class FGBatch(CreatedAtMixin, db.Model):
@@ -2329,6 +2376,21 @@ class StageLabQC(CreatedAtMixin, db.Model):
     # --- kaun ne kiya (W1, login user se apne aap; purane rows NULL) ---
     created_by_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
     created_by = db.relationship("User", foreign_keys="StageLabQC.created_by_id")
+    # Correction run (client meeting 3, point 1): "Need correction" ke baad machine dobara chalti hai — wo EXTRA time stage ke Start / Complete jaise
+    # naapte hain: operator "Start correction" dabata hai, kaam khatam hone par "Complete correction". Sirf result = "Need correction" wali row par bharta hai.
+    corr_started_at = db.Column(db.DateTime, nullable=True)       # IST (naive), stage.started_at jaisa
+    corr_started_by_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
+    corr_started_by = db.relationship("User", foreign_keys="StageLabQC.corr_started_by_id")
+    corr_completed_at = db.Column(db.DateTime, nullable=True)
+    corr_completed_by_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
+    corr_completed_by = db.relationship("User", foreign_keys="StageLabQC.corr_completed_by_id")
+
+    @property
+    def correction_hours(self):
+        # Extra lagi ghante (Start se Complete tak). Abhi chal rahi ho (Complete nahi hui) to None — poora hone par hi ginte hain
+        if self.corr_started_at and self.corr_completed_at:
+            return round(max((self.corr_completed_at - self.corr_started_at).total_seconds(), 0) / 3600, 2)
+        return None
 
 
 
@@ -2420,6 +2482,12 @@ class Quotation(CreatedAtMixin, db.Model):
     bundle_no = db.Column(db.String(20), nullable=True)
     revision_no = db.Column(db.Integer, default=0, nullable=False)
     is_deleted = db.Column(db.Boolean, default=False, nullable=False)
+    # Point 9 (client meeting 3): koi line aaj ki cost se kam rate par ho to status "Waiting approval" (Sent / Print / Approve / Finalize band) jab tak
+    # Owner (Admin / Developer) approve na kare. Approve par status Draft ho jaata hai aur ye teen fields bhar jaati hain (wajah zaroori).
+    loss_note = db.Column(db.String(255), nullable=True)
+    loss_approved_by_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
+    loss_approved_by = db.relationship("User", foreign_keys="Quotation.loss_approved_by_id")
+    loss_approved_at = db.Column(db.DateTime, nullable=True)
 
     @property
     def is_inter_state(self):
@@ -3018,3 +3086,64 @@ class VendorPaymentAllocation(CreatedAtMixin, db.Model):
     invoice_id = db.Column(db.Integer, db.ForeignKey("purchase_invoices.id"), nullable=False)
     invoice = db.relationship("PurchaseInvoice", foreign_keys=[invoice_id], backref=db.backref("payment_allocations", order_by="VendorPaymentAllocation.id"))
     amount = db.Column(db.Float, nullable=False)
+
+
+# ======================= Point 3 (client meeting 3): Review Stock =======================
+class ReviewStockItem(CreatedAtMixin, db.Model):
+    # QC ke waqt jo maal Review (Hold) me rakha gaya — order-wise track aur 3 raste (Approve OK / Divert smaller spool / Re-cycle Melting).
+    __tablename__ = "review_stock_items"
+
+    id = db.Column(db.Integer, primary_key=True)
+    review_no = db.Column(db.String(24), unique=True, nullable=False)          # REV-2026-001
+    production_output_id = db.Column(db.Integer, db.ForeignKey("production_outputs.id"), nullable=False)
+    production_output = db.relationship("ProductionOutput", foreign_keys=[production_output_id], backref="review_items")
+    production_order_id = db.Column(db.Integer, db.ForeignKey("production_orders.id"), nullable=False)
+    production_order = db.relationship("ProductionOrder", foreign_keys=[production_order_id], backref="review_items")
+    product_id = db.Column(db.Integer, db.ForeignKey("products.id"), nullable=False)
+    product = db.relationship("Product", foreign_keys=[product_id])
+    fg_warehouse_id = db.Column(db.Integer, db.ForeignKey("warehouses.id"), nullable=True)
+    fg_warehouse = db.relationship("Warehouse", foreign_keys=[fg_warehouse_id])
+
+    qty = db.Column(db.Float, nullable=False)
+    remaining_qty = db.Column(db.Float, nullable=False)
+    unit_weight = db.Column(db.Float, default=1, server_default="1", nullable=False)
+    status = db.Column(db.String(15), default="Open", server_default="Open", nullable=False)  # Open / Cleared / Cancelled
+    note = db.Column(db.String(255), nullable=True)
+    created_by_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
+    created_by = db.relationship("User", foreign_keys=[created_by_id])
+
+    @property
+    def unit_code(self):
+        return self.product.base_unit.code if self.product and self.product.base_unit else ""
+
+    @property
+    def is_kg_unit(self):
+        return self.unit_code.upper() in ("KG", "KGS", "")
+
+    @property
+    def remaining_kg(self):
+        return round((self.remaining_qty or 0) * (1 if self.is_kg_unit else (self.unit_weight or 1)), 3)
+
+    @property
+    def original_kg(self):
+        return round((self.qty or 0) * (1 if self.is_kg_unit else (self.unit_weight or 1)), 3)
+
+
+class ReviewStockAction(CreatedAtMixin, db.Model):
+    # Review Stock par liya gaya har faisla: APPROVE (OK -> FG stock), DIVERT (chhote spool -> FG stock), RECYCLE (Melting -> Scrap yard).
+    __tablename__ = "review_stock_actions"
+
+    id = db.Column(db.Integer, primary_key=True)
+    item_id = db.Column(db.Integer, db.ForeignKey("review_stock_items.id"), nullable=False)
+    item = db.relationship("ReviewStockItem", foreign_keys=[item_id], backref=db.backref("actions", order_by="ReviewStockAction.id.desc()"))
+    action_type = db.Column(db.String(15), nullable=False)                     # APPROVE / DIVERT / RECYCLE
+    qty = db.Column(db.Float, nullable=False)                                  # original item ki unit me ghati qty
+    kg = db.Column(db.Float, nullable=False)                                   # KG equivalent
+    target_product_id = db.Column(db.Integer, db.ForeignKey("products.id"), nullable=True)
+    target_product = db.relationship("Product", foreign_keys=[target_product_id])
+    target_qty = db.Column(db.Float, nullable=True)                            # DIVERT par chhote spool ki ginti
+    target_batch_no = db.Column(db.String(40), nullable=True)                  # bana hua FG / SCRAP batch no
+    note = db.Column(db.String(255), nullable=True)
+    acted_by_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
+    acted_by = db.relationship("User", foreign_keys=[acted_by_id])
+    acted_at = db.Column(db.DateTime, default=utc_now, nullable=False)

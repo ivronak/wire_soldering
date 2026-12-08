@@ -10,7 +10,7 @@ from datetime import date
 
 from app.accounts.fixedcost import sync_day, sync_output
 from app.extensions import db
-from app.models import FixedCostMonth, FixedCostPeriod, ProductionOrder, ProductionOutput
+from app.models import FixedCostCategory, FixedCostMonth, FixedCostMonthLine, FixedCostPeriod, ProductionOrder, ProductionOutput
 
 
 def output_kg(output):
@@ -96,8 +96,46 @@ def restate_day(day):
             o.fixed_cost_total = round(per_kg * costed_kg(o), 2)
 
 
-def finalize_month(start, final_amount):
-    """Mahina finalize: (True, FixedCostMonth) ya (False, error text). Us mahine ke saare Posted outputs Final rate par ek baar restate."""
+def active_categories():
+    # Form me dikhne wali (chalu) fixed cost categories, order se
+    return FixedCostCategory.query.filter_by(is_active=True).order_by(FixedCostCategory.sort_order, FixedCostCategory.id).all()
+
+
+def carry_forward_lines(start):
+    """Is mahine ke form me pehle se bharne ki category-wise rakam {category_id: amount}.
+    Pichhla finalize hua mahina (jo `start` se pehle ka ho) agar hai to uski asli rakam; warna is mahine ka estimate; warna khaali (client: har mahine pichhle mahine ki categories aayein)."""
+    last = (FixedCostMonth.query.filter(FixedCostMonth.month_start < start).order_by(FixedCostMonth.month_start.desc()).first())
+    if last is not None and last.lines:
+        return {line.category_id: line.amount for line in last.lines}
+    period = period_for(min(date.today(), date.fromordinal(next_month(start).toordinal() - 1)))
+    if period is not None and period.lines:
+        return {line.category_id: line.amount for line in period.lines}
+    return {}
+
+
+def read_category_amounts(form):
+    """Form ke `cat_<id>` fields se {category_id: amount} (sirf chalu categories, 0 ya khaali chhod dete hain). (amounts, error) wapas."""
+    amounts = {}
+    for cat in active_categories():
+        raw = (form.get(f"cat_{cat.id}") or "").strip()
+        if not raw:
+            continue
+        try:
+            value = float(raw)
+        except ValueError:
+            return None, f"Amount for {cat.name} must be a number."
+        if value < 0:
+            return None, f"Amount for {cat.name} cannot be negative."
+        if value > 0:
+            amounts[cat.id] = round(value, 2)
+    return amounts, None
+
+
+def finalize_month(start, final_amount, category_amounts=None):
+    """Mahina finalize: (True, FixedCostMonth) ya (False, error text). Us mahine ke saare Posted outputs Final rate par ek baar restate.
+    category_amounts ({category_id: amount}) ho to final_amount unka total hota hai aur har category ki rakam save hoti hai (agle mahine carry forward ke liye)."""
+    if category_amounts:
+        final_amount = round(sum(category_amounts.values()), 2)
     if FixedCostMonth.query.filter_by(month_start=start).first():
         return False, "This month is already finalised. A finalised month cannot be changed."
     if start > month_start(date.today()):
@@ -111,6 +149,8 @@ def finalize_month(start, final_amount):
     per_kg = final_amount / total_kg
     row = FixedCostMonth(month_start=start, final_amount=round(final_amount, 2), total_kg=round(total_kg, 4), final_per_kg=round(per_kg, 4))
     db.session.add(row)
+    for category_id, amount in (category_amounts or {}).items():
+        db.session.add(FixedCostMonthLine(month=row, category_id=category_id, amount=amount))
     for o in outputs:
         kg = costed_kg(o)
         if kg <= 0:
@@ -124,8 +164,14 @@ def finalize_month(start, final_amount):
     return True, row
 
 
+def made_qty(output):
+    # Good + Review: material value dono par baantti hai (Review maal baad me Approve / Divert hota hai), isliye cost per unit isi se
+    return (output.good_qty or 0) + (getattr(output, "review_qty", 0) or 0)
+
+
 def product_cost_per_unit(output):
-    # (material + fixed) / good qty — order ki unit me. Material = WIP se use hue RM ki value (output.total_value).
-    if not output.good_qty:
+    # (material + fixed) / (good + review) qty — order ki unit me. Material = WIP se use hue RM ki value (output.total_value).
+    qty = made_qty(output)
+    if not qty:
         return 0.0
-    return ((output.total_value or 0) + (output.fixed_cost_total or 0)) / output.good_qty
+    return ((output.total_value or 0) + (output.fixed_cost_total or 0)) / qty

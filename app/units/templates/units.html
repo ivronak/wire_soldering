@@ -78,9 +78,10 @@
             <colgroup>
               <col style="width:5%" />
               <col style="width:9%" />
-              <col style="width:22%" />
-              <col style="width:14%" />
-              <col style="width:14%" />
+              <col style="width:20%" />
+              <col style="width:12%" />
+              <col style="width:15%" />
+              <col style="width:13%" />
               <col style="width:26%" />
             </colgroup>
             <thead>
@@ -89,6 +90,7 @@
                 <th>Code</th>
                 <th>Full name</th>
                 <th>Base unit</th>
+                <th>Quantity rule</th>
                 <th>Status</th>
                 <th>Actions</th>
               </tr>
@@ -110,6 +112,13 @@
                   {% endif %}
                 </td>
                 <td class="text-center">
+                  {% if u.allow_decimal %}
+                  <span class="text-[12px] font-semibold px-2 py-0.5 rounded bg-info-bg text-info border border-info-border">Decimals OK</span>
+                  {% else %}
+                  <span class="text-[12px] font-semibold px-2 py-0.5 rounded bg-warning-bg text-warning border border-warning-border">Whole only</span>
+                  {% endif %}
+                </td>
+                <td class="text-center">
                   {% if u.is_active %}
                   <span class="status-badge inline-flex items-center gap-1.5 text-[12.5px] font-semibold px-2 py-1 rounded border bg-success-bg text-success border-success-border">
                     <span class="w-1.5 h-1.5 rounded-full bg-success"></span> Active
@@ -127,11 +136,12 @@
                       ["Code", u.code],
                       ["Full Name", u.name],
                       ["Base Unit", "Yes" if u.is_base_unit else "No"],
+                      ["Quantity Rule", "Decimals allowed" if u.allow_decimal else "Whole numbers only"],
                       ["Created", u.created_at|ist],
                       ["Status", "Active" if u.is_active else "Inactive", "success" if u.is_active else "neutral"]
                     ]) }}
                     {% if can_edit('units') %}
-                    {{ edit_btn("btn-edit-unit", "unit", {"id": u.id, "code": u.code, "name": u.name, "base": 1 if u.is_base_unit else 0}) }}
+                    {{ edit_btn("btn-edit-unit", "unit", {"id": u.id, "code": u.code, "name": u.name, "base": 1 if u.is_base_unit else 0, "decimal": 1 if u.allow_decimal else 0}) }}
                     {{ delete_form(url_for('units.units_delete', unit_id=u.id), "unit", {"q": q or "", "status": status or "all"}) }}
                     {{ act_sep() }}
                     {{ toggle_form(url_for('units.units_toggle', unit_id=u.id), u.is_active, {"q": q or "", "status": status or "all"}) }}
@@ -191,6 +201,12 @@
           <input type="checkbox" id="is-base-unit" name="is_base_unit" value="1" class="h-4 w-4 rounded text-accent focus:ring-accent" />
           <span class="text-[13.5px] font-medium text-ink">This is a base (primary) unit</span>
         </label>
+        <label class="flex items-start gap-2 border border-slate-200 bg-mist rounded px-3 py-3 cursor-pointer">
+          <input type="checkbox" id="allow-decimal" name="allow_decimal" value="1" checked class="h-4 w-4 mt-0.5 rounded text-accent focus:ring-accent" />
+          <span class="text-[13.5px] font-medium text-ink">Allow decimal quantities
+            <span class="block text-[11.5px] font-normal text-ink-faint">Checked = decimals OK (e.g. 1.5 KG). Unchecked = whole numbers only (e.g. 5 PCS, 2 BOX).</span>
+          </span>
+        </label>
       </form>
       <div class="px-4 py-3 border-t border-slate-200 flex justify-end gap-2 shrink-0">
         <button type="button" id="btn-cancel" class="px-3.5 py-2 text-[13.5px] text-ink-faint hover:bg-mist rounded">Cancel</button>
@@ -226,6 +242,7 @@
     form.action = addAction;
     modalTitle.textContent = 'Add unit';
     form.reset();
+    document.getElementById('allow-decimal').checked = true;
     document.getElementById('unit-form-q').value = "{{ q or '' }}";
     document.getElementById('unit-form-status').value = "{{ status or 'all' }}";
     openModal();
@@ -237,6 +254,7 @@
     document.getElementById('unit-code').value = btn.getAttribute('data-code') || '';
     document.getElementById('unit-name').value = btn.getAttribute('data-name') || '';
     document.getElementById('is-base-unit').checked = btn.getAttribute('data-base') === '1';
+    document.getElementById('allow-decimal').checked = btn.getAttribute('data-decimal') !== '0';
     document.getElementById('unit-form-q').value = "{{ q or '' }}";
     document.getElementById('unit-form-status').value = "{{ status or 'all' }}";
     openModal();

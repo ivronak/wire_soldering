@@ -13,13 +13,22 @@
   .db-meta { font-size: 12px; color: #5A6577; }
   /* Stage blocks hi journey hain: 1 -> 2 -> 3 ... Har row me barabar blocks (JS balance karta hai), same row ke blocks ke beech connector + arrow */
   .db-stages { --cols: 4; display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 16px 24px; padding: 16px 20px 18px; align-items: start; }
-  .db-sb { position: relative; background: #F8FAFD; border: 1px solid #E2E8F1; border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .db-sb { position: relative; background: #F8FAFD; border: 1px solid #E2E8F1; border-top: 3px solid var(--sec-fg, #475569); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .db-sb[data-cat="cat1"] { --sec-fg: var(--cat1); --sec-bg: var(--cat1-bg); --sec-bd: var(--cat1-border); }
+  .db-sb[data-cat="cat2"] { --sec-fg: var(--cat2); --sec-bg: var(--cat2-bg); --sec-bd: var(--cat2-border); }
+  .db-sb[data-cat="cat3"] { --sec-fg: var(--cat3); --sec-bg: var(--cat3-bg); --sec-bd: var(--cat3-border); }
+  .db-sb[data-cat="cat4"] { --sec-fg: var(--cat4); --sec-bg: var(--cat4-bg); --sec-bd: var(--cat4-border); }
+  .db-sb[data-cat="cat5"] { --sec-fg: var(--cat5); --sec-bg: var(--cat5-bg); --sec-bd: var(--cat5-border); }
+  .db-sb[data-cat="cat6"] { --sec-fg: var(--cat6); --sec-bg: var(--cat6-bg); --sec-bd: var(--cat6-border); }
+  .db-sb[data-cat="cat7"] { --sec-fg: var(--cat7); --sec-bg: var(--cat7-bg); --sec-bd: var(--cat7-border); }
   .db-sb.has-next::before { content: ''; position: absolute; top: 22px; right: -24px; width: 24px; height: 3px; background: #D4DBE6; }
   .db-sb.has-next::after { content: ''; position: absolute; top: 16px; right: -24px; border-left: 9px solid #9FABBF; border-top: 7px solid transparent; border-bottom: 7px solid transparent; }
   .db-sb.run.has-next::before { background: #BCD2FA; }
   .db-sb.run.has-next::after { border-left-color: #0B5BEF; }
-  .db-sb-head { display: flex; align-items: center; gap: 8px; padding: 0 2px; }
-  .db-sb-no { width: 22px; height: 22px; border-radius: 6px; background: #0B1220; color: #fff; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .db-sb-head { display: flex; align-items: center; gap: 7px; padding: 2px 2px 4px; border-bottom: 1px dashed var(--sec-bd, #E2E8F1); }
+  .db-sb-ico { width: 26px; height: 26px; border-radius: 7px; background: var(--sec-bg, #EEF2F6); color: var(--sec-fg, #475569); border: 1px solid var(--sec-bd, #CBD5E1); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .db-sb-ico svg { width: 15px; height: 15px; }
+  .db-sb-no { width: 20px; height: 20px; border-radius: 5px; background: var(--sec-fg, #0B1220); color: #fff; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
   .db-sb-name { font-size: 13.5px; font-weight: 700; color: #0B1220; line-height: 1.2; }
   .db-sb-count { margin-left: auto; display: flex; gap: 4px; }
   .db-pill { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; border: 1px solid; white-space: nowrap; }
@@ -28,7 +37,16 @@
   .db-pill.hold { background: #FEF3E2; color: #B45309; border-color: #FBD9A5; }
   .db-pill.free { background: #E6F5EC; color: #1F7A4D; border-color: #B7E0C7; }
   /* Machine card */
-  .db-tile { background: #fff; border: 1px solid #DAE1EC; border-radius: 10px; padding: 11px 12px; display: flex; flex-direction: column; gap: 8px; cursor: pointer; transition: box-shadow .12s, border-color .12s; box-shadow: 0 1px 2px rgba(11,18,32,.05); }
+  .db-tile { background: #fff; border: 1px solid #DAE1EC; border-left: 3px solid var(--sec-fg, #DAE1EC); border-radius: 10px; padding: 11px 12px; display: flex; flex-direction: column; gap: 8px; cursor: pointer; transition: box-shadow .12s, border-color .12s; box-shadow: 0 1px 2px rgba(11,18,32,.05); }
+  /* Top live alert banner for Hot Metal Waiting (Point 2) */
+  .db-hot-banner { border: 1px solid #FBD9A5; border-left: 4px solid #B45309; background: #FEF3E2; border-radius: 12px; padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; }
+  .db-hot-banner.has-over { border-color: #F0C4C0; border-left-color: #B42318; background: #FCEBEA; }
+  .db-hot-item { background: rgba(255,255,255,.86); border: 1px solid #FBD9A5; border-radius: 8px; padding: 7px 11px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+  .db-hot-item.over { border-color: #F0C4C0; }
+  .db-hot-timer { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; padding: 2px 9px; border-radius: 999px; background: #FEF3E2; color: #B45309; border: 1px solid #FBD9A5; white-space: nowrap; }
+  .db-hot-item.over .db-hot-timer { background: #FCEBEA; color: #B42318; border-color: #F0C4C0; }
+  .db-hot-pulse { width: 8px; height: 8px; border-radius: 50%; background: currentColor; display: inline-block; animation: db-pulse 1.5s infinite; }
+  @keyframes db-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .45; transform: scale(.85); } }
   .db-tile:hover { box-shadow: 0 3px 12px rgba(11,18,32,.14); border-color: #B4C0D3; }
   .db-tile:focus-visible, .dm-mv:focus-visible, .dm-go:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .db-tile.inactive { background: #F5F7FB; }
@@ -118,16 +136,81 @@
 </style>
 {% endblock %}
 
+{% macro stage_icon(key) %}
+  {% if key == 'beaker' %}
+    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3h6m-5 0v5.172a2 2 0 01-.586 1.414l-4.828 4.828A2 2 0 004 15.828V19a2 2 0 002 2h12a2 2 0 002-2v-3.172a2 2 0 00-.586-1.414l-4.828-4.828A2 2 0 0114 8.172V3"/></svg>
+  {% elif key == 'flame' %}
+    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3c.5 3.5 3 5 3 8a3 3 0 11-6 0c0-1.5.5-2.5 1-3.5-2.5 1.5-4 4-4 6.5a6 6 0 0012 0c0-4.5-3-7.5-6-11z"/></svg>
+  {% elif key == 'ingot' %}
+    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 17l2-6h10l2 6H5zm2-9l2-4h6l2 4H7z"/></svg>
+  {% elif key == 'extrusion' %}
+    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7h8v10H4V7zm8 5h8m-3-3l3 3-3 3"/></svg>
+  {% elif key == 'wire' %}
+    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 12c2-4 5-4 7 0s5 4 9 0M4 16c2-4 5-4 7 0s5 4 9 0"/></svg>
+  {% elif key == 'spool' %}
+    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 5h12M6 19h12M8 5v14m8-14v14M8 9h8M8 15h8"/></svg>
+  {% elif key == 'qc' %}
+    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5 2a8 8 0 11-16 0 8 8 0 0116 0z"/></svg>
+  {% elif key == 'box' %}
+    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+  {% else %}
+    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
+  {% endif %}
+{% endmacro %}
+
 {% block content %}
 <div class="shrink-0 flex flex-wrap items-end justify-between gap-2">
   <div>
     <div class="text-[12.5px] text-ink-faint font-medium">Dashboard</div>
     <h1 class="text-[22px] font-bold text-ink leading-tight">Live machine dashboard</h1>
-    <p class="text-[13px] text-ink-faint">Each line is a journey: its stages come in process order (1 &rarr; 2 &rarr; 3 ...), and every stage lists its machines. The order of stages comes from the Order number in Work stages. Click a machine for its order and queue. The time counts from the real Start of the stage; the page refreshes every 30 seconds.</p>
+    <p class="text-[13px] text-ink-faint">Each line is a journey: color-coded sections in process order (1 &rarr; 2 &rarr; 3 ...). Click any machine for its order and queue. Live timers tick every second; the page refreshes every 30 seconds.</p>
   </div>
   <div class="text-[12.5px] text-ink-faint">As of {{ board.now.strftime('%d %b %Y, %I:%M %p') }}</div>
 </div>
 {% include "_dashboard_tabs.html" %}
+
+{% if board.hot_alerts %}
+{% set has_over = board.hot_alerts|selectattr('over')|list|length > 0 %}
+<section class="db-hot-banner shrink-0{{ ' has-over' if has_over else '' }}" role="alert" aria-live="polite">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <div class="flex items-center gap-2 font-bold text-[13.5px] {{ 'text-stop' if has_over else 'text-warning' }}">
+      <span class="db-hot-pulse"></span>
+      <span>Hot Metal Waiting ({{ board.hot_alerts|length }})</span>
+      <span class="font-normal text-[12px] text-ink-muted">— molten batch completed and waiting for the next stage to start</span>
+    </div>
+    {% if can_do('routing.routing_list', 'GET') %}
+    <a href="/routing" class="text-[12.5px] font-semibold text-accent-text hover:underline">Open Routing &rarr;</a>
+    {% endif %}
+  </div>
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-2">
+    {% for a in board.hot_alerts %}
+    <div class="db-hot-item{{ ' over' if a.over else '' }}">
+      <div class="min-w-0">
+        <div class="text-[13px] font-semibold text-ink">
+          <span class="font-mono font-bold">{{ a.line_name }}</span> · <span class="font-mono font-bold">{{ a.prod_no }}</span>
+          <span class="text-ink-muted font-normal">({{ a.product }})</span>
+        </div>
+        <div class="text-[12px] text-ink-muted">
+          {{ a.prev_stage }} &rarr; <b>{{ a.next_stage }}</b> not started
+          {% if a.machines %} · planned: {{ a.machines|join(', ') }}{% endif %}
+          {% if a.approved %}
+            · <span class="text-success font-semibold">{{ 'Approved' if a.requires_qc else 'Ready' }}{% if a.approved_text %} {{ a.approved_text }} ago{% endif %}</span>
+          {% else %}
+            · <span class="text-warning font-semibold">Lab QC pending</span>
+          {% endif %}
+        </div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <span class="db-hot-timer" data-wait-sec="{{ a.wait_sec }}">Waiting {{ a.wait_text }}</span>
+        {% if a.limit %}
+        <span class="text-[11.5px] font-semibold {{ 'text-stop' if a.over else 'text-ink-faint' }}">limit {{ a.limit_text }}</span>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
 
 <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
   <div class="db-kpi"><span class="k">Machines</span><span class="v">{{ board.total.machines }}</span><span class="h">on all lines</span></div>
@@ -154,8 +237,9 @@
     {% if g.stages %}
     <div class="db-stages">
       {% for st in g.stages %}
-      <div class="db-sb{% if st.running %} run{% endif %}">
+      <div class="db-sb{% if st.running %} run{% endif %}" data-cat="{{ st.theme }}">
         <div class="db-sb-head">
+          <span class="db-sb-ico" aria-hidden="true">{{ stage_icon(st.icon) }}</span>
           <span class="db-sb-no">{{ st.no }}</span><span class="db-sb-name">{{ st.name }}</span>
           <span class="db-sb-count">{% if st.running - st.held > 0 %}<span class="db-pill run">{{ st.running - st.held }} running</span>{% endif %}{% if st.held %}<span class="db-pill hold">{{ st.held }} on hold</span>{% endif %}{% if st.free %}<span class="db-pill free">{{ st.free }} free</span>{% endif %}</span>
         </div>
@@ -244,11 +328,19 @@
     function clock(total) {
       return two(Math.floor(total / 3600)) + ':' + two(Math.floor(total % 3600 / 60)) + ':' + two(total % 60);
     }
+    function waitClock(sec) {
+      sec = Math.max(sec, 0);
+      var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+      return h ? ('Waiting ' + h + ' h ' + two(m) + ' m ' + two(s) + ' s') : ('Waiting ' + m + ' m ' + two(s) + ' s');
+    }
     function tick() {
       var extra = Math.floor((Date.now() - loaded) / 1000);
       document.querySelectorAll('.db-elapsed').forEach(function (el) {
         if (el.getAttribute('data-held')) return;          // hold par timer ruka rehta hai
         el.textContent = clock((parseInt(el.getAttribute('data-sec'), 10) || 0) + extra);
+      });
+      document.querySelectorAll('.db-hot-timer').forEach(function (el) {
+        el.textContent = waitClock((parseInt(el.getAttribute('data-wait-sec'), 10) || 0) + extra);
       });
     }
     tick();

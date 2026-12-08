@@ -11,7 +11,7 @@ from app.models import ProductionOrder, ProductionOutput
 def batch_full_cost(batch):
     # Batch ki poori cost per unit. Output mil jaye to (material + fixed) / good qty, warna batch ki apni (material) cost
     output = batch.output
-    if output is not None and output.good_qty:
+    if output is not None and ((output.good_qty or 0) + (output.review_qty or 0)):
         return round(product_cost_per_unit(output), 4)
     return round(batch.unit_cost or 0, 4)
 

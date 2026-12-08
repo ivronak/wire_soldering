@@ -51,6 +51,10 @@
   </div>
 </div>
 
+{% if alert %}
+<div class="shrink-0 border border-amber-300 bg-amber-50 text-amber-900 rounded-lg px-3.5 py-2.5 text-[13.5px]" role="alert"><b>Cost increase:</b> {{ alert_msg }}</div>
+{% endif %}
+
 <div class="flex-1 overflow-auto min-h-0 pb-6 space-y-4">
 
 {% if tab == 'batches' %}
@@ -117,7 +121,7 @@
           {% for p in periods %}
             <tr>
               <td>{{ p.effective_from.strftime('%d %b %Y') }}{% if current and current.id == p.id %} <span class="cs-chip ok"><i></i>In use</span>{% elif p.effective_from > today %} <span class="cs-chip warn"><i></i>Starts later</span>{% endif %}</td>
-              <td class="r">₹{{ p.monthly_amount|inr }}</td>
+              <td class="r">₹{{ p.monthly_amount|inr }}{% if p.lines %}<div class="cs-note" style="text-align:right">{% for l in p.lines %}{{ l.category.name }} ₹{{ l.amount|inr }}{{ ' · ' if not loop.last }}{% endfor %}</div>{% endif %}</td>
               <td class="r">{{ p.working_days }}</td>
               <td class="r">₹{{ (p.monthly_amount / p.working_days)|inr }}</td>
               <td>{{ p.note or '' }}</td>
@@ -131,6 +135,33 @@
         <p class="cs-note mt-2">Old entries stay for the record. A change only affects batches recorded from its start date.</p>
         {% else %}<p class="cs-note">Nothing added yet.</p>{% endif %}
       </div>
+      <div class="cs-box">
+        <h3>Categories</h3>
+        <p class="cs-note mb-2">These rows appear in the fixed cost form and when a month is finalised. A stopped category stays in old months but is not shown in new forms.</p>
+        <div class="flex flex-wrap gap-2">
+          {% for c in categories %}
+          <span class="cs-chip {{ 'ok' if c.is_active else 'mute' }}"><i></i>{{ c.name }}
+            {% if can_edit('costing') %}<form method="post" action="{{ url_for('costing.costing_category_toggle', category_id=c.id) }}" class="inline"><button type="submit" class="underline text-[11.5px] ml-1">{{ 'Stop' if c.is_active else 'Start' }}</button></form>{% endif %}</span>
+          {% endfor %}
+        </div>
+        {% if can_edit('costing') %}
+        <form method="post" action="{{ url_for('costing.costing_category_add') }}" class="flex gap-2 mt-3 max-w-md">
+          <input type="text" name="name" maxlength="60" required placeholder="New category, e.g. Insurance" class="cs-input" />
+          <button type="submit" class="cs-btn ghost">Add</button>
+        </form>
+        {% endif %}
+      </div>
+      <div class="cs-box">
+        <h3>Cost increase alert</h3>
+        <p class="cs-note mb-2">When a month is finalised and its fixed cost per KG is higher than the month before by this much or more, the dashboard and the Quotations page show a reminder to add it to new quotations.</p>
+        {% if can_edit('costing') %}
+        <form method="post" action="{{ url_for('costing.costing_alert_save') }}" class="flex items-end gap-2 max-w-md">
+          <div class="flex-1"><label class="cs-label" for="cs-limit">Alert when fixed cost rises by (₹ per KG)</label>
+            <input type="number" id="cs-limit" name="limit" min="0" step="0.01" value="{{ '%g'|format(alert_limit) }}" class="cs-input" /></div>
+          <button type="submit" class="cs-btn ghost">Save</button>
+        </form>
+        {% else %}<p class="text-[13.5px] text-ink">Alert limit: ₹{{ '%g'|format(alert_limit) }} per KG</p>{% endif %}
+      </div>
     </div>
     {% if can_edit('costing') %}
     <div class="cs-box self-start">
@@ -138,7 +169,18 @@
       <p class="cs-note mb-3">Include salary, rent, electricity, office bills, diesel... for one month. It applies from the date below; earlier batches keep their cost.</p>
       <form method="post" action="{{ url_for('costing.costing_period_add') }}" class="space-y-3">
         <div><label class="cs-label" for="cs-from">Applies from *</label><input type="date" id="cs-from" name="effective_from" required value="{{ today.isoformat() }}" min="{{ today.replace(day=1).isoformat() }}" class="cs-input" /></div>
-        <div><label class="cs-label" for="cs-amt">Estimated fixed cost for the month (₹) *</label><input type="number" id="cs-amt" name="monthly_amount" min="1" step="0.01" required placeholder="300000" class="cs-input" /></div>
+        <div>
+          <span class="cs-label">Estimated fixed cost for the month (₹), by category *</span>
+          {% if current and not current_lines %}<p class="cs-note mb-1">The running entry is one lump sum (₹{{ current.monthly_amount|inr }}). Split it across the categories below.</p>
+          {% elif current_lines %}<p class="cs-note mb-1">Filled from the running entry. Change only what is different.</p>{% endif %}
+          <div class="space-y-1.5">
+            {% for c in active_cats %}
+            <div class="flex items-center gap-2"><label class="text-[13px] text-ink flex-1" for="cs-cat-{{ c.id }}">{{ c.name }}</label>
+              <input type="number" id="cs-cat-{{ c.id }}" name="cat_{{ c.id }}" min="0" step="0.01" value="{{ current_lines.get(c.id, '') }}" placeholder="0" class="cs-input js-cat-sum" data-sum="cs-sum-est" style="width:130px" /></div>
+            {% else %}<p class="cs-note">No category is active. Add one below.</p>{% endfor %}
+          </div>
+          <div class="flex items-center justify-between mt-2 pt-2 border-t border-slate-200 text-[13.5px] font-bold text-ink"><span>Total a month</span><span>₹<span id="cs-sum-est">0</span></span></div>
+        </div>
         <div><label class="cs-label" for="cs-days">Working days in the month *</label><input type="number" id="cs-days" name="working_days" min="1" max="31" required value="{{ current.working_days if current else 26 }}" class="cs-input" /></div>
         <div><label class="cs-label" for="cs-note">Note</label><input type="text" id="cs-note" name="note" maxlength="255" class="cs-input" /></div>
         <button type="submit" class="cs-btn primary">Save fixed cost</button>
@@ -161,13 +203,11 @@
           <td class="r">{% if m.estimate %}₹{{ m.estimate|inr }}{% else %}—{% endif %}</td>
           <td class="r">₹{{ m.absorbed|inr }}</td>
           <td>{% if m.final %}<span class="cs-chip ok"><i></i>Final</span>{% elif m.outputs %}<span class="cs-chip warn"><i></i>Approx</span>{% else %}<span class="cs-chip mute"><i></i>No output</span>{% endif %}</td>
-          <td class="r">{% if m.final %}₹{{ m.final.final_amount|inr }}{% else %}—{% endif %}</td>
+          <td class="r">{% if m.final %}₹{{ m.final.final_amount|inr }}{% if m.lines %}<div class="cs-note" style="text-align:right">{% for name, amt in m.lines %}{{ name }} ₹{{ amt|inr }}{{ ' · ' if not loop.last }}{% endfor %}</div>{% endif %}{% else %}—{% endif %}</td>
           <td class="r">{% if m.final %}₹{{ m.final.final_per_kg|inr }}{% else %}—{% endif %}</td>
           {% if can_edit('costing') %}<td class="r">{% if m.can_finalize %}
-            <form method="post" action="{{ url_for('costing.costing_month_finalize') }}" class="js-confirm-submit flex gap-2 items-center justify-end" data-confirm-title="Finalise month" data-confirm-ok="Finalise" data-confirm-message="Finalise {{ m.start.strftime('%B %Y') }}? Its batches will show the final cost, and a finalised month cannot be changed.">
-              <input type="hidden" name="month" value="{{ month_key(m.start) }}" />
-              <input type="number" name="final_amount" min="1" step="0.01" required placeholder="Final cost ₹" class="cs-input" style="width:130px" />
-              <button type="submit" class="cs-btn primary sm">Finalise</button></form>{% endif %}</td>{% endif %}
+            <button type="button" class="cs-btn primary sm js-fin-open" data-month="{{ month_key(m.start) }}" data-title="{{ m.start.strftime('%B %Y') }}"
+                    data-defaults='{{ m.defaults|tojson }}'>Finalise</button>{% endif %}</td>{% endif %}
         </tr>
       {% endfor %}
       </tbody>
@@ -177,4 +217,64 @@
 {% endif %}
 
 </div>
+
+{% if tab == 'months' and can_edit('costing') %}
+<div id="fin-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" aria-hidden="true">
+  <div id="fin-bg" class="absolute inset-0 bg-ink/40"></div>
+  <form id="fin-form" method="post" action="{{ url_for('costing.costing_month_finalize') }}" class="relative w-full max-w-md bg-white rounded-xl shadow-2xl border border-slate-200 p-5 space-y-3 max-h-[90vh] overflow-auto">
+    <div class="flex items-start justify-between gap-2">
+      <div><h2 class="text-[17px] font-bold text-ink">Finalise <span id="fin-title"></span></h2>
+        <p class="text-[12.5px] text-ink-faint">Amounts are filled from the last month. Change what is different (e.g. Light Bill ₹3,800 instead of ₹4,000). A finalised month cannot be changed again.</p></div>
+      <button type="button" id="fin-x" class="text-xl text-ink-faint hover:text-ink">&times;</button>
+    </div>
+    <input type="hidden" name="month" id="fin-month" />
+    <div class="space-y-1.5">
+      {% for c in active_cats %}
+      <div class="flex items-center gap-2"><label class="text-[13px] text-ink flex-1" for="fin-cat-{{ c.id }}">{{ c.name }}</label>
+        <input type="number" id="fin-cat-{{ c.id }}" name="cat_{{ c.id }}" data-cat="{{ c.id }}" min="0" step="0.01" placeholder="0" class="cs-input js-cat-sum" data-sum="fin-sum" style="width:130px" /></div>
+      {% endfor %}
+    </div>
+    <div class="flex items-center justify-between pt-2 border-t border-slate-200 text-[14px] font-bold text-ink"><span>Final cost for the month</span><span>₹<span id="fin-sum">0</span></span></div>
+    <div class="flex justify-end gap-2 pt-1">
+      <button type="button" id="fin-cancel" class="cs-btn ghost">Cancel</button>
+      <button type="submit" class="cs-btn primary">Finalise month</button>
+    </div>
+  </form>
+</div>
+{% endif %}
+
+<script>
+(function () {
+  // Category ke amounts ka live total (Fixed cost form aur Finalise popup dono me)
+  function recount(target) {
+    var total = 0;
+    document.querySelectorAll('.js-cat-sum[data-sum="' + target + '"]').forEach(function (el) { total += parseFloat(el.value) || 0; });
+    var out = document.getElementById(target);
+    if (out) out.textContent = total.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+  }
+  document.querySelectorAll('.js-cat-sum').forEach(function (el) {
+    el.addEventListener('input', function () { recount(el.getAttribute('data-sum')); });
+  });
+  recount('cs-sum-est');
+
+  var modal = document.getElementById('fin-modal');
+  if (!modal) return;
+  function closeModal() { modal.classList.add('hidden'); modal.setAttribute('aria-hidden', 'true'); }
+  document.querySelectorAll('.js-fin-open').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var defaults = {};
+      try { defaults = JSON.parse(btn.getAttribute('data-defaults') || '{}'); } catch (e) { defaults = {}; }
+      document.getElementById('fin-month').value = btn.getAttribute('data-month');
+      document.getElementById('fin-title').textContent = btn.getAttribute('data-title');
+      modal.querySelectorAll('input[data-cat]').forEach(function (inp) {
+        var v = defaults[inp.getAttribute('data-cat')];
+        inp.value = (v === undefined || v === null) ? '' : v;
+      });
+      recount('fin-sum');
+      modal.classList.remove('hidden'); modal.setAttribute('aria-hidden', 'false');
+    });
+  });
+  ['fin-x', 'fin-cancel', 'fin-bg'].forEach(function (id) { document.getElementById(id).addEventListener('click', closeModal); });
+})();
+</script>
 {% endblock %}

@@ -60,12 +60,24 @@ def stage_unit(order, stage):
     return info["unit"] if info else "KG"
 
 
+def remelt_kg_for(order):
+    # Scrap yard se is order ki Melting me jitna re-cycle / re-melt maal bheja gaya (KG)
+    from app.models import FGMovement
+    total = db.session.query(db.func.coalesce(db.func.sum(-FGMovement.qty), 0.0)).filter(
+        FGMovement.ref_type == "PROD", FGMovement.ref_id == order.id, FGMovement.movement_type == "MELT_REUSE",
+        FGMovement.reverses_movement_id.is_(None),
+    ).scalar()
+    return round(float(total or 0.0), 4)
+
+
 def main_input(order, stage):
-    # Metal chain ka input: pichhle (side nahi) stage ka output; koi nahi to batch KG (Tin + Lead)
+    # Metal chain ka input: pichhle (side nahi) stage ka output; koi nahi to batch KG (Tin + Lead) + re-melt scrap
+    extra_melt = remelt_kg_for(order) if (stage.work_stage and stage.work_stage.is_batch) else 0.0
     for earlier in reversed([s for s in order.stages if s.sort_order < stage.sort_order]):
         if side_stage_info(order, earlier) is None:
-            return earlier.qty_out if earlier.qty_out is not None else order_batch_kg(order)
-    return order_batch_kg(order)
+            base = earlier.qty_out if earlier.qty_out is not None else order_batch_kg(order)
+            return round(base + extra_melt, 4)
+    return round(order_batch_kg(order) + extra_melt, 4)
 
 
 def stage_lines(order, stage):
@@ -1136,6 +1148,10 @@ def routing_lab_qc(stage_id):
     if stage.status == "Pending":
         flash(f"Start {stage.stage_name} before recording its lab test.", "error")
         return _back()
+    # Correction chal rahi ho (Start dabaya, Complete nahi) to agla test tab tak nahi — warna extra time adhura reh jaata
+    if any(q.corr_started_at and not q.corr_completed_at for q in stage.lab_qcs):
+        flash("A correction run is still going on. Press Complete correction first, then record the next lab test.", "error")
+        return _back()
     tested_by, tested_error = auth_service.read_picked_user(request.form, "tested_by", required=True, label="who did the lab test")
     result = (request.form.get("result") or "").strip()
     remarks = (request.form.get("remarks") or "").strip()[:255] or None
@@ -1251,6 +1267,83 @@ def routing_lab_qc(stage_id):
         flash(f"Lab test for {stage.stage_name} ({order.prod_no}): correction needed.{added_text} Record the next test after the correction.", "success")
     else:
         flash(f"Lab test failed for {stage.stage_name} ({order.prod_no}). Correct the batch and record the next test.{added_text}", "success")
+    return _back()
+
+
+def _correction_rows(row):
+    # Ek melt (heat) ka lab test routing_lab_qc ne melt ke saare orders par copy kiya hota hai. Correction wahi melt dobara chalana hai, isliye
+    # uska Start / Complete time bhi un sab copies par ek jaisa rakhte hain (kisi ek order par dabaya, baaki me bhi dikhe).
+    if not row.stage.melt_group_id:
+        return [row]
+    member_ids = [member.id for member in melt_members(row.stage)]
+    return StageLabQC.query.filter(StageLabQC.stage_id.in_(member_ids), StageLabQC.tested_at == row.tested_at, StageLabQC.result == row.result).all()
+
+
+def _correction_target(qc_id):
+    # Start / Complete correction ke liye common jaanch. Wapas (row, error)
+    row = db.session.get(StageLabQC, qc_id)
+    if row is None:
+        return None, "Lab test not found."
+    stage, order, error = _stage_for_action(row.stage_id)
+    if error:
+        return None, error
+    if row.result != "Need correction":
+        return None, "Only a lab test marked 'Need correction' has a correction run."
+    if max(q.id for q in stage.lab_qcs) != row.id:
+        return None, "A newer lab test is already recorded for this stage, so this correction is closed."
+    return row, None
+
+
+@routing_bp.route("/routing/lab_qc/<int:qc_id>/correction_start", methods=["POST"])
+def routing_correction_start(qc_id):
+    # "Need correction" ke baad machine dobara chalti hai — extra time stage ke Start jaisa yahin se shuru hota hai
+    row, error = _correction_target(qc_id)
+    if error:
+        flash(error, "error")
+        return _back()
+    if row.corr_started_at:
+        flash("The correction has already started.", "error")
+        return _back()
+    when, error = _read_when("started_at")
+    if error:
+        flash(error, "error")
+        return _back()
+    if when < row.tested_at:
+        flash("The correction cannot start before the lab test time.", "error")
+        return _back()
+    for member in _correction_rows(row):
+        member.corr_started_at = when
+        member.corr_started_by_id = auth_service.actor_id()
+    db.session.commit()
+    flash(f"Correction started for {row.stage.stage_name} ({row.stage.production_order.prod_no}). Press Complete correction when the machine work is done.", "success")
+    return _back()
+
+
+@routing_bp.route("/routing/lab_qc/<int:qc_id>/correction_complete", methods=["POST"])
+def routing_correction_complete(qc_id):
+    # Correction ka kaam khatam: Start se ab tak ka time hi "extra time" hai (Performance sheet me jaata hai)
+    row, error = _correction_target(qc_id)
+    if error:
+        flash(error, "error")
+        return _back()
+    if not row.corr_started_at:
+        flash("Start the correction first.", "error")
+        return _back()
+    if row.corr_completed_at:
+        flash("The correction is already complete.", "error")
+        return _back()
+    when, error = _read_when("completed_at")
+    if error:
+        flash(error, "error")
+        return _back()
+    if when < row.corr_started_at:
+        flash("The finish time cannot be before the start time.", "error")
+        return _back()
+    for member in _correction_rows(row):
+        member.corr_completed_at = when
+        member.corr_completed_by_id = auth_service.actor_id()
+    db.session.commit()
+    flash(f"Correction complete: {row.correction_hours:g} h extra on {row.stage.stage_name} ({row.stage.production_order.prod_no}). Now record the next lab test.", "success")
     return _back()
 
 

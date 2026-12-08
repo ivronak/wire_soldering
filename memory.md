@@ -6,6 +6,22 @@ Yeh file **kyun** wala context store karti hai — jab bhi koi bada decision liy
 
 ---
 
+### DECISION (2026-12-08): Live Voice Browser Walkthrough Skill (`speak.py` + 2-phase pause rule), pre-scripted tour nahi
+**Kya:** Demo / feature walkthrough ke liye koi baked-in `/demo/changes` route ya fixed JS script nahi rakhenge. Iske bajaye `live-voice-walkthrough` skill banaya gaya hai (`.agents/skills/live-voice-walkthrough/` aur `.claude/skills/live-voice-walkthrough/`) jo `scripts/speak.py` (`edge-tts` `hi-IN-MadhurNeural` + Windows `winmm.dll` MCI sync playback) ko live browser steps ke saath step-by-step chalata hai. Har form/modal step 2 phases me chalta hai (pehle kholo aur fields bharo → ruk ke awaaz me har field samjhao → phir submit karo aur destination screen dikhao). **Kyun:** User ne 8 Dec ko test karke bataya ki pre-scripted tours me audio aur UI sync bigadta hai, aur ek hi baar me form bhar ke submit karne se viewer samajh nahi paata kya bhara aur data kahan gaya.
+
+### DECISION (2026-12-08): Point 3 — Review Stock alag module + `Unit.allow_decimal` master + Scrap Reuse (`MELT_REUSE`)
+**Kya:**
+1. Rejected / Hold stock ko `FGMovement` me daalne ke bajaye dedicated `ReviewStockItem` + `ReviewStockAction` tables aur `/review_stock` screen banayi (`APPROVED` hi seedha `FGMovement` me jaata hai; `REJECT` `/scrap` me; `REVIEW` tab tak Hold me rehta hai jab tak QC `Approve OK`, `Divert spool`, ya `Re-cycle` na kare). **Kyun:** `FGMovement` se costing/P&L/inventory valuation chalti hai; unverified QC hold maal ko FG valuation me mix karne se accounting aur dispatch stock galat ho jaata.
+2. Whole-number validation ke liye code me `"KG"`/`"PCS"` hardcode nahi kiya — `Unit.allow_decimal` boolean master setting (`Masters → Units`, migration `a3c9e5d1f7b2`) banayi (`KG/GM/LTR/MTR = True`, `PCS/BOX/ROLL/SET = False`). Jab whole-only unit (`allow_decimal=False`) me Divert hota hai, toh fractional pieces (`5.76`) block hote hain aur whole-piece divert ke baad bacha extra KG trim apne aap Scrap Yard (`REVIEW_DIVERT_SCRAP`, `-DS` batch) me chala jaata hai. **Kyun:** `CLAUDE.md` rule "never hardcode units"; future me client naya unit add kare to code edit ki zaroorat na pade.
+3. Scrap Yard (`/scrap?tab=yard`) me unpacked in-stock scrap batches ke liye **"Send to Melting"** (`POST /scrap/melt/<id>`) banaya jo `qty_kg` ko active `Released` / `In production` order ke Melting (`stage_type='melting'`) me `MELT_REUSE` ledger link se wapas `qty_in` (`remelt_kg_for`) me jorta hai. **Kyun:** Re-cycle kiya gaya metal actually wapas bhatti me pighalne jaata hai; sirf Scrap Yard me pade rehne se floor reality aur Melting yield balance match nahi hote the.
+
+### DECISION (2026-12-08): Point 2 — Separate `hot_metal_alerts()` aur categorical machine palette (`cat1`–`cat7`)
+**Kya:** `/dashboard` aur `/dashboard?tab=board` par `hot_metal_alerts()` ko `max_wait_minutes` threshold se alag rakha — `Waiting Hot Metal` / hold alert dikhata hai jab previous stage finish ho jaaye aur next hot-metal stage shuru na hui ho. Saath hi machine cards ke liye `cat1`–`cat7` categorical colors + inline SVG stage icons rakhe. **Kyun:** `max_wait_minutes` se dependent alerts miss ho sakte the jab stage SLA configure na ho, aur categorical palette ko status colors (red/amber/green) se alag rakhne se operator turant stage category aur bottleneck alert me farq dekh paata hai.
+
+### DECISION (2026-12-08, baad me): Point 6 B ABHI NAHI banega — user ne skip kiya, Point 6 tick. Client ko chahiye hua to aage puchenge. Neeche ka design tab kaam aayega.
+### (design note) Point 6 B — Output cost Red/Green ki limit FIXED Rs 23,000 NAHI, order ki apni ESTIMATED cost hogi
+**Kya:** Production Output par order ki Actual material cost (jo RM issue hua uski value) us order ki Estimated cost se zyada ho to Red, kam / barabar ho to Green. Koi fixed Rs 23,000 limit nahi. **Kyun:** user ne bataya (8 Dec) — har order ka size alag hota hai, isliye har order ki limit uski apni estimated cost. **Baaki sawal:** estimated cost abhi kahin store nahi hoti (ProductionOrderLine me sirf `required_qty`, rate nahi); kaise nikalein — dekho tracker Current Focus.
+
 ### Dev setup (2026-12-04): local app 5001 par + Herd domain proxy, kyunki 5000 Windows ne reserve kiya hua hai
 **Kya:** Is laptop par Windows/Hyper-V ne port **5000 reserve** kar diya hai (`netsh interface ipv4 show excludedportrange`), isliye Flask default port par bind hi nahi ho pata tha ("access permissions" error). Fix: `run.py` ab `ERP_PORT` env padhta hai (default 5000 hi rehta hai, normal chalane me kuch nahi badalta). Local run = `$env:ERP_PORT=5001` + `.\venv\Scripts\python.exe run.py`, aur Herd ne `wire-soldering-flask.test` ko `http://127.0.0.1:5001` par **proxy** kiya hai (`herd proxy wire-soldering-flask http://127.0.0.1:5001`) — isse preview par wahi URL chalta hai. **Kyun:** user ko preview me app dikhani thi, aur 5000 khali karne ke liye Windows/Hyper-V chhedna theek nahi.
 **Dhyan:** proxy ka nginx conf Herd banata hai; `herd proxy ...` dobara chalane par conf reset ho jaayega. Us conf me ek chhota `location ^~ /herd-studio` block manually joda gaya hai (PHP `server.php` par) — warna Herd Studio ka loader 404 hota hai aur preview khulta hi nahi. Server band karne ke baad wahi steps dobara karne honge.
@@ -291,6 +307,12 @@ Yeh file **kyun** wala context store karti hai — jab bhi koi bada decision liy
 **How to apply:** Naya field/model badalne se pehle: model change karo → `flask db migrate -m "..."` (autogenerate diff) → migration script check karo → `flask db upgrade` (apply, data safe). `db.create_all()` (`app/__init__.py`) migrations setup ke baad hata diya jaayega — Migrate hi schema manage karega age se.
 
 ## Key Decisions
+
+### Decision: Point 9 — quotation product picker + Below-Cost Lock (Owner approval)
+**Date:** 2026-12-08
+**Kya:** (A) Quotation line me product Category → Alloy → Thickness → Flux → Spool cascade se chunte hain (Production order jaisa), customer ko sirf naam, internal code nahi. (B) Rate (discount ke baad) aaj ki poori cost (`last_costs`) se kam ho to quotation save hoti hai par status "Waiting approval" (UI: "Waiting for Owner"); Send/Print/Approve/Finalize band. Approver = special permission `quotations.approve_loss` (Admin/Developer), note (min 3 chars) ke saath. Salesperson ko cost figure nahi, sirf `+/− ₹X` farak (`/quotations/margin`). Rate badhane par Draft wapas; Sent ko revise karke below cost karo to phir Waiting; approval ke baad rate phir below cost edit ho to approval dobara.
+**Kyun:** Loss me quote jaana Owner ki jaankari ke bina na ho, par salesperson ka kaam na ruke (save ho) aur cost secret rahe.
+**Pending (user ne baad me bola):** Point 8 Live Quotation Cost Calculator (sales/account wala), 11, 13b. Invoice-level loss lock pehle se tha (`sales_invoices/billing.py`).
 
 ### Decision: Client meeting 3 ke changes — user Flask + Jinja khud type kare, AI frontend sambhale
 **Date:** 2026-12-02
