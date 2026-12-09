@@ -12,6 +12,7 @@
       <div><span class="lbl">Quotation</span><span class="val">{{ q.quote_no }}</span></div>
       <div><span class="lbl">Customer PO</span><span class="val">{{ q.customer_po_no or '—' }}</span></div>
       <div><span class="lbl">Vehicle</span><span class="val">{{ c.vehicle_no or '—' }}</span></div>
+      {% if c.eway_no %}<div><span class="lbl">e-Way Bill</span><span class="val">{{ c.eway_no }}</span></div>{% endif %}
     </section>
 
     <section class="supplier">

@@ -47,9 +47,28 @@
         </div>
       </div>
 
+      {# Point 4: standard box (sab items ka ek hi) — packing Dispatch par hoti hai, challan par "Boxes used" likhne se isi material ka stock ghatta hai #}
+      <form method="post" action="{{ url_for('dispatch.dispatch_box_save') }}" class="shrink-0 flex flex-wrap items-end gap-3 bg-white border border-slate-300 rounded-lg px-3.5 py-2.5">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token_value() }}">
+        <div class="text-[13px] font-semibold text-ink">Standard box</div>
+        <div>
+          <label for="box_rm" class="block text-[11.5px] font-semibold text-ink-faint uppercase mb-1">Material</label>
+          <select id="box_rm" name="raw_material_id" class="ql-input" {% if not can_edit('dispatch') %}disabled{% endif %}>
+            <option value="">Select box material…</option>
+            {% for m in box_materials %}<option value="{{ m.id }}" {% if box.rm and box.rm.id == m.id %}selected{% endif %}>{{ m.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div>
+          <label for="box_kg" class="block text-[11.5px] font-semibold text-ink-faint uppercase mb-1">KG per box</label>
+          <input id="box_kg" name="box_kg" type="number" step="any" min="0" value="{{ '%g'|format(box.kg) }}" class="ql-input num" style="width:90px" {% if not can_edit('dispatch') %}disabled{% endif %}>
+        </div>
+        {% if can_edit('dispatch') %}<button type="submit" class="px-3.5 py-2 text-[13px] font-semibold text-ink bg-white border border-slate-300 rounded hover:bg-mist">Save box</button>{% endif %}
+        <div class="text-[12.5px] text-ink-faint ml-auto">{% if box.rm %}In stock: <b class="text-ink">{{ '%g'|format(box_stock) }}</b> boxes{% else %}Not set yet. Packing is done at dispatch, boxes used are taken out of stock.{% endif %}</div>
+      </form>
+
       <div class="flex-1 flex flex-col min-h-0 bg-white border border-slate-300 rounded-lg shadow-sm overflow-hidden">
         <div class="flex items-end gap-1 px-3.5 pt-1.5 border-b border-slate-200 bg-white shrink-0">
-          {% for key, label in (('todo', 'To dispatch'), ('done', 'Dispatched'), ('cancelled', 'Cancelled')) %}
+          {% for key, label in (('todo', 'To dispatch'), ('ready', 'Ready (invoice pending)'), ('done', 'Dispatched'), ('cancelled', 'Cancelled')) %}
           <a href="{{ url_for('dispatch.dispatch_list', tab=key) }}"
             class="px-3 py-2 -mb-px text-[13.5px] border-b-2 {% if tab == key %}border-accent text-accent-text font-semibold{% else %}border-transparent text-ink-faint hover:text-ink{% endif %}">
             {{ label }} <span class="tabular-nums">({{ counts[key] }})</span>
@@ -85,9 +104,9 @@
                 </td>
                 <td>
                   {% if r.any_ready and not can_edit('dispatch') %}
-                  <span class="text-[12.5px] text-ink-faint">Ready to dispatch</span>
+                  <span class="text-[12.5px] text-ink-faint">Goods are ready</span>
                   {% elif r.any_ready %}
-                  <button type="button" class="btn-dispatch px-3 py-1.5 text-[13px] font-semibold text-white bg-accent border border-accent-dark rounded hover:bg-accent-dark" data-q="{{ r.q.id }}">Dispatch</button>
+                  <button type="button" class="btn-dispatch px-3 py-1.5 text-[13px] font-semibold text-white bg-accent border border-accent-dark rounded hover:bg-accent-dark" data-q="{{ r.q.id }}">Make challan</button>
                   {% else %}
                   <span class="text-[12.5px] text-ink-faint">Waiting for production</span>
                   {% endif %}
@@ -106,13 +125,13 @@
           {% else %}
           <table class="d-table">
             <colgroup><col style="width:14%"><col style="width:12%"><col style="width:18%"><col style="width:30%"><col style="width:14%"><col style="width:12%"></colgroup>
-            <thead><tr><th>Challan</th><th>Date</th><th>Customer</th><th>Goods (batch)</th><th>{{ 'Vehicle' if tab == 'done' else 'Cancelled because' }}</th><th>Actions</th></tr></thead>
+            <thead><tr><th>Challan</th><th>Date</th><th>Customer</th><th>Goods (batch)</th><th>{{ 'Vehicle' if tab in ('done', 'ready') else 'Cancelled because' }}</th><th>Actions</th></tr></thead>
             <tbody>
               {% for c in challans %}
               <tr>
                 <td><span class="inline-block font-mono text-[13px] font-bold text-ink bg-mist border border-slate-200 rounded px-2 py-1">{{ c.challan_no }}</span>
                   <div class="text-[12px] text-ink-faint mt-1">{% if can_do('quotations.quotations_detail', 'GET') %}<a class="hover:underline" href="{{ url_for('quotations.quotations_detail', quotation_id=c.quotation_id) }}">{{ c.quotation.quote_no }}</a>{% else %}{{ c.quotation.quote_no }}{% endif %}</div>
-                  {% if c.invoice %}<div class="text-[12px] mt-1"><span class="q-chip Done">Billed {{ c.invoice.invoice_no }}</span></div>{% elif tab == 'done' %}<div class="text-[12px] mt-1">{% if can_do('sales_invoices.invoices_list', 'GET') %}<a class="q-chip Not hover:underline" href="{{ url_for('sales_invoices.invoices_list', q=c.quotation_id) }}">Not billed yet</a>{% else %}<span class="q-chip Not">Not billed yet</span>{% endif %}</div>{% endif %}</td>
+                  {% if c.invoice %}<div class="text-[12px] mt-1"><span class="q-chip Done">Billed {{ c.invoice.invoice_no }}</span></div>{% elif tab in ('done', 'ready') %}<div class="text-[12px] mt-1">{% if can_do('sales_invoices.invoices_list', 'GET') %}<a class="q-chip Not hover:underline" href="{{ url_for('sales_invoices.invoices_list', q=c.quotation_id) }}">Not billed yet</a>{% else %}<span class="q-chip Not">Not billed yet</span>{% endif %}</div>{% endif %}</td>
                 <td>{{ c.challan_date.strftime('%d %b %Y') }}</td>
                 <td class="font-semibold text-ink">{{ c.quotation.customer.name }}</td>
                 <td>
@@ -121,10 +140,13 @@
                     <span class="text-ink-faint text-[12px]">{{ l.batch.batch_no }}{% if l.source_kind == 'borrowed' %} · <span class="font-semibold text-warning">Goods of {{ l.borrowed_from_quotation.quote_no }}</span>{% if l.borrow_reason %} <span class="text-ink-faint">({{ l.borrow_reason }})</span>{% endif %}{% elif not l.from_own_order %} · <span class="font-semibold text-warning">Extra stock</span>{% endif %}</span></div>
                   {% endfor %}
                 </td>
-                <td class="text-[13px] text-ink-muted">{% if tab == 'done' %}{{ c.vehicle_no or '—' }}{% if c.transporter %}<div class="text-[12px] text-ink-faint">{{ c.transporter }}</div>{% endif %}{% else %}{{ c.cancel_reason }}{% endif %}{% if c.created_by or c.cancelled_by %}<div class="text-[12px] text-ink-faint">{% if c.created_by %}Dispatched by {{ actor_name(c.created_by) }}{% endif %}{% if c.cancelled_by %} · cancelled by {{ actor_name(c.cancelled_by) }}{% endif %}</div>{% endif %}</td>
+                <td class="text-[13px] text-ink-muted">{% if tab in ('done', 'ready') %}{{ c.vehicle_no or '—' }}{% if c.transporter %}<div class="text-[12px] text-ink-faint">{{ c.transporter }}</div>{% endif %}{% else %}{{ c.cancel_reason }}{% endif %}{% if c.created_by or c.cancelled_by %}<div class="text-[12px] text-ink-faint">{% if c.created_by %}{{ 'Challan by' if c.status == 'Ready' else 'Dispatched by' }} {{ actor_name(c.created_by) }}{% endif %}{% if c.cancelled_by %} · cancelled by {{ actor_name(c.cancelled_by) }}{% endif %}</div>{% endif %}</td>
                 <td>
                   <a href="{{ url_for('dispatch.dispatch_print', challan_id=c.id) }}" target="_blank" class="inline-block px-3 py-1.5 text-[13px] font-semibold text-ink bg-white border border-slate-300 rounded hover:bg-mist">Print</a>
-                  {% if tab == 'done' and not c.invoice and can_edit('dispatch') %}<button type="button" class="btn-cancel-c mt-1 px-3 py-1.5 text-[13px] font-semibold text-stop bg-white border border-stop-border rounded hover:bg-stop-bg" data-id="{{ c.id }}" data-no="{{ c.challan_no }}">Cancel</button>{% endif %}
+                  <a href="{{ url_for('dispatch.dispatch_documents', challan_id=c.id) }}" class="inline-block mt-1 px-3 py-1.5 text-[13px] font-semibold text-accent-text bg-white border border-accent rounded hover:bg-mist">All documents</a>
+                  <a href="{{ url_for('dispatch.dispatch_packing_list', challan_id=c.id) }}" target="_blank" class="inline-block mt-1 px-3 py-1.5 text-[13px] font-semibold text-ink bg-white border border-slate-300 rounded hover:bg-mist">Packing list</a>
+                  {% if c.boxes_used %}<div class="text-[12px] text-ink-faint mt-1">{{ c.boxes_used }} box{{ 'es' if c.boxes_used != 1 }}</div>{% endif %}
+                  {% if tab in ('done', 'ready') and not c.invoice and can_edit('dispatch') %}<button type="button" class="btn-cancel-c mt-1 px-3 py-1.5 text-[13px] font-semibold text-stop bg-white border border-stop-border rounded hover:bg-stop-bg" data-id="{{ c.id }}" data-no="{{ c.challan_no }}">Cancel</button>{% endif %}
                 </td>
               </tr>
               {% endfor %}
@@ -133,7 +155,7 @@
           {% if not challans %}
           <div class="p-12 text-center">
             <p class="font-semibold text-ink text-[15px]">{{ 'No challans yet' if tab == 'done' else 'No cancelled challans' }}</p>
-            <p class="text-[13px] text-ink-faint mt-1">{{ 'Dispatch an order from the To dispatch tab.' if tab == 'done' else 'Cancelled challans show up here with the reason.' }}</p>
+            <p class="text-[13px] text-ink-faint mt-1">{{ 'Make a challan from the To dispatch tab. It goes out after the invoice.' if tab in ('done', 'ready') else 'Cancelled challans show up here with the reason.' }}</p>
           </div>
           {% endif %}
           {% endif %}
@@ -153,7 +175,7 @@
   <div role="dialog" aria-labelledby="d-title" class="relative ml-auto h-full w-full max-w-3xl bg-white border-l border-slate-200 flex flex-col shadow-xl">
     <div class="px-4 py-3 border-b border-slate-200 bg-accent-soft flex items-center justify-between shrink-0">
       <div>
-        <h2 id="d-title" class="text-[16px] font-bold text-ink">Dispatch</h2>
+        <h2 id="d-title" class="text-[16px] font-bold text-ink">Make challan</h2>
         <p class="text-[12.5px] text-ink-faint" id="d-sub">Challan number is made automatically</p>
       </div>
       <button type="button" id="d-close" class="w-8 h-8 flex items-center justify-center text-ink-faint hover:bg-white rounded text-lg" aria-label="Close">&times;</button>
@@ -170,7 +192,7 @@
       </div>
       <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
         <div>
-          <label for="challan_date" class="block text-[12.5px] font-semibold text-ink mb-1">Dispatch date *</label>
+          <label for="challan_date" class="block text-[12.5px] font-semibold text-ink mb-1">Challan date *</label>
           <input class="ql-input" type="date" name="challan_date" id="challan_date" value="{{ today }}" max="{{ today }}" required>
         </div>
         <div>
@@ -180,6 +202,11 @@
         <div>
           <label for="vehicle_no" class="block text-[12.5px] font-semibold text-ink mb-1">Vehicle number</label>
           <input class="ql-input" type="text" name="vehicle_no" id="vehicle_no" maxlength="20" placeholder="GJ 02 AB 1234">
+        </div>
+        <div>
+          <label for="boxes_used" class="block text-[12.5px] font-semibold text-ink mb-1">Boxes used (packing)</label>
+          <input class="ql-input num" type="number" step="1" min="0" name="boxes_used" id="boxes_used" placeholder="0">
+          <p class="ql-hint">{% if box.rm %}Number of {{ '%g'|format(box.kg) }} KG {{ box.rm.name }} packed in the plant. Taken out of stock.{% else %}Set the standard box above first.{% endif %}</p>
         </div>
         <div class="md:col-span-3 hidden" id="borrow-wrap">
           <label for="borrow_reason" class="block text-[12.5px] font-semibold text-warning mb-1">Why are goods of another quotation used? *</label>
@@ -194,7 +221,7 @@
     </form>
     <div class="px-4 py-3 border-t border-slate-200 bg-mist flex items-center justify-end gap-2 shrink-0">
       <button type="button" id="d-cancel" class="px-4 py-2.5 text-[14px] font-semibold text-ink border border-slate-300 rounded bg-white hover:bg-mist">Close</button>
-      <button type="submit" form="d-form" class="px-5 py-2.5 text-[14px] font-semibold bg-accent text-white rounded border border-accent-dark hover:bg-accent-dark shadow-sm">Create challan and dispatch</button>
+      <button type="submit" form="d-form" class="px-5 py-2.5 text-[14px] font-semibold bg-accent text-white rounded border border-accent-dark hover:bg-accent-dark shadow-sm">Create challan</button>
     </div>
   </div>
 </div>
@@ -227,7 +254,7 @@
   function openDispatch(qid) {
     var q = DRAWER.filter(function (x) { return x.id === Number(qid); })[0];
     if (!q) return;
-    document.getElementById('d-title').textContent = 'Dispatch ' + q.no;
+    document.getElementById('d-title').textContent = 'Make challan ' + q.no;
     document.getElementById('d-sub').textContent = q.customer + ' · challan number is made automatically';
     document.getElementById('d-form').action = '/dispatch/add/' + q.id;
     var body = document.getElementById('d-lines'); body.innerHTML = '';

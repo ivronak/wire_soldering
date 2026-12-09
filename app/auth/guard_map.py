@@ -64,6 +64,8 @@ OVERRIDES = {
     "stock_adjustments.stock_adjustments_approve": (("stock_adjustments.approve",), E),
     # Below-cost quotation ka Owner approve: alag special permission (Admin / Developer)
     "quotations.quotations_approve_loss": (("quotations.approve_loss",), E),
+    # Dispatch ke Documents panel se invoice banana: Invoices page ka Edit chahiye (Dispatch ka Edit kaafi nahi)
+    "dispatch.dispatch_go": (("dispatch",), E),
     # Routing ki scrap photo routing page ki hai, scrap page ki nahi
     "routing.routing_scrap_photo": (("routing",), None),
     # Branch add warehouse form ke andar se

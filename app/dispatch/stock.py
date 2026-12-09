@@ -14,10 +14,16 @@ from app.extensions import db
 from app.auth import service as auth_service
 from app.inventory.money import q2, q4, value_for_out
 from app.models import DeliveryChallan, DeliveryChallanLine, FGBatch, FGMovement, ProductionOutput, Quotation, QuotationLine
+from app.timeutil import utc_now
 
 
 class DispatchError(Exception):
     pass
+
+
+# Point 10 (user ka faisla 9 Dec): challan pehle "Ready" banta hai (documents taiyaar, maal hold, stock abhi nahi ghatta). Invoice ban jaye
+# tab hi "Dispatch" dabta hai: wahi stock ghatata hai aur status "Dispatched" karta hai (vendor ka invoice maal ke saath aata hai, waise hi).
+LIVE_STATUSES = ("Ready", "Dispatched")
 
 
 def dispatched_qty(line):
@@ -29,8 +35,27 @@ def dispatched_qty(line):
     return q4(total)
 
 
+def prepared_qty(line):
+    # Challan "Ready" (taiyaar, abhi gaadi nahi nikli) + "Dispatched" dono: ye maal is line ke liye pack / hold ho chuka hai
+    total = (db.session.query(func.coalesce(func.sum(DeliveryChallanLine.qty), 0))
+             .join(DeliveryChallan, DeliveryChallan.id == DeliveryChallanLine.challan_id)
+             .filter(DeliveryChallanLine.quotation_line_id == line.id, DeliveryChallan.status.in_(LIVE_STATUSES), DeliveryChallan.is_deleted == False)
+             .scalar())
+    return q4(total)
+
+
 def pending_qty(line):
-    return max(q4(line.qty - dispatched_qty(line)), 0.0)
+    # Abhi challan banane ko kitna baaki (Ready challan ka maal ginte hain, taaki dobara na bane)
+    return max(q4(line.qty - prepared_qty(line)), 0.0)
+
+
+def ready_held(batch_id):
+    # Is batch ka wo maal jo "Ready" challan ke liye roka hua hai (stock se abhi nikla nahi, par kisi aur ko nahi milega)
+    total = (db.session.query(func.coalesce(func.sum(DeliveryChallanLine.qty), 0))
+             .join(DeliveryChallan, DeliveryChallan.id == DeliveryChallanLine.challan_id)
+             .filter(DeliveryChallanLine.batch_id == batch_id, DeliveryChallan.status == "Ready", DeliveryChallan.is_deleted == False)
+             .scalar())
+    return q4(total)
 
 
 def _owner_line(batch):
@@ -48,6 +73,7 @@ def batch_view(product_id):
     rows = []
     for batch in batches:
         balance, _value = batch.balance
+        balance = q4(balance - ready_held(batch.id))           # "Ready" challan ke liye roka hua maal ginti se bahar
         if balance <= 0.00005:
             continue
         owner = _owner_line(batch)
@@ -137,8 +163,8 @@ def create_challan(quotation, challan_date, wanted, transporter=None, vehicle_no
     picks = picks or {}
     reason = (borrow_reason or "").strip()[:255]
     challan = DeliveryChallan(challan_no=next_challan_no(challan_date), quotation_id=quotation.id, challan_date=challan_date,
-                              transporter=transporter, vehicle_no=vehicle_no, notes=notes, status="Dispatched",
-                              created_by_id=auth_service.actor_id())       # W1: kisne dispatch kiya (login user, apne aap)
+                              transporter=transporter, vehicle_no=vehicle_no, notes=notes, status="Ready",
+                              created_by_id=auth_service.actor_id())       # W1: kisne banaya (login user, apne aap)
     db.session.add(challan)
     db.session.flush()
     for line, qty in wanted.items():
@@ -166,33 +192,62 @@ def create_challan(quotation, challan_date, wanted, transporter=None, vehicle_no
 
 
 def _post(challan, quotation, challan_date, item, reason):
-    # Ek (line, batch, qty, kind) ki FG DISPATCH movement + challan line
+    # Ek (line, batch, qty, kind) ka challan line (maal hold). FG stock abhi nahi ghatta — wo dispatch_challan() me, invoice ke baad.
     line, batch, take, kind, donor = item
     balance, value = batch.balance
-    if take > balance + 0.00005:
-        raise DispatchError(f"Batch {batch.batch_no}: only {balance:g} is in stock.")
+    free_now = q4(balance - ready_held(batch.id))          # dusre Ready challan ka roka hua maal nahi milega
+    if take > free_now + 0.00005:
+        raise DispatchError(f"Batch {batch.batch_no}: only {free_now:g} is free in stock.")
     cost_value = value_for_out(balance, value, take)
-    warehouse = batch_warehouse(batch)
-    db.session.add(FGMovement(batch_id=batch.id, warehouse_id=warehouse.id, movement_date=challan_date, movement_type="DISPATCH", qty=-take,
-                              value=-cost_value, ref_type="DC", ref_id=challan.id, ref_no=challan.challan_no,
-                              note=f"Dispatched to {quotation.customer.name}"[:255]))
     db.session.add(DeliveryChallanLine(challan_id=challan.id, quotation_line_id=line.id, batch_id=batch.id, qty=take,
                                        unit_cost=round(cost_value / take, 4) if take else 0, from_own_order=(kind == "own"), source_kind=kind,
                                        borrowed_from_quotation_id=donor, borrow_reason=reason if kind == "borrowed" else None))
     db.session.flush()
 
 
+def invoice_ready(challan):
+    # Dispatch tabhi jab challan ka invoice ban chuka ho aur Posted ho (loss wala "Waiting approval" invoice Owner approve kare tab)
+    return challan.invoice is not None and challan.invoice.status == "Posted" and not challan.invoice.is_deleted
+
+
+def dispatch_challan(challan, dispatch_date):
+    """Ready challan ko Dispatched karo: har line ka FG stock ghatao (DISPATCH row). Invoice na ho / Posted na ho to DispatchError.
+    Box ka stock bhi yahin (app/dispatch/box.py, routes se). Caller commit / rollback karta hai."""
+    if challan.status != "Ready":
+        raise DispatchError("Only a Ready challan can be dispatched.")
+    if challan.invoice is None or challan.invoice.status == "Cancelled":
+        raise DispatchError("Create the invoice first. Goods go out only with an invoice.")
+    if not invoice_ready(challan):
+        raise DispatchError(f"Invoice {challan.invoice.invoice_no} is waiting for the Owner's approval. Dispatch after it is approved.")
+    customer = challan.quotation.customer.name
+    for cl in challan.lines:
+        batch = cl.batch
+        balance, value = batch.balance
+        if cl.qty > balance + 0.00005:
+            raise DispatchError(f"Batch {batch.batch_no}: only {balance:g} is in stock, but {cl.qty:g} must go out.")
+        cost_value = value_for_out(balance, value, cl.qty)
+        warehouse = batch_warehouse(batch)
+        db.session.add(FGMovement(batch_id=batch.id, warehouse_id=warehouse.id, movement_date=dispatch_date, movement_type="DISPATCH", qty=-cl.qty,
+                                  value=-cost_value, ref_type="DC", ref_id=challan.id, ref_no=challan.challan_no,
+                                  note=f"Dispatched to {customer}"[:255]))
+        cl.unit_cost = round(cost_value / cl.qty, 4) if cl.qty else 0          # dispatch ke din ki cost freeze
+    challan.status = "Dispatched"
+    challan.dispatched_at = utc_now()
+    challan.dispatched_by_id = auth_service.actor_id()
+    db.session.flush()
+
+
 def lent_out(quotation):
     """Is quotation ke order ka jo maal doosri quotations ko diya gaya (challan Dispatched): [{borrower, product, qty, reason, challan_no}]"""
     rows = (DeliveryChallanLine.query.join(DeliveryChallan, DeliveryChallan.id == DeliveryChallanLine.challan_id)
-            .filter(DeliveryChallanLine.borrowed_from_quotation_id == quotation.id, DeliveryChallan.status == "Dispatched", DeliveryChallan.is_deleted == False)
+            .filter(DeliveryChallanLine.borrowed_from_quotation_id == quotation.id, DeliveryChallan.status.in_(LIVE_STATUSES), DeliveryChallan.is_deleted == False)
             .order_by(DeliveryChallanLine.id).all())
     return [{"borrower": r.challan.quotation.quote_no, "product": r.quotation_line.product.name, "qty": r.qty, "reason": r.borrow_reason, "challan_no": r.challan.challan_no}
             for r in rows]
 
 
 def cancel_challan(challan, reason):
-    """Challan cancel: har DISPATCH row ki ulti row (maal wapas FG stock me)."""
+    """Challan cancel: har DISPATCH row ki ulti row (maal wapas FG stock me). Ready challan me stock nikla hi nahi, sirf hold chhootta hai."""
     for move in FGMovement.query.filter_by(ref_type="DC", ref_id=challan.id, movement_type="DISPATCH").filter(FGMovement.reverses_movement_id.is_(None)).all():
         if FGMovement.query.filter_by(reverses_movement_id=move.id).first() is not None:
             continue

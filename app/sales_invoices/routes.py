@@ -135,7 +135,8 @@ def invoices_add(quotation_id):
     if invoice.status == "Waiting approval":
         flash(f"Invoice {invoice.invoice_no} is saved but NOT posted: the rate is below cost (loss ₹{invoice.loss_amount:,.2f}). The Owner must approve it first.", "error")
         return redirect(url_for("sales_invoices.invoices_list", tab="waiting"))
-    flash(f"Invoice {invoice.invoice_no} created for {quotation.quote_no}. Total ₹{invoice.total_amount:,.2f}.", "success")
+    tail = " The challan can now be dispatched (Sales > Dispatch > Ready)." if any(c.status == "Ready" for c in challans) else ""
+    flash(f"Invoice {invoice.invoice_no} created for {quotation.quote_no}. Total ₹{invoice.total_amount:,.2f}.{tail}", "success")
     return redirect(url_for("sales_invoices.invoices_list", tab="done"))
 
 

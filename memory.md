@@ -308,6 +308,24 @@ Yeh file **kyun** wala context store karti hai — jab bhi koi bada decision liy
 
 ## Key Decisions
 
+### Decision: Point 10 — Dispatch "All-in-One" documents panel (pehla round)
+**Date:** 2026-12-09
+**Kya:** Challan par ek Documents page: Challan, Tax Invoice, Packing List, Transport Bilty, TC Reports + har ek par Print / Mail-WhatsApp / Courier checkbox (sirf checklist, app bhejti nahi) + "Print all ticked". Invoice yahin se bana sakte hain (quotation ke rate, loss ho to Waiting approval). LR no, e-Way no, IRN haath se (user ka faisla: abhi sirf format / number fields, asli GST API baad me alag project). Dispatch Approval step (100 ya 125) user ne **baad me** bola. Sticker symbol Point 12 ke saath.
+**Kyun:** Accountant ko ek hi entry se saare papers; har gaadi ke saath TC nahi jaati isliye per-document tick.
+**Dhyan:** Invoice yahan se banane ke liye `invoices` page ka Edit chahiye (guard_map override), sirf Dispatch ka Edit kaafi nahi. Invoice me rate / discount badalna ho to Invoices screen use karo.
+
+### Decision: Dispatch sirf invoice ke baad (Ready challan -> Dispatch)
+**Date:** 2026-12-09
+**Kya:** Challan pehle `Ready` banta hai (documents, packing list, bilty chalte hain; FG maal hold hota hai par stock movement nahi; box stock nahi ghatta). Invoice sirf Invoices page se banta hai (Documents page ka Create invoice wahin redirect karta hai). Invoice `Posted` ho tab hi "Dispatch" button: FG DISPATCH rows + box stock + status `Dispatched` (`dispatch_challan` in dispatch/stock.py). Loss wala invoice (Waiting approval) Owner approve kare tab tak dispatch band. Ready challan cancel = hold chhoot jata hai.
+**Kyun:** User: jaise vendor ka invoice maal ke saath aata hai, waise hi hamara invoice pehle bane, phir maal jaye; ek-click ka chhupa invoice galat tha.
+**Dhyan:** Sales return sirf Dispatched challan par. Profit / billing Ready + Dispatched dono challan ginte hain. Purane challan (migration se pehle) Dispatched hi rehte hain.
+
+### Decision: Point 4 — Packaging Production se hata kar Dispatch par
+**Date:** 2026-12-09
+**Kya:** "Packing" work stage master me inactive (migration `d6f1a3b8c2e4`, naam se match). Production order me us stage ka packing material (box) nahi aata; spool jaise chalu stage ke material aate hain. Dispatch par ek global "Standard box" setting (packing material + KG, abhi 20 KG corrugated). Challan par "Boxes used" **haath se** likhte hain (auto KG/20 nahi — user ka faisla); isse box ka stock FIFO lot se ghatta hai, challan cancel par wapas. Dispatched list me Packing List print (rate ke bina).
+**Kyun:** 115 PCS jaise loose maal ko production me box ka adhura hissa na banana pade; packing tab ho jab asli dispatch quantity pata ho.
+**Dhyan:** Packing List me box-wise breakup nahi (sirf total boxes). Product master me kisi product ko bina stage ka box line di to wo production order me aayegi — jaan boojh kar roka nahi.
+
 ### Decision: Point 9 — quotation product picker + Below-Cost Lock (Owner approval)
 **Date:** 2026-12-08
 **Kya:** (A) Quotation line me product Category → Alloy → Thickness → Flux → Spool cascade se chunte hain (Production order jaisa), customer ko sirf naam, internal code nahi. (B) Rate (discount ke baad) aaj ki poori cost (`last_costs`) se kam ho to quotation save hoti hai par status "Waiting approval" (UI: "Waiting for Owner"); Send/Print/Approve/Finalize band. Approver = special permission `quotations.approve_loss` (Admin/Developer), note (min 3 chars) ke saath. Salesperson ko cost figure nahi, sirf `+/− ₹X` farak (`/quotations/margin`). Rate badhane par Draft wapas; Sent ko revise karke below cost karo to phir Waiting; approval ke baad rate phir below cost edit ho to approval dobara.

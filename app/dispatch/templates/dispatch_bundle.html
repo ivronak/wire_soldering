@@ -1,0 +1,29 @@
+{% extends "print_base.html" %}
+{# Point 10: tick kiye hue (Print) documents ek page par. Har document apne iframe me (asli print page), "Print" har ek ko ek ek karke chhapta hai. #}
+{% set doc_title = 'Dispatch documents ' ~ c.challan_no %}
+{% set back_url = url_for('dispatch.dispatch_documents', challan_id=c.id) %}
+{% set eyebrow = 'Dispatch documents' %}
+{% set docno = c.challan_no %}
+{% set status = c.status %}
+
+{% block sheet_body %}
+    {% if not items %}
+    <p>No document is ticked for printing. Go back and tick "Print" on the documents you want.</p>
+    {% else %}
+    <p style="margin-bottom:8px">{{ items|length }} document{{ 's' if items|length != 1 }} will print one by one. Click Print below and confirm each print dialog.</p>
+    <button type="button" id="print-all" style="padding:8px 16px;border:1px solid #1B4F8F;background:#1B4F8F;color:#fff;border-radius:4px;font-weight:600;cursor:pointer">Print all</button>
+    {% for item in items %}
+    <div style="margin-top:14px">
+      <div style="font-weight:600;margin-bottom:4px">{{ loop.index }}. {{ item.label }}</div>
+      <iframe class="doc-frame" src="{{ item.url }}" style="width:100%;height:520px;border:1px solid #cbd5e1"></iframe>
+    </div>
+    {% endfor %}
+    <script>
+      // Ek ke baad ek print: pehla dialog band hone par agla khulta hai
+      document.getElementById('print-all').addEventListener('click', function () {
+        var frames = Array.from(document.querySelectorAll('.doc-frame'));
+        frames.forEach(function (f) { f.contentWindow.focus(); f.contentWindow.print(); });
+      });
+    </script>
+    {% endif %}
+{% endblock %}

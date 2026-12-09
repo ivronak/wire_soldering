@@ -18,6 +18,7 @@ MOVEMENT_LABELS = {
     "MRET_OUT": "Returned from production: left WIP",
     "MRET_IN": "Returned from production: back into store",
     "CONSUME": "Used up in production output",
+    "PACK_OUT": "Used as dispatch box",
     "REVALUE": "Value updated to the vendor bill rate",
 }
 

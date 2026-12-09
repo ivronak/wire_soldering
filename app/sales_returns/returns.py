@@ -72,7 +72,7 @@ def returnable_invoices(customer_id=None):
              .filter(SalesInvoice.status == "Posted", SalesInvoice.is_deleted == False))
     if customer_id:
         query = query.filter(Quotation.customer_id == customer_id)
-    return [inv for inv in query.order_by(SalesInvoice.id.desc()).all() if any(returnable_qty(line) > TOLERANCE for line in inv.lines)]
+    return [inv for inv in query.order_by(SalesInvoice.id.desc()).all() if inv.goods_dispatched and any(returnable_qty(line) > TOLERANCE for line in inv.lines)]
 
 
 def create_return(invoice, return_date, reason, wanted):

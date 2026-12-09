@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}Documents {{ c.challan_no }}{% endblock %}
+
+{% block page_css %}
+<style>
+  .doc-table { width: 100%; border-collapse: collapse; }
+  .doc-table th { background: #E9EEF6; color: #475266; font-size: 12.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; padding: 10px; text-align: left; border-bottom: 1px solid #D4DBE6; }
+  .doc-table td { padding: 11px 10px; font-size: 14px; border-bottom: 1px solid #E2E8F1; vertical-align: middle; }
+  .doc-table th.mode, .doc-table td.mode { text-align: center; width: 120px; }
+</style>
+{% endblock %}
+
+{% block content %}
+      <div class="flex items-center justify-between gap-3 shrink-0">
+        <div>
+          <div class="text-[12.5px] text-ink-faint font-medium"><a class="hover:underline" href="{{ url_for('dispatch.dispatch_list', tab=('ready' if c.status == 'Ready' else 'done')) }}">Sales / Dispatch</a> / {{ c.challan_no }}</div>
+          <h1 class="text-[20px] font-bold text-ink leading-tight">Documents for {{ c.challan_no }}</h1>
+          <p class="text-[12.5px] text-ink-faint mt-0.5">{{ q.customer.name }} · {{ q.quote_no }} · {{ c.challan_date.strftime('%d %b %Y') }}{% if boxes %} · {{ boxes }} box{{ 'es' if boxes != 1 }}{% endif %}</p>
+        </div>
+        <div class="flex gap-2">
+          <a href="{{ url_for('dispatch.dispatch_bundle', challan_id=c.id) }}" target="_blank" class="px-4 py-2.5 text-[13.5px] font-semibold text-white bg-accent border border-accent-dark rounded hover:bg-accent-dark">Print all ticked</a>
+          <a href="{{ url_for('dispatch.dispatch_list', tab=('ready' if c.status == 'Ready' else 'done')) }}" class="px-4 py-2.5 text-[13.5px] font-semibold text-ink border border-slate-300 rounded bg-white hover:bg-mist">Back</a>
+        </div>
+      </div>
+
+      {% if c.status == 'Cancelled' %}<div class="rounded border border-stop-border bg-stop-bg text-stop px-3 py-2 text-[13.5px]">This challan is cancelled. Its documents are shown for reference only.</div>{% endif %}
+      {% if c.status == 'Ready' %}
+      <div class="rounded border border-slate-300 bg-white px-3 py-2.5 flex items-center justify-between gap-3">
+        <div class="text-[13.5px] text-ink">
+          <b>Ready to dispatch.</b>
+          {% if not c.invoice or c.invoice.status == 'Cancelled' %}Make the invoice first. The goods go out only with an invoice.
+          {% elif not invoice_ok %}Invoice {{ c.invoice.invoice_no }} is waiting for the Owner's approval.
+          {% else %}Invoice {{ c.invoice.invoice_no }} is posted. You can dispatch now.{% endif %}
+        </div>
+        {% if can_do('dispatch.dispatch_go') %}
+        <form method="post" action="{{ url_for('dispatch.dispatch_go', challan_id=c.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token_value() }}">
+          <button type="submit" {% if not invoice_ok %}disabled title="Create and post the invoice first"{% endif %} class="px-5 py-2.5 text-[14px] font-semibold text-white bg-accent border border-accent-dark rounded hover:bg-accent-dark disabled:opacity-40 disabled:cursor-not-allowed">Dispatch</button>
+        </form>
+        {% endif %}
+      </div>
+      {% endif %}
+
+      <form method="post" action="{{ url_for('dispatch.dispatch_documents_save', challan_id=c.id) }}" class="flex-1 overflow-auto min-h-0 space-y-4">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token_value() }}">
+
+        <div class="bg-white border border-slate-300 rounded-lg shadow-sm overflow-hidden">
+          <table class="doc-table">
+            <thead><tr><th>Document</th><th>Status</th><th>Open</th>{% for key, label in modes %}<th class="mode">{{ label }}</th>{% endfor %}</tr></thead>
+            <tbody>
+              {% for key in keys %}
+              <tr>
+                <td class="font-semibold text-ink">{{ labels[key] }}{% if key == 'tc' %}<div class="text-[12px] text-ink-faint font-normal">Not every vehicle carries the TC. Tick only where it goes.</div>{% endif %}</td>
+                <td class="text-[13px]">
+                  {% if key == 'invoice' %}
+                    {% if c.invoice %}<span class="q-chip Done">{{ c.invoice.invoice_no }} · {{ c.invoice.status }}</span>
+                    {% else %}<span class="text-ink-faint">Not billed yet</span>{% endif %}
+                  {% elif key == 'tc' %}
+                    {% if tcs %}{{ tcs|length }} certificate{{ 's' if tcs|length != 1 }}{% else %}<span class="text-ink-faint">No certificate found</span>{% endif %}
+                  {% elif key == 'bilty' %}
+                    {{ 'LR ' ~ c.lr_no if c.lr_no else 'LR number not entered' }}
+                  {% else %}Ready{% endif %}
+                </td>
+                <td class="text-[13px]">
+                  {% if key == 'tc' %}
+                    {% for u in urls.tc %}<a href="{{ u }}" target="_blank" class="font-semibold text-accent-text hover:underline mr-2">TC {{ loop.index }}</a>{% endfor %}
+                  {% elif key == 'invoice' and not c.invoice %}
+                    {% if c.status == 'Ready' and can_do('sales_invoices.invoices_list') %}
+                    <a href="{{ url_for('sales_invoices.invoices_list', q=q.id) }}" class="inline-block px-3 py-1.5 text-[13px] font-semibold text-ink bg-white border border-slate-300 rounded hover:bg-mist">Create invoice</a>
+                    {% endif %}
+                  {% elif urls[key] %}
+                    <a href="{{ urls[key] }}" target="_blank" class="font-semibold text-accent-text hover:underline">Open</a>
+                  {% endif %}
+                </td>
+                {% for mode, label in modes %}
+                <td class="mode"><input type="checkbox" name="plan_{{ key }}_{{ mode }}" value="1" {% if mode in plan[key] %}checked{% endif %} {% if c.status == 'Cancelled' %}disabled{% endif %}></td>
+                {% endfor %}
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          <p class="px-3 py-2 text-[12.5px] text-ink-faint border-t border-slate-200">The ticks are a checklist for the office. "Print all ticked" prints the Print documents one by one. Mail / WhatsApp and Courier are sent by hand.</p>
+        </div>
+
+        <div class="bg-white border border-slate-300 rounded-lg shadow-sm p-4">
+          <h2 class="text-[14px] font-bold text-ink mb-3">Transport and tax numbers</h2>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div><label class="block text-[12.5px] font-semibold text-ink mb-1" for="transporter">Transporter</label>
+              <input class="ql-input" id="transporter" name="transporter" maxlength="100" value="{{ c.transporter or '' }}"></div>
+            <div><label class="block text-[12.5px] font-semibold text-ink mb-1" for="vehicle_no">Vehicle number</label>
+              <input class="ql-input" id="vehicle_no" name="vehicle_no" maxlength="20" value="{{ c.vehicle_no or '' }}" placeholder="GJ 02 AB 1234"></div>
+            <div><label class="block text-[12.5px] font-semibold text-ink mb-1" for="lr_no">Bilty / LR number</label>
+              <input class="ql-input" id="lr_no" name="lr_no" maxlength="40" value="{{ c.lr_no or '' }}"></div>
+            <div><label class="block text-[12.5px] font-semibold text-ink mb-1" for="eway_no">e-Way Bill number</label>
+              <input class="ql-input" id="eway_no" name="eway_no" maxlength="20" value="{{ c.eway_no or '' }}"></div>
+            {% if c.status == 'Ready' %}<div><label class="block text-[12.5px] font-semibold text-ink mb-1" for="boxes_used">Boxes used (packing)</label>
+              <input class="ql-input" id="boxes_used" name="boxes_used" type="number" min="0" step="1" value="{{ c.boxes_used or '' }}"></div>{% endif %}
+            <div class="md:col-span-2"><label class="block text-[12.5px] font-semibold text-ink mb-1" for="irn">e-Invoice IRN {% if not c.invoice %}<span class="font-normal text-ink-faint">(after the invoice is created)</span>{% endif %}</label>
+              <input class="ql-input" id="irn" name="irn" maxlength="64" value="{{ c.invoice.irn if c.invoice and c.invoice.irn else '' }}" {% if not c.invoice %}disabled{% endif %}></div>
+          </div>
+          <p class="text-[12.5px] text-ink-faint mt-2">These numbers are typed by hand from the GST portal. The app does not connect to the GST portal.</p>
+          {% if c.status != 'Cancelled' and can_edit('dispatch') %}
+          <div class="mt-3"><button type="submit" class="px-5 py-2.5 text-[14px] font-semibold bg-accent text-white rounded border border-accent-dark hover:bg-accent-dark shadow-sm">Save</button></div>
+          {% endif %}
+        </div>
+      </form>
+{% endblock %}

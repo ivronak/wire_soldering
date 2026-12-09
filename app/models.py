@@ -238,6 +238,12 @@ class Product(CreatedAtMixin, db.Model):
         # Is product ke default production stages (ids). Order stage master ke sort_order se aata hai.
         return [row.work_stage_id for row in self.routing_stages]
 
+    @property
+    def order_packing_items(self):
+        # Point 4: Production order me sirf wahi packing material jo abhi chalu stage ka hai (spool -> Spooling). Box jaisa jo "Packing" stage par tha,
+        # wo stage ab band hai (packing Dispatch par hoti hai) isliye order me nahi aata; box dispatch ke waqt minus hota hai (app/dispatch/box.py).
+        return [k for k in self.packing_items if k.work_stage is None or (k.work_stage.is_active and not k.work_stage.is_deleted)]
+
 class ProductVariant(CreatedAtMixin, db.Model):
     __tablename__ = "product_variants" 
 
@@ -2601,7 +2607,19 @@ class DeliveryChallan(CreatedAtMixin, db.Model):
     transporter = db.Column(db.String(100), nullable=True)
     vehicle_no = db.Column(db.String(20), nullable=True)
     notes = db.Column(db.String(255), nullable=True)
-    status = db.Column(db.String(12), default="Dispatched", nullable=False)   # Dispatched / Cancelled
+    # Point 4: plant me is challan ke liye kitne standard box (20 KG) use hue — packing ab Dispatch par hoti hai; user haath se likhta hai.
+    # Box ka stock isi se ghatta hai (app/dispatch/box.py). Khaali / 0 = box nahi gina.
+    boxes_used = db.Column(db.Integer, nullable=True)
+    # Point 10 (All-in-One documents): Transport Bilty ka LR number aur e-Way Bill number (abhi haath se bharte hain, asli GST API nahi)
+    lr_no = db.Column(db.String(40), nullable=True)
+    eway_no = db.Column(db.String(20), nullable=True)
+    # Kaunsa document kaise jayega: {"challan": ["print", "courier"], "tc": ["mail"], ...} (har baar driver ke saath TC nahi jaati). Sirf yaad-dahani; bhejna haath se.
+    doc_plan = db.Column(db.JSON, nullable=True)
+    status = db.Column(db.String(12), default="Ready", nullable=False)        # Ready (taiyaar, invoice ka intezaar) / Dispatched / Cancelled
+    # Point 10: "Dispatch" button (invoice ke baad) kab aur kisne dabaya; purane challan me khaali (wo banate hi Dispatched the)
+    dispatched_at = db.Column(db.DateTime, nullable=True)
+    dispatched_by_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
+    dispatched_by = db.relationship("User", foreign_keys="DeliveryChallan.dispatched_by_id")
     cancel_reason = db.Column(db.String(255), nullable=True)
     cancelled_at = db.Column(db.DateTime, nullable=True)
     # W1 "kisne kiya" (U2): login user se apne aap bharta hai; purane rows me NULL (list me "—")
@@ -2652,6 +2670,7 @@ class SalesInvoice(CreatedAtMixin, db.Model):
     tax_type = db.Column(db.String(10), nullable=False)                        # "intra" = CGST + SGST, "inter" = IGST (bill ke din ki copy)
     status = db.Column(db.String(20), default="Posted", nullable=False)
     remarks = db.Column(db.String(255), nullable=True)
+    irn = db.Column(db.String(64), nullable=True)                              # Point 10: e-Invoice IRN (haath se bharte hain, asli GST API nahi)
 
     # Totals bill banate waqt server nikaal ke rakhta hai (rupee, 2 decimal)
     subtotal = db.Column(db.Float, default=0, nullable=False)                  # discount ke baad, tax aur charges se pehle
@@ -2700,8 +2719,15 @@ class SalesInvoice(CreatedAtMixin, db.Model):
         return round(sum(r.total_amount for r in self.returns if r.status == "Posted" and not r.is_deleted), 2)
 
     @property
+    def goods_dispatched(self):
+        # Invoice ab maal se pehle banta hai: return tabhi jab kam se kam ek challan sach me Dispatched ho chuka ho
+        return any(c.status == "Dispatched" and not c.is_deleted for c in self.challans)
+
+    @property
     def returnable_total(self):
-        # S7: is invoice ka kitna maal abhi wapas aa sakta hai (qty ka jod). 0 = sab wapas aa chuka
+        # S7: is invoice ka kitna maal abhi wapas aa sakta hai (qty ka jod). 0 = sab wapas aa chuka (ya maal abhi gaya hi nahi)
+        if not self.goods_dispatched:
+            return 0.0
         total = 0.0
         for line in self.lines:
             back = sum(r.qty for r in line.return_lines if r.sales_return.status == "Posted" and not r.sales_return.is_deleted)

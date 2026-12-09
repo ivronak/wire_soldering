@@ -23,7 +23,7 @@ def _unit_costs(challan_line):
 
 def invoice_profit(invoice):
     """Ek invoice ka hisaab: {"lines": [...], totals...}. Sab rupee me, 2 decimal."""
-    challan_lines = [cl for challan in invoice.challans if challan.status == "Dispatched" for cl in challan.lines]
+    challan_lines = [cl for challan in invoice.challans if challan.status in ("Ready", "Dispatched") for cl in challan.lines]
     returns = [r for r in invoice.returns if r.status == "Posted" and not r.is_deleted]
     lines = []
     for il in invoice.lines:

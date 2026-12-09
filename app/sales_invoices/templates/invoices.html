@@ -42,7 +42,7 @@
         <div>
           <div class="text-[12.5px] text-ink-faint font-medium">Sales / Invoices</div>
           <h1 class="text-[20px] font-bold text-ink leading-tight">Invoices</h1>
-          <p class="text-[12.5px] text-ink-faint mt-0.5">Bill the goods that were dispatched · if the rate is below cost the invoice waits for the Owner</p>
+          <p class="text-[12.5px] text-ink-faint mt-0.5">Bill the challans before the goods go out · dispatch is allowed only after the invoice · if the rate is below cost the invoice waits for the Owner</p>
         </div>
       </div>
 
@@ -81,7 +81,7 @@
           {% if not todo %}
           <div class="p-12 text-center">
             <p class="font-semibold text-ink text-[15px]">Nothing to invoice</p>
-            <p class="text-[13px] text-ink-faint mt-1">Goods that are dispatched (challan made) and not billed yet show up here.</p>
+            <p class="text-[13px] text-ink-faint mt-1">Challans (Ready or dispatched) that are not billed yet show up here. After the invoice, press Dispatch on the challan.</p>
           </div>
           {% endif %}
 

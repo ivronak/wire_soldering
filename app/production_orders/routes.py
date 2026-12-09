@@ -161,10 +161,10 @@ def _read_made_for(product):
 def _read_allowances(product):
     # Har RM ka apna allowance %: form field allowance_rm_<rm_id> (recipe + packing materials). 0 se 100; khaali = 0.
     # ({rm_id: percent}, None) ya (None, "error")
-    ids = {r.raw_material_id for r in product.recipe_items} | {k.raw_material_id for k in product.packing_items}
+    ids = {r.raw_material_id for r in product.recipe_items} | {k.raw_material_id for k in product.order_packing_items}
     # Product Master me jo Spare % set hai wahi default hai (client meeting 2, #4); form me field aaye to wahi (order ke liye badla hua)
     defaults = {r.raw_material_id: r.spare_percent or 0 for r in product.recipe_items}
-    defaults.update({k.raw_material_id: k.spare_percent or 0 for k in product.packing_items})
+    defaults.update({k.raw_material_id: k.spare_percent or 0 for k in product.order_packing_items})
     result = {}
     for rm_id in ids:
         if f"allowance_rm_{rm_id}" not in request.form:
@@ -238,7 +238,7 @@ def _planner_products():
                 "spare": r.spare_percent or 0,
             })
         packing = []
-        for k in p.packing_items:
+        for k in p.order_packing_items:
             rm = k.raw_material
             packing.append({
                 "rm_id": k.raw_material_id,
@@ -461,7 +461,7 @@ def production_orders_list():
 def default_allowances(product):
     # Product Master me jo Spare % set hai wahi har RM ka default allowance (form se na aaye to yahi)
     defaults = {r.raw_material_id: r.spare_percent or 0 for r in product.recipe_items}
-    defaults.update({k.raw_material_id: k.spare_percent or 0 for k in product.packing_items})
+    defaults.update({k.raw_material_id: k.spare_percent or 0 for k in product.order_packing_items})
     return {rm_id: round(value, 2) for rm_id, value in defaults.items()}
 
 
@@ -524,7 +524,7 @@ def build_order(product, planned_qty, unit_weight, order_date, needed_by, remark
         ))
 
     # Packing Material (spool / sleeve / box): har kg_per_pack KG par 1 pack, upar round (500 KG / 20 = 25 box). Master badle to purana order na badle.
-    for k in product.packing_items:
+    for k in product.order_packing_items:
         if not k.raw_material or k.raw_material.is_deleted or not k.kg_per_pack:
             continue
         db.session.add(ProductionOrderLine(
@@ -881,7 +881,7 @@ def production_orders_expected():
         for r in product.recipe_items:
             db.session.add(ProductionOrderLine(production_order_id=order.id, raw_material_id=r.raw_material_id, ratio_percent=r.ratio_percent,
                                                required_qty=batch_kg * (r.ratio_percent or 0) / 100, is_flux=bool(r.is_flux), is_extra=False, work_stage_id=r.work_stage_id))
-        for k in product.packing_items:
+        for k in product.order_packing_items:
             if k.raw_material and not k.raw_material.is_deleted and k.kg_per_pack:
                 db.session.add(ProductionOrderLine(production_order_id=order.id, raw_material_id=k.raw_material_id, ratio_percent=0, is_packing=True,
                                                    required_qty=math.ceil(round(batch_kg / k.kg_per_pack, 6)), is_flux=False, is_extra=False, work_stage_id=k.work_stage_id, kg_per_pack=k.kg_per_pack))

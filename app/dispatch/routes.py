@@ -7,12 +7,17 @@ from flask import Blueprint, flash, redirect, render_template, request, url_for
 from app.extensions import db
 from app.inventory.money import q4
 from app.models import DeliveryChallan, Quotation
-from app.dispatch.stock import DispatchError, availability, batch_view, cancel_challan, create_challan, dispatched_qty, dispatch_state, lent_out, pending_qty
+from app.dispatch.box import box_stock, get_box, give_back_boxes, packing_materials, set_box, set_boxes, use_boxes
+from app.dispatch.documents import DOC_KEYS, DOC_LABELS, MODES, doc_urls, plan_of, read_plan, tc_rows
+from app.dispatch.stock import (DispatchError, availability, batch_view, cancel_challan, create_challan, dispatch_challan, dispatched_qty, dispatch_state,
+                                invoice_ready, lent_out, pending_qty)
+from app.inventory.posting import InventoryError
+from app.models import RawMaterial
 from app.production_orders.scheduler import today_ist
 
 dispatch_bp = Blueprint("dispatch", __name__, template_folder="templates")
 
-TABS = ("todo", "done", "cancelled")
+TABS = ("todo", "ready", "done", "cancelled")
 
 
 def _batch_choices(line, view):
@@ -69,12 +74,30 @@ def dispatch_list():
     if tab not in TABS:
         tab = "todo"
     todo = todo_rows()
-    challans_ok = DeliveryChallan.query.filter_by(status="Dispatched", is_deleted=False).order_by(DeliveryChallan.id.desc()).all()
-    challans_cancelled = DeliveryChallan.query.filter_by(status="Cancelled", is_deleted=False).order_by(DeliveryChallan.id.desc()).all()
-    counts = {"todo": len(todo), "done": len(challans_ok), "cancelled": len(challans_cancelled)}
+    by_status = {key: DeliveryChallan.query.filter_by(status=status, is_deleted=False).order_by(DeliveryChallan.id.desc()).all()
+                 for key, status in (("ready", "Ready"), ("done", "Dispatched"), ("cancelled", "Cancelled"))}
+    counts = {"todo": len(todo), "ready": len(by_status["ready"]), "done": len(by_status["done"]), "cancelled": len(by_status["cancelled"])}
     drawer = [{"id": r["q"].id, "no": r["q"].quote_no, "customer": r["q"].customer.name, "lines": r["lines"]} for r in todo]
-    return render_template("dispatch.html", active_nav="dispatch", tab=tab, counts=counts, todo=todo, challans=challans_ok if tab == "done" else challans_cancelled,
-                           drawer=drawer, today=today_ist().isoformat(), open_q=request.args.get("q", type=int))
+    return render_template("dispatch.html", active_nav="dispatch", tab=tab, counts=counts, todo=todo, challans=by_status.get(tab, []), invoice_ready=invoice_ready,
+                           drawer=drawer, today=today_ist().isoformat(), open_q=request.args.get("q", type=int),
+                           box=get_box(), box_stock=box_stock(), box_materials=packing_materials())
+
+
+@dispatch_bp.route("/dispatch/box", methods=["POST"])
+def dispatch_box_save():
+    # Standard box ki setting: kaunsa packing material + kitne KG ka (client: sab items ka ek hi 20 KG corrugated box)
+    material = db.session.get(RawMaterial, request.form.get("raw_material_id", type=int) or 0)
+    if material is None or material.is_deleted or not material.is_packing:
+        flash("Choose a packing material for the standard box.", "error")
+        return redirect(url_for("dispatch.dispatch_list"))
+    kg = request.form.get("box_kg", type=float)
+    if kg is None or kg <= 0 or kg > 1000:
+        flash("Enter the box size in KG (more than 0).", "error")
+        return redirect(url_for("dispatch.dispatch_list"))
+    set_box(material, kg)
+    db.session.commit()
+    flash(f"Standard box saved: {material.name}, {kg:g} KG per box.", "success")
+    return redirect(url_for("dispatch.dispatch_list"))
 
 
 @dispatch_bp.route("/dispatch/add/<int:quotation_id>", methods=["POST"])
@@ -138,26 +161,53 @@ def dispatch_add(quotation_id):
     if not wanted and not picks:
         flash("Enter a quantity for at least one product.", "error")
         return back
+    # Packing ab Dispatch par: plant me kitne standard box use hue, wo haath se likhte hain (khaali = 0)
+    boxes_raw = (request.form.get("boxes_used") or "").strip()
+    try:
+        boxes = int(boxes_raw) if boxes_raw else 0
+    except ValueError:
+        boxes = -1
+    if boxes < 0 or boxes > 100000:
+        flash("Boxes used must be a whole number (0 or more).", "error")
+        return back
     try:
         challan = create_challan(quotation, challan_date, wanted, transporter=(request.form.get("transporter") or "").strip()[:100] or None,
                                  vehicle_no=(request.form.get("vehicle_no") or "").strip().upper()[:20] or None,
                                  notes=(request.form.get("notes") or "").strip()[:255] or None,
                                  picks=picks, borrow_reason=(request.form.get("borrow_reason") or "").strip())
-    except DispatchError as error:
+        set_boxes(challan, boxes)
+    except (DispatchError, InventoryError) as error:
         db.session.rollback()
         flash(str(error), "error")
         return back
     db.session.commit()
-    state = dispatch_state(quotation)
-    flash(f"Challan {challan.challan_no} created for {quotation.quote_no}. " + ("All items are dispatched." if state == "Dispatched" else "The balance stays pending."), "success")
+    flash(f"Challan {challan.challan_no} is ready for {quotation.quote_no}. Make the invoice, then press Dispatch. The goods stay in stock until then.", "success")
+    return redirect(url_for("dispatch.dispatch_documents", challan_id=challan.id))
+
+
+@dispatch_bp.route("/dispatch/<int:challan_id>/go", methods=["POST"])
+def dispatch_go(challan_id):
+    # "Dispatch" button: sirf invoice (Posted) ke baad. Yahi stock ghatata hai (maal + box) aur challan ko Dispatched karta hai.
+    challan = DeliveryChallan.query.filter_by(id=challan_id, is_deleted=False).first_or_404()
+    back = redirect(url_for("dispatch.dispatch_documents", challan_id=challan.id))
+    try:
+        dispatch_challan(challan, today_ist())
+        use_boxes(challan)
+    except (DispatchError, InventoryError) as error:
+        db.session.rollback()
+        flash(str(error), "error")
+        return back
+    db.session.commit()
+    flash(f"Challan {challan.challan_no} is dispatched with invoice {challan.invoice.invoice_no}. The goods are out of stock.", "success")
     return redirect(url_for("dispatch.dispatch_list", tab="done"))
 
 
 @dispatch_bp.route("/dispatch/<int:challan_id>/cancel", methods=["POST"])
 def dispatch_cancel(challan_id):
     challan = DeliveryChallan.query.filter_by(id=challan_id, is_deleted=False).first_or_404()
-    back = redirect(url_for("dispatch.dispatch_list", tab="done"))
-    if challan.status != "Dispatched":
+    was_ready = challan.status == "Ready"
+    back = redirect(url_for("dispatch.dispatch_list", tab="ready" if was_ready else "done"))
+    if challan.status not in ("Ready", "Dispatched"):
         flash("This challan is already cancelled.", "error")
         return back
     if challan.invoice_id is not None:
@@ -168,9 +218,10 @@ def dispatch_cancel(challan_id):
         flash("Write why the challan is cancelled.", "error")
         return back
     cancel_challan(challan, reason)
+    give_back_boxes(challan)                  # box ka stock bhi wapas (boxes_used purane record ke liye waisa hi rehta hai)
     challan.cancelled_at = datetime.utcnow()
     db.session.commit()
-    flash(f"Challan {challan.challan_no} cancelled. The goods are back in finished goods stock.", "success")
+    flash(f"Challan {challan.challan_no} cancelled. " + ("The goods are free again." if was_ready else "The goods are back in finished goods stock."), "success")
     return redirect(url_for("dispatch.dispatch_list", tab="cancelled"))
 
 
@@ -178,3 +229,83 @@ def dispatch_cancel(challan_id):
 def dispatch_print(challan_id):
     challan = DeliveryChallan.query.filter_by(id=challan_id, is_deleted=False).first_or_404()
     return render_template("challan_print.html", c=challan, q=challan.quotation)
+
+
+def _live_challan(challan_id):
+    return DeliveryChallan.query.filter_by(id=challan_id, is_deleted=False).first_or_404()
+
+
+@dispatch_bp.route("/dispatch/<int:challan_id>/documents")
+def dispatch_documents(challan_id):
+    # Point 10: All-in-One — is challan ke saare documents ek screen par (Challan, Invoice, Packing List, Bilty, TC) + kaunsa kaise jayega
+    challan = _live_challan(challan_id)
+    tcs = tc_rows(challan)
+    return render_template("dispatch_documents.html", active_nav="dispatch", c=challan, q=challan.quotation, plan=plan_of(challan), modes=MODES,
+                           labels=DOC_LABELS, keys=DOC_KEYS, urls=doc_urls(challan, tcs), tcs=tcs, boxes=challan.boxes_used,
+                           invoice_ok=invoice_ready(challan))
+
+
+@dispatch_bp.route("/dispatch/<int:challan_id>/documents/save", methods=["POST"])
+def dispatch_documents_save(challan_id):
+    # Bilty / e-Way / e-Invoice ke number (haath se) + documents ka plan
+    challan = _live_challan(challan_id)
+    back = redirect(url_for("dispatch.dispatch_documents", challan_id=challan.id))
+    if challan.status == "Cancelled":
+        flash("A cancelled challan cannot be changed.", "error")
+        return back
+    if challan.status == "Ready":
+        # Plant me kitne box lage, wo dispatch se pehle tak badal sakte hain (stock Dispatch dabane par ghatta hai)
+        boxes_raw = (request.form.get("boxes_used") or "").strip()
+        try:
+            boxes = int(boxes_raw) if boxes_raw else 0
+            if boxes < 0 or boxes > 100000:
+                raise ValueError
+            set_boxes(challan, boxes)
+        except ValueError:
+            flash("Boxes used must be a whole number (0 or more).", "error")
+            return back
+        except InventoryError as error:
+            db.session.rollback()
+            flash(str(error), "error")
+            return back
+    challan.lr_no = (request.form.get("lr_no") or "").strip()[:40] or None
+    challan.eway_no = (request.form.get("eway_no") or "").strip()[:20] or None
+    challan.transporter = (request.form.get("transporter") or "").strip()[:100] or None
+    challan.vehicle_no = (request.form.get("vehicle_no") or "").strip().upper()[:20] or None
+    challan.doc_plan = read_plan(request.form)
+    if challan.invoice is not None and challan.invoice.status != "Cancelled":
+        challan.invoice.irn = (request.form.get("irn") or "").strip()[:64] or None
+    db.session.commit()
+    flash("Documents saved.", "success")
+    return back
+
+
+@dispatch_bp.route("/dispatch/<int:challan_id>/bilty")
+def dispatch_bilty(challan_id):
+    # Transport Bilty (LR) ka print: kaun bhej raha, kisko, kya kitna, kitne box, gaadi / LR / e-Way number. Rate nahi chhapta.
+    challan = _live_challan(challan_id)
+    return render_template("bilty_print.html", c=challan, q=challan.quotation, box=get_box())
+
+
+@dispatch_bp.route("/dispatch/<int:challan_id>/bundle")
+def dispatch_bundle(challan_id):
+    # Jin documents par "Print" tick hai wo ek page par (iframe me), ek saath print karne ke liye
+    challan = _live_challan(challan_id)
+    plan = plan_of(challan)
+    urls = doc_urls(challan)
+    items = []
+    for key in DOC_KEYS:
+        if "print" not in plan[key]:
+            continue
+        if key == "tc":
+            items += [{"label": f"TC {i + 1}", "url": u} for i, u in enumerate(urls["tc"])]
+        elif urls.get(key):
+            items.append({"label": DOC_LABELS[key], "url": urls[key]})
+    return render_template("dispatch_bundle.html", c=challan, items=items)
+
+
+@dispatch_bp.route("/dispatch/<int:challan_id>/packing_list")
+def dispatch_packing_list(challan_id):
+    # Point 4: Packing List — kya kitna kis batch se gaya + kitne standard box (plant ne gine). Rate nahi chhapta.
+    challan = DeliveryChallan.query.filter_by(id=challan_id, is_deleted=False).first_or_404()
+    return render_template("packing_list_print.html", c=challan, q=challan.quotation, box=get_box())

@@ -12,6 +12,7 @@
       <div><span class="lbl">Customer PO</span><span class="val">{{ q.customer_po_no or '—' }}</span></div>
       <div><span class="lbl">Quotation</span><span class="val">{{ q.quote_no }}</span></div>
       <div><span class="lbl">Payment terms</span><span class="val">{{ q.payment_terms.name if q.payment_terms else '—' }}</span></div>
+      {% if inv.irn %}<div><span class="lbl">e-Invoice IRN</span><span class="val" style="word-break:break-all;font-size:11px">{{ inv.irn }}</span></div>{% endif %}
     </section>
 
     <section class="supplier">

@@ -1,0 +1,52 @@
+{% extends "print_base.html" %}
+{# Point 10: Transport Bilty (LR) — transporter ko dene ka paper. Rate / price nahi chhapta. #}
+{% set doc_title = 'Transport bilty ' ~ c.challan_no %}
+{% set back_url = url_for('dispatch.dispatch_documents', challan_id=c.id) %}
+{% set eyebrow = 'Transport bilty' %}
+{% set docno = c.lr_no or c.challan_no %}
+{% set status = c.status %}
+
+{% block sheet_body %}
+    <section class="meta">
+      <div><span class="lbl">Date</span><span class="val">{{ c.challan_date.strftime('%d %b %Y') }}</span></div>
+      <div><span class="lbl">LR number</span><span class="val">{{ c.lr_no or '—' }}</span></div>
+      <div><span class="lbl">Vehicle</span><span class="val">{{ c.vehicle_no or '—' }}</span></div>
+      <div><span class="lbl">e-Way Bill</span><span class="val">{{ c.eway_no or '—' }}</span></div>
+    </section>
+
+    <section class="supplier">
+      <span class="lbl">Consignee (deliver to)</span>
+      <strong>{{ q.customer.name }}</strong>
+      {% if q.customer.address %}<p>{{ q.customer.address }}</p>{% endif %}
+      <p>{{ q.customer.state.name if q.customer.state else '' }}{% if q.customer.gstin %} &nbsp;·&nbsp; GSTIN {{ q.customer.gstin }}{% endif %}</p>
+      <p>Transporter: {{ c.transporter or '—' }}</p>
+      <p>Challan: {{ c.challan_no }}{% if c.invoice %} &nbsp;·&nbsp; Invoice: {{ c.invoice.invoice_no }}{% endif %}</p>
+    </section>
+
+    <div class="sec">Goods handed over</div>
+    <table class="lines">
+      <thead><tr><th>#</th><th>Product</th><th class="num">Quantity</th></tr></thead>
+      <tbody>
+        {% for l in c.lines %}
+        <tr>
+          <td>{{ loop.index }}</td>
+          <td><span class="mat-name">{{ l.quotation_line.product.name }}</span></td>
+          <td class="num amt">{{ '{:,.3f}'.format(l.qty).rstrip('0').rstrip('.') }} {{ l.batch.unit_code }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <div class="close">
+      <div class="side">
+        <div class="remarks"><span class="lbl">Packages</span>
+          <p>{% if c.boxes_used %}{{ c.boxes_used }} box{{ 'es' if c.boxes_used != 1 }} ({{ '%g'|format(box.kg) }} KG standard box){% else %}Number of boxes not entered.{% endif %}</p></div>
+        {% if c.notes %}<div class="remarks"><span class="lbl">Note</span><p>{{ c.notes }}</p></div>{% endif %}
+        <div class="sign-head">For Nrupex Solder LLP</div>
+        <div class="signs">
+          <div class="sign"><div class="name">{{ print_name(c.created_by) }}</div><div class="line">Handed over by</div></div>
+          <div class="sign"><div class="name"></div><div class="line">Transporter (sign and stamp)</div></div>
+        </div>
+      </div>
+    </div>
+{% endblock %}

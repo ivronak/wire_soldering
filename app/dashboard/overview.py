@@ -290,7 +290,7 @@ def _pipeline_panel():
     approved = [q for q in quotes if q.status == "Approved"]
     to_send = [q for q in quotes if q.status == "Ordered" and any(pending_qty(line) > 0 for line in q.lines)]
     pending_value = sum((line.net_value / line.qty if line.qty else 0) * pending_qty(line) for q in to_send for line in q.lines)
-    challans = DeliveryChallan.query.filter(DeliveryChallan.is_deleted == False, DeliveryChallan.status == "Dispatched",               # noqa: E712
+    challans = DeliveryChallan.query.filter(DeliveryChallan.is_deleted == False, DeliveryChallan.status.in_(("Ready", "Dispatched")),               # noqa: E712
                                             DeliveryChallan.invoice_id.is_(None)).all()
     challan_value = sum(row.qty * (row.quotation_line.net_value / row.quotation_line.qty if row.quotation_line.qty else 0) for c in challans for row in c.lines)
     unpaid = [i for i in SalesInvoice.query.filter(SalesInvoice.is_deleted == False, SalesInvoice.status == "Posted").all()           # noqa: E712
@@ -298,7 +298,7 @@ def _pipeline_panel():
     steps = [("Open quotations", len(open_quotes), quote_value(open_quotes), "quotations.quotations_list"),
              ("Approved, to confirm", len(approved), quote_value(approved), "quotations.quotations_list"),
              ("Orders to dispatch", len(to_send), pending_value, "dispatch.dispatch_list"),
-             ("Dispatched, to invoice", len(challans), challan_value, "sales_invoices.invoices_list"),
+             ("Challans, to invoice", len(challans), challan_value, "sales_invoices.invoices_list"),
              ("Invoices not paid", len(unpaid), sum(i.outstanding for i in unpaid), "sales_invoices.invoices_list")]
     return [{"name": n, "count": c, "value": rupees(v), "endpoint": e} for n, c, v, e in steps]
 

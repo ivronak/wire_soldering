@@ -24,7 +24,7 @@ class BillingError(Exception):
 
 def unbilled_challans(quotation):
     # Is quotation ke challan jinka bill abhi nahi bana (Cancelled challan nahi)
-    return [c for c in quotation.challans if c.status == "Dispatched" and not c.is_deleted and c.invoice_id is None]
+    return [c for c in quotation.challans if c.status in ("Ready", "Dispatched") and not c.is_deleted and c.invoice_id is None]
 
 
 def active_invoices(quotation):
@@ -81,7 +81,7 @@ def create_invoice(quotation, challans, invoice_date, rates, discounts, remarks=
     if not challans:
         raise BillingError("Choose at least one challan to bill.")
     for challan in challans:
-        if challan.quotation_id != quotation.id or challan.status != "Dispatched" or challan.is_deleted:
+        if challan.quotation_id != quotation.id or challan.status not in ("Ready", "Dispatched") or challan.is_deleted:
             raise BillingError(f"Challan {challan.challan_no} cannot be billed here.")
         if challan.invoice_id is not None:
             raise BillingError(f"Challan {challan.challan_no} is already billed.")
