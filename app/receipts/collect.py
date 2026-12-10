@@ -9,7 +9,7 @@
 #   * Bank / cash ledger me Dr abhi nahi (Accounting phase me vouchers aayenge — tab sirf yahi file badlegi).
 from datetime import datetime
 
-from app.accounts.autopost import SRC_RECEIPT, post_receipt, reverse_for
+from app.accounts.autopost import SRC_RECEIPT, post_receipt, reverse_or_adjust
 from app.extensions import db
 from app.auth import service as auth_service
 from app.models import Quotation, SalesInvoice, SalesReceipt, SalesReceiptAllocation
@@ -46,7 +46,9 @@ def on_account_total(customer):
     total = 0.0
     for receipt in SalesReceipt.query.filter_by(customer_id=customer.id, status="Posted", is_deleted=False).all():
         total += receipt.on_account
-    return round(total, 2)
+    # T1c: Tally Receipt voucher ka bina-bill wala hissa bhi advance hai
+    from app.accounts.billrefs import advance_total
+    return round(total + advance_total("customer", customer), 2)
 
 
 def _check_alloc(customer, alloc, limit):
@@ -86,8 +88,6 @@ def create_receipt(customer, receipt_date, amount, mode, reference, notes, alloc
     db.session.flush()
     for invoice, part in picked:
         db.session.add(SalesReceiptAllocation(receipt_id=receipt.id, invoice_id=invoice.id, amount=part))
-    ledger = customer.ledger
-    ledger.current_balance = round(ledger.current_balance + receipt.amount, 2)      # Cr: lena kam
     db.session.flush()
     post_receipt(receipt, created_by_id=auth_service.actor_id())       # Accounts A3: voucher (Dr Cash / Bank, Cr Customer)
     return receipt
@@ -110,9 +110,8 @@ def cancel_receipt(receipt, reason):
     """Receipt cancel: customer ledger wapas (lena phir badha), allocations khatam (invoice phir baaki)."""
     if receipt.status == "Cancelled":
         raise ReceiptError("This receipt is already cancelled.")
-    ledger = receipt.customer.ledger
-    ledger.current_balance = round(ledger.current_balance - receipt.amount, 2)
-    reverse_for(SRC_RECEIPT, receipt.id, reason, created_by_id=auth_service.actor_id())      # Accounts A3: voucher ulta
+    # Voucher ulta (Accounts A3); purane bina-voucher receipt par party ka asar alag se theek hota hai (T1d: balance ab vouchers se aata hai)
+    reverse_or_adjust(SRC_RECEIPT, receipt.id, reason, receipt.customer.ledger, receipt.amount, created_by_id=auth_service.actor_id())
     receipt.status = "Cancelled"
     receipt.cancel_reason = reason
     receipt.cancelled_at = datetime.utcnow()

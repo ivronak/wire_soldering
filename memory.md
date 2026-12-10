@@ -308,11 +308,76 @@ Yeh file **kyun** wala context store karti hai — jab bhi koi bada decision liy
 
 ## Key Decisions
 
+### Decision: Opening stock aur packing box ab accounts me bhi (2026-12-10)
+**Kya:** Opening stock Post = Dr Stock-in-hand, Cr Opening Balance Adjustment. Dispatch ke box = Dr "Packing Material Expense" (naya system ledger, Direct Expenses), Cr Stock-in-hand. Raqam hamesha stock movement rows se; document cancel = voucher ulta.
+**Kyun:** Walkthrough me books ka stock 18,600 tha aur inventory 22,115 - ye do jagah stock badalta tha par accounts ko khabar nahi hoti thi.
+Stock adjustment approve = maal kam to Dr "Stock Adjustment" (naya system ledger, Indirect Expenses) / Cr Stock-in-hand; zyada to ulta.
+**Dhyan:** Koi naya raasta jo stock ki VALUE badle to saath me voucher bhi banna chahiye.
+
 ### Decision: Point 10 — Dispatch "All-in-One" documents panel (pehla round)
 **Date:** 2026-12-09
 **Kya:** Challan par ek Documents page: Challan, Tax Invoice, Packing List, Transport Bilty, TC Reports + har ek par Print / Mail-WhatsApp / Courier checkbox (sirf checklist, app bhejti nahi) + "Print all ticked". Invoice yahin se bana sakte hain (quotation ke rate, loss ho to Waiting approval). LR no, e-Way no, IRN haath se (user ka faisla: abhi sirf format / number fields, asli GST API baad me alag project). Dispatch Approval step (100 ya 125) user ne **baad me** bola. Sticker symbol Point 12 ke saath.
 **Kyun:** Accountant ko ek hi entry se saare papers; har gaadi ke saath TC nahi jaati isliye per-document tick.
 **Dhyan:** Invoice yahan se banane ke liye `invoices` page ka Edit chahiye (guard_map override), sirf Dispatch ka Edit kaafi nahi. Invoice me rate / discount badalna ho to Invoices screen use karo.
+
+### Decision: Point 14 - Sales + Accounts exact Tally replica (shuruaat)
+**Date:** 2026-12-09
+**Kya:** Client ka sakht kehna: unka employee Tally ka aadi hoga, isliye Accounting aur Sales ka UI, UX, format, functionality, flow sab exact Tally jaisa (custom format nahi). Abhi ka Sales + Accounts code branch `old-sales-accounts-module` me backup (commit ede6eac, push ho gaya). Pehle audit (`tally_audit_2026_12_09.md`), phir flow discuss, phir steps (T0-T7), har step asli Tally se verify karke.
+**Kyun:** Accountant badle to Tally ki aadat ki wajah se naye system me seekhne ka time na lage.
+**Dhyan:** A1-A7 accounts pehle se bane hain (voucher engine theek hai), par audit me bade gap: invoice alag document hai voucher nahi, voucher alter nahi, financial year nahi, bill-wise line par nahi, current_balance 44 jagah, P&L / BS do-taraf nahi, COGS auto-post Tally jaisa nahi, keyboard-first UI ke liye bada JS (CLAUDE.md sec 2 ka apwaad, izaazat chahiye). Quotation, cost-loss lock, Profit page Tally ke bahar bane rahenge (business rule).
+
+### Decision: Point 14 - Tally replica ke 8 faisle
+**Date:** 2026-12-09
+**Kya:** Pehle Accounts phir Sales / Purchase; voucher Alter + edit log; stock / COGS Tally jaisa; ek shared vanilla JS keyboard file (CLAUDE.md sec 2 ka apwaad); invoice-before-dispatch gate hatega, Tally jaisa flow (T6 me); Quotation / cost-loss lock / Profit page Tally ke bahar rahenge; Tally XML import / export abhi nahi; pehle T0 (asli Tally screenshots + mockup approve) phir code.
+**Kyun:** Client ka employee Tally ka aadi hoga, exact Tally anubhav chahiye.
+**Dhyan:** Detail `tally_audit_2026_12_09.md` sec 8; T0 checklist `tally_t0_screens_checklist.md`. Abhi ke Ready-challan gate ko T6 tak chhedna nahi.
+
+### Decision: Point 14 - T0 mockups Claude ne research se banaye (user approve nahi karega)
+**Date:** 2026-12-09
+**Kya:** User ne kabhi Tally nahi dekha aur uske paas copy nahi, to T0 ka tareeka badla: Claude ne TallyHelp ke asli screenshots / help pages dekh ke `mockups/tally/` me static mockups banaye (vanilla JS, `tally.js` shared keyboard engine: F4-F9 vouchers, Alt+G Go To, type-ahead ledger list, Enter / Esc / Ctrl+A). Colours: halka neela title bar, Payment peach / Sales hara background, orange-peela selected row, P&L aur Balance Sheet do-taraf, Trial Balance debit / credit.
+**Kyun:** User ne kaha "tu hi bana, khud research karke dekh lena".
+**Dhyan:** Ye mockups unverified hain (Gateway ka exact layout yaad se, baaki help-page screenshots se). Code se pehle client ke accountant / asli Tally se milana zaroori. Demo numbers consistent hain (TB, P&L, Balance Sheet balance karte hain; closing stock inventory se).
+
+### Decision: Tally screens me Nrupex colour theme + product picker app jaisa (sequence)
+**Date:** 2026-12-09
+**Kya:** (1) Tally replica me layout / keyboard flow Tally ka, par COLOURS Nrupex theme ke (`app/static/js/theme.js` tokens: accent #0B5BEF, ink #0B1220, mist #F3F6FB; selected row royal blue + safed text; Nrupex logo top bar me). Tally ke peach / hara / peela colours nahi. (2) Jahan bhi product chunna ho (Sales / Purchase invoice item row), wahi sequence jo app me bana hai: Category chuno, phir us category ke attributes ek-ek karke (Alloy Grade, Thickness, Flux, Spool ...), phir final product; sirf ek bacha ho to khud chun jata hai; chune hue steps breadcrumb me, khaali par Backspace = ek step peeche. Flat "stock item list" nahi.
+**Kyun:** User ka kehna (9 Dec) - client ke products attribute-wise bante hain, aur brand colours Nrupex ke hi rahein.
+**Dhyan:** Asli build me categories / attributes DB se aayenge (hardcode nahi, CLAUDE.md rule 1); mockup ka data `mockups/tally/tally.js` me `T.categories` / `T.products`.
+
+### Decision: Point 14 / T1 - voucher numbering aur Alter (Tally jaisa)
+**Date:** 2026-12-09
+**Kya:** Voucher number per type per financial year (Apr-Mar), `voucher_no` = `PV/26-27/0014`, alag columns `fy` + `seq`, unique (type, fy, seq). Alter = entries replace, purani halat `voucher_edit_log.before_json` me; voucher number nahi badalta; date dusre FY me nahi ja sakti. Cancel = purana reverse (alag status nahi). Entries ka "never edit/delete" lock ab sirf `alter_voucher` ke session flag (`ALTER_FLAG`) se khulta hai.
+**Kyun:** Tally me accountant voucher Alter karta hai aur Edit Log dekhta hai; CLAUDE.md ka "no hard delete" audit trail se bacha rehta hai (kuch gaayab nahi hota).
+**Dhyan:** FY ka mahina `FY_START_MONTH` (app/accounts/fy.py) me ek jagah. Purane voucher_no (SV-2026-0001) badle nahi, sirf fy / seq backfill hue. Auto-posting wale voucher (invoice, receipt...) Alter nahi hote - unka document badlega (T6). `current_balance` abhi bhi party ledger par sync hota hai (T1d me hatega).
+
+### Decision: Point 14 / T1d - Ledger.current_balance hata kar balance sirf vouchers se
+**Date:** 2026-12-09
+**Kya:** `ledgers.current_balance` column drop. `Ledger.current_balance` ab read-only property (SUM of voucher_entries, Cr plus / Dr minus), isliye aging, statements, customer / vendor pages purane code se chalte rahe. Kisi module ko ab balance "badalna" nahi padta - sirf voucher post / reverse karna hai. Bina-voucher purane document ka cancel `reverse_or_adjust` se Opening-type voucher banata hai.
+**Kyun:** Tally me ek hi source (vouchers) hota hai; do jagah balance rakhne se drift ka risk tha.
+**Dhyan:** Property har baar query karti hai (N customers ki list = N chhoti queries; abhi data chhota hai, badi list me SUM ek query me join kar sakte hain). Migration ek baar purana farak Opening voucher me daalti hai.
+
+### Decision: Point 14 / T1e - accounts amounts Numeric + paise-exact totals
+**Date:** 2026-12-09
+**Kya:** `voucher_entries.amount` aur `ledgers.opening_balance` = `Numeric(14,2, asdecimal=False)`. Balance / report totals SQL me `SUM(CAST(ROUND(amount*100) AS BIGINT))` (`entry_cents()` in models.py), kabhi float SUM nahi. Naya total nikalna ho to isi helper se.
+**Kyun:** Tally me paise tak exact hisaab chahiye; float SUM me bahut chhota farak aa sakta hai. SQLite me Numeric asal me bhi float jaisa store hota hai, isliye asli guarantee integer-paise sums se aati hai; PostgreSQL migration par Numeric asli Decimal ban jayega.
+**Dhyan:** Baaki modules (invoice, receipt, PO...) ke money columns abhi Float. Unhe Sales / Purchase Tally steps (T6) me dekhenge, abhi nahi chhede.
+
+### Decision: Point 14 / T4 - Voucher entry: single + double mode, JSON save, alter sirf manual voucher
+**Date:** 2026-12-09
+**Kya:** Tally voucher screen me client JS lines banata hai (single entry me Account line apne aap), server sirf lines JSON lekar post_manual / lter_manual / everse_manual chalata hai - purane rules (Payment me Cr cash / bank, Contra sirf cash / bank, Journal me cash nahi) wahi. Cancel = reversal (Tally Cancel jaisa). Auto-posting wale voucher yahan alter nahi.
+**Kyun:** Ek hi posting engine rahe, UI alag; accounting rule frontend par nahi backend par enforce.
+**Dhyan:** Amount JS me paise integer se jodte hain. Date future nahi, alter me same FY zaroori.
+
+### Decision: Point 14 / T3 - Masters: party ledger yahan nahi, delete nahi, opening = delta voucher
+**Date:** 2026-12-09
+**Kya:** Tally Create / Alter ledger-group screens ban gaye (pp/tally/masters.py, logic pp/accounts/masters.py). Customer / Vendor ledger yahan sirf Display; wo Customers / Vendors master se hi banta / badalta hai (T6 me Sales / Purchase ke saath ek karenge). Ledger ka Tally-Delete = Deactivate (is_active False, balance zero ho tab); group ko delete nahi karte. Opening balance badalna = sirf farak ka naya Opening voucher.
+**Kyun:** CLAUDE.md ka no-hard-delete niyam; purane voucher kabhi nahi badalte (audit trail); party ledger do jagah se badalne par Customer / Vendor master aur ledger ka naam / GSTIN alag ho jate.
+**Dhyan:** Group Alter par nature badli to uske sub-groups ki bhi badalti hai aur reports naye grouping se chalti hain (Tally jaisa). Naya default group chahiye to migration me jodo (c3f6b9d2e5a8 jaisa).
+
+### Decision: Point 14 / T2 - Tally shell alag base template, purane ERP se alag permission key
+**Date:** 2026-12-09
+**Kya:** /tally (blueprint 	ally) ka apna 	ally_base.html (sidebar nahi, Tally jaisa window + F-key panel) aur shared 	ally.js / 	ally.css. Permission key 	ally (Tally view); andar ke screens apni existing permission se chalte hain. Gateway menu pp/tally/routes.py ke MENU list me - naya screen jodna ho to wahin ek row.
+**Kyun:** Client ko Tally jaisa UI / keyboard flow chahiye jo ERP sidebar layout me fit nahi baithta; purana ERP touch nahi hota, dono saath chal sakte hain.
 
 ### Decision: Dispatch sirf invoice ke baad (Ready challan -> Dispatch)
 **Date:** 2026-12-09
@@ -715,3 +780,31 @@ Logo file: `mockups/assets/wire_soldering_logo.png` (coil/W mark, ink + copper).
 - **2026-11-26 — Deploy tarika (user ka faisla):** hamesha `git push` GitHub par -> server par `git pull` -> migrate -> restart. Git bundle NAHI banana.
 
 - **2026-11-28 — Print / slip ke "by" fields me naam + user code (user ka faisla):** har print par "Naam (USR-0003)". Developer ka bhi ASLI naam aata hai — pehle wala niyam ("print par Developer = Administrator") sirf in fields ke liye BADAL gaya; screen par purana niyam waisa hi. PO: Prepared = banane wala, Approved = confirm karne wala. Production order: Approved = release karne wala. Invoice / quotation / receipt / credit note / statement me naya "Prepared by". Helper `auth/service.print_name`.
+
+### Decision: Point 14 / T5 - Tally reports: perpetual stock ke saath P&L me Opening/Closing stock line nahi
+- **Date:** 2026-12-09
+- **Kya:** Tally-style Day Book / TB / Group Summary / Ledger / P&L / BS bane (/tally/r/...). P&L: Direct Expenses (COGS ledger) + Sales Accounts se Gross Profit, phir Indirect se Nett Profit; Balance Sheet me Profit & Loss A/c line left side me, difference hamesha 0.
+- **Kyun:** Books perpetual hain (purchase = Dr Stock-in-hand, bikri par Dr COGS / Cr Stock). Opening + Purchases - Closing wali Tally line dikhane se accounts badal jaate; wo sirf presentation hai, T6 (Sales/Purchase) me Stock Summary ke saath karenge. Tab tak P&L ke neeche note likha hai.
+- **Date input:** F2 period me '1-4-26', '15-12', '9 dec' sab chalta hai (tally.js T.parseDate, voucher date bhi wahi use karta hai).
+
+
+### Decision: Point 14 / T6 - Sales / Purchase Tally me 'front' ke roop me; purane Accounts menu sidebar se chhupe
+- **Date:** 2026-12-09
+- **Kya:** F8 / F9 Sales / Purchase register hain (Day Book type filter), voucher display me item-wise detail. Naya bill abhi bhi Quotation -> Dispatch -> Invoice se. Accounts ke purane menu (Chart of accounts, Vouchers, Ledger statement, Reports, Payables, Receivables) sidebar se chhupe (registry.SIDEBAR_HIDDEN); Vendor payments / Receipts rakhe.
+- **Kyun:** Seedha Tally-style bill banane me stock, COGS, loss gate, dispatch dobara banane padte (accounts + inventory badalte). Vendor payments / Receipts bill ke against paisa jodte hain; Tally ka bill-wise reference (T1c) bane bina inhe hatane se Outstandings galat ho jaate. User ne kaha 'Sales + Accounts Tally se manage' - isliye Tally me seedha entry agla bada step ho sakta hai, user se confirm karke.
+
+
+### Decision: Point 14 / T1c - Bill-wise details sirf Receipt (customer) aur Payment (vendor) me, alag table se
+- **Date:** 2026-12-09
+- **Kya:** voucher_bill_refs table; On-account advance store nahi hota, voucher entry minus refs se nikalta hai. Purane SalesReceipt / VendorPayment documents ke allocations jaise the waise chalte hain; naye refs unke saath jodkar invoice.paid banta hai.
+- **Kyun:** Tally ka Agst Ref wahi hai; alag table rakhne se manual voucher ka Alter / edit log / numbering waisa hi rehta hai aur Outstandings purane hisaab se hi chalte hain. Journal me bill-wise abhi nahi (zaroorat aane par).
+
+### Decision: Point 14 / T6 - Sales, Credit note, Purchase, Debit note Tally ke andar (purana 'front' tareeka badla)
+- **Date:** 2026-12-09
+- **Kya:** F8 / Ctrl+F8 / F9 / Ctrl+F9 screens Tally me; peeche wahi billing / returns / purchase code (stock, COGS, loss gate, vouchers). Quotation (=Sales Order), Dispatch (=Delivery Note), Profit, Purchase Orders sidebar me alag rahe. Purane Invoices / Sales returns / Statement / Purchase invoice / Purchase return menu sirf sidebar se chhupe (URL + permission chalu, undo = registry.SIDEBAR_HIDDEN se hatana). Purchase bill Tally se seedha Posted banta hai (Draft step nahi); pehle ke Draft bill F9 me chun kar post hote hain. Cancel = voucher display me Alt+X.
+- **Kyun:** User ne kaha 'standard rule: jo Tally me aata hai wo Tally me hi rakho'. Purane code ko reuse karne se stock / loss approval / GST ka hisaab dobara nahi likhna pada aur purane pages ke saath data mel khata hai.
+
+### Decision: Return pehle Store maangta hai, Credit / Debit note accountant banata hai
+- **Date:** 2026-12-10
+- **Kya:** Naya page Inventory -> Return requests (permission key `return_requests`). Store sirf bill + qty + reason deta hai; stock aur accounts tab badalte hain jab accountant Tally -> Return Requests se note banata hai. Accountant reject bhi kar sakta hai; bina request ke seedha Credit / Debit note banana bhi chalu hai. Shortcut keys TallyPrime wali: Credit note Alt+F6, Debit note Alt+F5.
+- **Kyun:** User ne kaha 'store wale batayenge ki itna maal return karna hai, uski debit note banado, fir accountant wo kaam karega aur maal wapas jayega'.

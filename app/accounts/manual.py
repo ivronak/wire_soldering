@@ -1,7 +1,7 @@
 # Accounts A6: hath se banaye voucher (Payment, Receipt, Journal, Contra) + unka reverse.
 # Auto-posting wale voucher (invoice, receipt...) yahan se reverse nahi hote — unka document cancel karo (A3 / A4 / A5).
-# Party ledger (Customer / Vendor) ki line ho to Ledger.current_balance bhi saath me badalta hai (Cr plus / Dr minus), taaki aging / statement / tally match rahe.
-from app.accounts.posting import VoucherError, post_voucher, reverse_voucher
+# Party ledger ka balance (Ledger.current_balance) ab seedha vouchers se nikalta hai (T1d), isliye yahan alag se kuch sync nahi karna padta.
+from app.accounts.posting import VoucherError, alter_voucher, post_voucher, reverse_voucher
 from app.models import ChartOfAccountsGroup, Ledger
 
 MANUAL_TYPES = ("Payment", "Receipt", "Journal", "Contra")
@@ -16,14 +16,6 @@ def is_party(ledger):
 
 def is_cash_bank(ledger):
     return ledger.group is not None and ledger.group.name in CASH_BANK_GROUPS
-
-
-def sync_party_balances(entries):
-    # entries = [(ledger, side, amount)] ya VoucherEntry — party ledger ka current_balance usi hisaab se (Cr plus, Dr minus)
-    for entry in entries:
-        ledger, side, amount = entry if isinstance(entry, tuple) else (entry.ledger, entry.side, entry.amount)
-        if is_party(ledger):
-            ledger.current_balance = round(ledger.current_balance + (amount if side == "Cr" else -amount), 2)
 
 
 def _check_rules(voucher_type, lines):
@@ -44,17 +36,23 @@ def post_manual(voucher_type, voucher_date, lines, narration, created_by_id=None
     if voucher_type not in MANUAL_TYPES:
         raise VoucherError("Choose a voucher type.")
     _check_rules(voucher_type, lines)
-    voucher = post_voucher(voucher_type, voucher_date, lines, narration=narration, source_type=MANUAL_SOURCE, created_by_id=created_by_id)
-    sync_party_balances(lines)
+    return post_voucher(voucher_type, voucher_date, lines, narration=narration, source_type=MANUAL_SOURCE, created_by_id=created_by_id)
+
+
+def alter_manual(voucher, voucher_date, lines, narration, by_id=None):
+    """Tally ka Alter, sirf hath ke (manual) voucher ke liye. Auto-posting wale voucher apne document se badalte hain.
+    Party ledger ka balance vouchers se aata hai, isliye alag sync nahi."""
+    if voucher.source_type != MANUAL_SOURCE:
+        raise VoucherError("Only a manual voucher can be altered here. Alter the original document instead.")
+    _check_rules(voucher.voucher_type, lines)
+    alter_voucher(voucher, voucher_date, lines, narration=narration, by_id=by_id)
     return voucher
 
 
 def reverse_manual(voucher, reason, voucher_date=None, created_by_id=None):
     if voucher.source_type != MANUAL_SOURCE:
         raise VoucherError("Only a manual voucher can be reversed here. Cancel the original document instead.")
-    reversal = reverse_voucher(voucher, reason, voucher_date=voucher_date, created_by_id=created_by_id)
-    sync_party_balances(reversal.entries)
-    return reversal
+    return reverse_voucher(voucher, reason, voucher_date=voucher_date, created_by_id=created_by_id)
 
 
 def pickable_ledgers():

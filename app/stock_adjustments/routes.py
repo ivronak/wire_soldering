@@ -5,6 +5,8 @@ from datetime import date, datetime
 
 from flask import render_template, Blueprint, request, redirect, url_for, flash
 
+from app.accounts.autopost import post_stock_adjustment
+from app.accounts.posting import VoucherError
 from app.extensions import db
 from app.auth import service as auth_service
 from app.inventory.lookups import warehouse_lot_options
@@ -139,7 +141,8 @@ def stock_adjustments_approve(adj_id):
         return redirect(list_url("pending"))
     try:
         post_adjustment(adjustment)
-    except InventoryError as stock_error:
+        post_stock_adjustment(adjustment, auth_service.actor_id())      # accounts me bhi: nuksaan / fayda
+    except (InventoryError, VoucherError) as stock_error:
         db.session.rollback()
         flash(str(stock_error), "error")
         return redirect(list_url("pending"))

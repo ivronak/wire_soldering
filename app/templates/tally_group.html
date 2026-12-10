@@ -1,0 +1,64 @@
+{% extends "tally_base.html" %}
+{# Group Creation / Alteration / Display. Predefined (system) group read-only. Group ko delete nahi karte (data safe). #}
+{% set editable = mode != 'display' and not locked %}
+{% block title %}Group {{ {'create': 'Creation', 'alter': 'Alteration', 'display': 'Display'}[mode] }}{% endblock %}
+{% block win_title %}Group {{ {'create': 'Creation', 'alter': 'Alteration', 'display': 'Display'}[mode] }}{% endblock %}
+{% block win_close %}{{ back }}{% endblock %}
+
+{% macro field(label, name, value='', lookup=None, req=False, id=None, ro=False) -%}
+  <div class="row"><label>{{ label }}</label><span class="col">:</span>
+    <input class="fld" type="text" autocomplete="off" value="{{ value }}"
+      {% if ro %}readonly tabindex="-1"{% else %}data-f="{{ name }}" data-label="{{ label }}"{% if lookup %} data-lookup="{{ lookup }}"{% endif %}{% if req %} data-req{% endif %}{% if id is not none %} data-id="{{ id }}"{% endif %}{% endif %} />
+  </div>
+{%- endmacro %}
+
+{% block body %}
+<div class="frm">
+  <div class="heading">{{ 'Group Creation' if mode == 'create' else ('Group Alteration' if mode == 'alter' else 'Group Display') }}</div>
+  {{ field('Name', 'name', group.name if group else '', req=True, ro=not editable) }}
+  {{ field('Under', 'parent_id', parent_name if group else '', lookup='parents', req=True, id=(group.parent_id or 0) if group else None, ro=not editable) }}
+  {# Nature sirf Primary group ke liye puchhi jaati hai; sub-group parent ki nature leta hai (JS parent chunte hi ye field dikhata / chhupata hai) #}
+  <div id="nature-row">{{ field('Nature of group', 'nature', nature_name if group else '', lookup='natures', id=group.classification if group else None, ro=not editable) }}</div>
+  {% if mode != 'create' %}
+    <div class="sub">Status</div>
+    <div class="row"><label>Ledgers in this group</label><span class="col">:</span><span>{{ ledger_count }}</span></div>
+    {% if group.is_system %}<div class="row"><label>Type</label><span class="col">:</span><span><span class="badge">predefined group</span></span></div>{% endif %}
+  {% endif %}
+  {% if locked and mode != 'create' %}<div class="note">Predefined group: reports and auto-posting depend on it, so it cannot be altered.</div>
+  {% elif mode == 'alter' %}<div class="note">Moving a group under another parent changes its nature (and its sub-groups) to the parent's nature. Reports follow the new grouping.</div>
+  {% elif mode == 'create' %}<div class="note">Choose "Primary" to start a new top-level group, then pick its nature.</div>{% endif %}
+</div>
+{% endblock %}
+
+{% block bar %}
+  <span><b>Esc</b>: Back</span><span><b>Alt+G</b>: Go To</span>
+  {% if editable %}<span><b>Ctrl+A</b>: Accept</span>{% endif %}
+  {% if mode == 'display' and can_do('tally.group_alter', 'GET') and not locked %}<a href="{{ url_for('tally.group_alter', group_id=group.id) }}"><b>Alt+E</b>: Alter</a>{% endif %}
+{% endblock %}
+
+{% block page_js %}
+<script>
+  {% if editable %}
+  var PARENTS = {{ parents|tojson }};
+  var parentInput = document.querySelector('[data-f="parent_id"]');
+  var natureRow = document.getElementById("nature-row");
+  var natureInput = document.querySelector('[data-f="nature"]');
+  // Parent "Primary" (id 0) ho tabhi Nature puchho; warna parent ki nature lagegi (server bhi yahi karta hai)
+  function syncNature() {
+    var primary = parentInput.dataset.id === "0";
+    natureRow.style.display = (parentInput.dataset.id === undefined || primary) ? "" : "none";
+    if (natureInput) { if (primary) natureInput.setAttribute("data-req", ""); else natureInput.removeAttribute("data-req"); }
+  }
+  Tally.form({
+    lookups: { parents: PARENTS, natures: {{ natures|tojson }} },
+    titles: { parents: "List of Groups", natures: "Nature of Group" },
+    onPick: function (name) { if (name === "parent_id") syncNature(); },
+    save: function (body) {
+      return fetch({{ (url_for('tally.group_create') if mode == 'create' else url_for('tally.group_update', group_id=group.id))|tojson }}, { method: "POST", body: body });
+    }
+  });
+  syncNature();
+  {% endif %}
+  {% if mode == 'display' and can_do('tally.group_alter', 'GET') and not locked %}Tally.keys["alt+e"] = function () { location.href = {{ url_for('tally.group_alter', group_id=group.id)|tojson }}; };{% endif %}
+</script>
+{% endblock %}

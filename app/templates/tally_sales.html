@@ -1,0 +1,37 @@
+{% extends "tally_base.html" %}
+{# Sales Voucher Creation (F8): party -> order -> delivery notes -> items -> charges -> Accept. Logic static/js/tally_sales.js; hisaab server ke preview se #}
+{% block title %}Sales voucher{% endblock %}
+{% block win_title %}Accounting Voucher Creation{% endblock %}
+{% block win_close %}{{ config.back }}{% endblock %}
+
+{% block body %}
+<div class="v-head">
+  <div><span class="v-type">Sales</span><span class="v-no" id="s-no"></span></div>
+  <div class="v-date"><input class="t-in bold" id="s-date" autocomplete="off" size="12" style="text-align:right" /><small id="s-day"></small></div>
+</div>
+<div class="v-field"><span>Party A/c name</span><span>: <input class="t-in bold" id="s-party" autocomplete="off" size="34" /></span><span class="v-cur v-sub" id="s-bal"></span></div>
+<div class="v-field"><span>Order</span><span>: <input class="t-in bold" id="s-order" autocomplete="off" size="34" /></span><span class="v-cur v-sub" id="s-po"></span></div>
+<div class="v-field"><span>Delivery Note(s)</span><span>: <span id="s-dns" class="v-sub">choose the party first</span></span></div>
+<table class="v" id="s-items"><thead><tr><th>Name of Item</th><th class="n" style="width:90px">Quantity</th><th class="n" style="width:110px">Rate</th><th class="n" style="width:80px">Disc %</th><th class="n" style="width:70px">GST %</th><th class="n" style="width:130px">Amount</th></tr></thead><tbody id="s-rows"></tbody></table>
+<table class="v" id="s-charges" style="margin-top:8px"><thead><tr><th>Charges (optional)</th><th style="width:80px">Add / Minus</th><th class="n" style="width:130px">Amount</th></tr></thead><tbody id="s-crows"></tbody></table>
+<div class="v-foot">
+  <div><div class="v-sub" style="margin-bottom:2px">Narration:</div><textarea id="s-narr"></textarea><div class="red" id="s-loss" style="margin-top:4px"></div></div>
+  <div class="tot" style="text-align:right;line-height:1.5"><div class="v-sub" id="s-tax"></div><div style="font-size:1.1em">Total &nbsp; <b id="s-total">0.00</b></div></div>
+</div>
+{% endblock %}
+
+{% block bar %}
+  <span><b>Esc</b>: Quit</span><span><b>Ctrl+A</b>: Accept</span><span><b>F2</b>: Date</span><span><b>Space</b>: Select delivery note</span><span><b>Alt+G</b>: Go To</span>
+{% endblock %}
+
+{% block side %}
+  <a href="{{ url_for('tally.sales_waiting') }}">Waiting approval</a>
+  <a href="{{ url_for('tally.r_daybook', type='Sales') }}"><b>F8</b>: Sales Register</a>
+  <div class="gap"></div>
+  <a href="#" id="side-accept"><b>Ctrl+A</b>: Accept</a>
+{% endblock %}
+
+{% block page_js %}
+<script>window.SALES = {{ s|tojson }};</script>
+<script src="{{ url_for('static', filename='js/tally_sales.js') }}"></script>
+{% endblock %}

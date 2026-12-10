@@ -8,7 +8,8 @@ from app.accounts.manual import MANUAL_TYPES, pickable_ledgers, post_manual, rev
 from app.accounts.posting import VOUCHER_TYPES, VoucherError
 from app.auth import service as auth_service
 from app.extensions import db
-from app.models import Ledger, ProductionOutput, PurchaseInvoice, PurchaseReturn, SalesInvoice, SalesReceipt, SalesReturn, Voucher, VendorPayment
+from app.models import (DeliveryChallan, Ledger, OpeningStock, ProductionOutput, PurchaseInvoice, PurchaseReturn, SalesInvoice, SalesReceipt, SalesReturn,
+                        StockAdjustment, Voucher, VendorPayment)
 from app.production_orders.scheduler import today_ist
 
 vouchers_bp = Blueprint("vouchers", __name__, template_folder="templates")
@@ -17,7 +18,9 @@ SOURCE_LABELS = {"sales_invoice": ("Sales invoice", SalesInvoice, "invoice_no"),
                  "sales_return": ("Credit note", SalesReturn, "return_no"), "purchase_invoice": ("Purchase bill", PurchaseInvoice, "pi_no"),
                  "purchase_return": ("Purchase return", PurchaseReturn, "pr_no"), "vendor_payment": ("Vendor payment", VendorPayment, "payment_no"),
                  "ledger_opening": ("Opening balance", Ledger, "name"), "manual": ("Manual entry", None, None),
-                 "production_fixed_cost": ("Production output", ProductionOutput, "output_no")}
+                 "production_fixed_cost": ("Production output", ProductionOutput, "output_no"),
+                 "opening_stock": ("Opening stock", OpeningStock, "opening_no"), "dispatch_packing": ("Dispatch challan", DeliveryChallan, "challan_no"),
+                 "stock_adjustment": ("Stock adjustment", StockAdjustment, "adj_no")}
 
 
 def source_text(voucher):

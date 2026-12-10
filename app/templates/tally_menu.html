@@ -1,0 +1,23 @@
+{% extends "tally_base.html" %}
+{# Chhota menu screen (Create / Alter / Display): Gateway jaisa hi menu box, Up / Down / Enter / pehla akshar #}
+{% block title %}{{ title }}{% endblock %}
+{% block win_title %}{{ title }}{% endblock %}
+{% block win_close %}{{ back }}{% endblock %}
+
+{% block body %}
+<div class="gw" style="grid-template-columns: minmax(260px, 380px);">
+  <div class="menu">
+    <div class="mt">{{ title }}</div>
+    <div class="gap"></div>
+    {% for it in items %}
+      {% if it[0] == 'gap' %}<div class="gap"></div>
+      {% else %}<a href="{{ it[1] }}" data-key="{{ it[0][0] }}"><span class="u">{{ it[0][0] }}</span>{{ it[0][1:] }}</a>{% endif %}
+    {% endfor %}
+    <div class="gap"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block bar %}<span><b>Esc</b>: Back</span><span><b>Alt+G</b>: Go To</span><span><b>Enter</b>: Select</span>{% endblock %}
+
+{% block page_js %}<script>Tally.rows(".menu a", { hotkeys: true });</script>{% endblock %}

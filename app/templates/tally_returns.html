@@ -1,0 +1,50 @@
+{% extends "tally_base.html" %}
+{# Store se aayi return requests. Enter = Credit / Debit note banao (bhara hua), Alt+X = reject (wajah zaroori). #}
+{% block title %}Return requests{% endblock %}
+{% block win_title %}Return Requests from Store{% endblock %}
+{% block win_close %}{{ config.back }}{% endblock %}
+
+{% block body %}
+<div class="rep-head"><div><div class="rep-title">WAITING FOR CREDIT / DEBIT NOTE</div></div></div>
+<table class="rep">
+  <thead><tr><th style="width:90px">Date</th><th style="width:120px">Request</th><th style="width:90px">Make</th><th>Party / Bill</th><th>Goods</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr class="row" data-href="{{ links[r.id] }}" data-id="{{ r.id }}" data-no="{{ r.request_no }}">
+      <td>{{ r.request_date.strftime('%d-%b-%y') }}</td>
+      <td>{{ r.request_no }}{% if r.created_by %}<div class="rep-sub">{{ actor_name(r.created_by) }}</div>{% endif %}</td>
+      <td>{{ 'Credit Note' if r.kind == 'sales' else 'Debit Note' }}</td>
+      <td><b>{{ r.party_name }}</b><div class="rep-sub">{{ r.bill_no }}</div></td>
+      <td>
+        {% for l in r.lines %}
+          <div>{{ l.item_name }} : {{ '%g'|format(l.qty if r.kind == 'sales' else l.qty + l.rejected_qty) }} {{ l.unit_code }}{% if l.damaged_qty %} ({{ '%g'|format(l.damaged_qty) }} damaged){% endif %}{% if l.rejected_qty %} ({{ '%g'|format(l.rejected_qty) }} rejected){% endif %}</div>
+        {% endfor %}
+        <div class="rep-sub">{{ r.reason }}</div>
+        {% if problems[r.id] %}<div><b>! {{ problems[r.id] }} Press Alt+X to reject.</b></div>{% endif %}
+      </td>
+    </tr>
+  {% else %}
+    <tr><td colspan="5" class="rep-sub" style="padding:14px 6px">No return request is waiting.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+<div class="rep-sub" style="margin-top:6px">Stock and accounts do not change until you accept the credit or debit note.</div>
+{% endblock %}
+
+{% block bar %}<span><b>Esc</b>: Back</span><span><b>Enter</b>: Make note</span><span><b>Alt+X</b>: Reject</span><span><b>Alt+G</b>: Go To</span>{% endblock %}
+
+{% block page_js %}
+<script>
+  var REJECT = {{ reject_url|tojson }};
+  Tally.rows("tr.row", { clickOpens: false });
+  Tally.keys["alt+x"] = function () {
+    var sel = document.querySelector("tr.row.sel"); if (!sel) return;
+    Tally.prompt("Reject " + sel.dataset.no, "Why is this return rejected?", function (reason) {
+      fetch(REJECT.replace("/0/", "/" + sel.dataset.id + "/"), { method: "POST", body: new URLSearchParams({ reason: reason }) })
+        .then(function (r) { return r.json(); }).then(function (res) {
+          if (res.success) location.href = res.redirect + "?msg=" + encodeURIComponent(res.message); else Tally.message("Error", res.error);
+        });
+    });
+  };
+</script>
+{% endblock %}

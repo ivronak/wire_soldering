@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Sales / Purchase Voucher - Accounts mockup</title><link rel="stylesheet" href="tally.css"></head>
+<body>
+<script src="tally.js"></script>
+<script>
+  /* Sales / Purchase voucher (item invoice mode) — Tally jaisa: Party A/c name, Sales ledger, item rows (Name of Item / Quantity / Rate / per / Amount),
+     phir tax ledgers (CGST+SGST ya IGST — party ke state se), total, narration. Hara background (Sales), voucher type pill.
+     NOTE: Tally ka rule — voucher me sirf party / Sales / GST dikhta hai; stock cost (COGS) yahan nahi, P&L me Opening+Purchases-Closing se aata hai. */
+  var type = T.param("type") || "Sales", alter = !!T.param("alter"), isSales = type === "Sales";
+  var NUM = isSales ? "INV-2026-032" : "SC/0913", HOME = "Gujarat";
+  var party = null, saleL = null, items = [];
+  function ledOf(n) { return T.ledgers.filter(function (l) { return l.n === n; })[0]; }
+  function build() {
+    var head = '<div class="v-head"><div><span class="v-type">' + type + '</span><span class="v-no">No. ' + NUM + '</span></div><div class="v-date"><b>' + T.dateStr(T.today) + "</b><small>" + T.dayName(T.today) + "</small></div></div>";
+    var fields = '<div class="v-field"><span>Party A/c name</span><span>: <input class="t-in bold" id="party" autocomplete="off" size="30"></span></div><div class="v-field"><span></span><span class="v-sub" id="pbal"></span></div>' +
+      '<div class="v-field"><span>' + type + ' ledger</span><span>: <input class="t-in bold" id="sled" autocomplete="off" size="30"></span></div><div class="v-field"><span></span><span class="v-sub" id="sbal"></span></div>';
+    var table = '<table class="v"><thead><tr><th>Name of Item</th><th class="n" style="width:90px">Quantity</th><th class="n" style="width:100px">Rate</th><th style="width:50px">per</th><th class="n" style="width:130px">Amount</th></tr></thead><tbody id="rows"></tbody>' +
+      '<tbody id="taxes"></tbody></table>';
+    var foot = '<div class="v-foot"><div><div class="v-sub" style="margin-bottom:2px">Narration:</div><textarea id="narr"></textarea></div><div class="tot" id="tot">0.00</div></div>';
+    T.mount({
+      title: alter ? "Accounting Voucher Alteration" : "Accounting Voucher Creation", bg: "green", html: head + fields + table + foot,
+      side: T.sideVoucherButtons().concat(["gap", ["Ctrl+H", "Item / Accounting mode", function () { T.onMode(); }], ["Ctrl+A", "Accept", function () { T.onAccept(); }]]),
+      bar: [["Q", "Quit", function () { T.back(T.backTo); }], ["A", "Accept", function () { T.onAccept(); }], ["H", "Change Mode", function () { T.onMode(); }]]
+    });
+    items = []; party = null; saleL = null;
+    T.bindLookup(T.$("#party"), "List of Ledger Accounts", function () { return T.ledgerItems(function (l) { return isSales ? l.g === "Sundry Debtors" : l.g === "Sundry Creditors"; }); },
+      function (it) { party = it.data; T.$("#party").value = party.n; T.$("#pbal").innerHTML = 'Current balance : <span class="red">' + T.inr(party.bal) + " " + party.s + "</span>"; T.$("#sled").focus(); });
+    T.bindLookup(T.$("#sled"), "List of Ledger Accounts", function () { return T.ledgerItems(function (l) { return l.g === (isSales ? "Sales Accounts" : "Purchase Accounts"); }); },
+      function (it) { saleL = it.data; T.$("#sled").value = saleL.n; T.$("#sbal").innerHTML = 'Current balance : <span class="red">' + T.inr(saleL.bal) + " " + saleL.s + "</span>"; addItem(); });
+    T.$("#narr").addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); T.onAccept(); } });
+    if (alter) { var p = ledOf(isSales ? "Auto Components Ltd" : "Shree Chemicals"); party = p; T.$("#party").value = p.n; var s = ledOf(isSales ? "Sales - Soldering Wire" : "Purchase - Raw Material"); saleL = s; T.$("#sled").value = s.n;
+      addItem({ p: T.productByName("Soldering Wire 60/40 1.6mm 2.00% 500G"), q: 200, r: 870 }); addItem({ p: T.productByName("Soldering Wire 60/40 1.6mm 2.00% 1KG"), q: 60, r: 1690 }); T.$("#narr").value = "Edited from Day Book"; recalc(); T.$("#narr").focus(); } else T.$("#party").focus();
+  }
+  /* Product picker — app ke asli picker jaisa: Category -> ek ek attribute (sequence me) -> final product.
+     Har step Tally ki tarah type-ahead list hai; chune hue steps breadcrumb me dikhte hain; khaali par Backspace = ek step peeche. */
+  function naturalSort(a, b) { return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: "base" }); }
+  function addItem(init) {
+    var it = { p: null, cat: null, vals: [], q: init && init.q || 0, r: init && init.r || 0 }; items.push(it);
+    if (init && init.p) { it.p = init.p; it.cat = T.categories.filter(function (c) { return c.name === init.p.cat; })[0]; it.vals = it.cat.fields.map(function (f) { return init.p.attrs[f]; }); }
+    var tr = document.createElement("tr");
+    tr.innerHTML = '<td><div class="crumbs"></div><input class="t-in bold nm" autocomplete="off" size="30"></td><td class="n"><input class="t-in num qt" style="width:80px" value="' + (it.q || "") + '"></td><td class="n"><input class="t-in num rt" style="width:90px" value="' + (it.r || "") + '"></td><td class="per">' + (it.p ? it.p.per : "") + '</td><td class="n amt">' + (it.q * it.r ? T.inr(it.q * it.r) : "") + "</td>";
+    T.$("#rows").appendChild(tr);
+    var nm = T.$(".nm", tr), qt = T.$(".qt", tr), rt = T.$(".rt", tr), cr = T.$(".crumbs", tr);
+    function matches() {
+      return T.products.filter(function (p) { return p.cat === it.cat.name && it.vals.every(function (v, i) { return p.attrs[it.cat.fields[i]] === v; }); });
+    }
+    function stage() {
+      if (it.p) return null;
+      if (!it.cat) return { title: "Product Category", items: T.categories.map(function (c) { return { label: c.name, right: c.fields.length + " options", data: c }; }) };
+      if (it.vals.length < it.cat.fields.length) {
+        var f = it.cat.fields[it.vals.length], seen = {};
+        matches().forEach(function (p) { seen[p.attrs[f]] = (seen[p.attrs[f]] || 0) + 1; });
+        return { title: f, items: Object.keys(seen).sort(naturalSort).map(function (v) { return { label: v, right: seen[v] + " products", data: v }; }) };
+      }
+      return { title: "Select Product", items: matches().map(function (p) { return { label: p.n, right: "Rate " + T.inr(p.rate), data: p }; }) };
+    }
+    function paint() {
+      var parts = [];
+      if (it.cat) parts.push(it.cat.name);
+      it.vals.forEach(function (v) { parts.push(v); });
+      cr.innerHTML = parts.map(function (x) { return "<span>" + T.esc(x) + "</span>"; }).join("<i>&rsaquo;</i>");
+      nm.style.display = it.p ? "none" : "";
+      T.$(".per", tr).textContent = it.p ? it.p.per : "";
+      var st = stage(); nm.placeholder = st ? st.title + "..." : "";
+    }
+    function pick(x) {
+      if (!it.cat) it.cat = x.data;
+      else if (it.vals.length < it.cat.fields.length) { it.vals.push(x.data); }
+      else { it.p = x.data; }
+      // Sirf ek hi product bacha ho to khud chun lo (app ke picker jaisa)
+      if (!it.p && it.vals.length === it.cat.fields.length) { var m = matches(); if (m.length === 1) it.p = m[0]; }
+      nm.value = ""; paint();
+      if (it.p) { it.r = it.p.rate; rt.value = it.p.rate; recalc(); T.lookupClose(); qt.focus(); }
+      else nm.dispatchEvent(new Event("focus"));
+    }
+    T.bindLookup(nm, function () { var s = stage(); return s ? s.title : ""; }, function () { var s = stage(); return s ? s.items : []; }, pick);
+    nm.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" && !nm.value.trim() && !it.cat && items.indexOf(it) > 0) { e.preventDefault(); e.stopPropagation(); T.lookupClose(); items.pop(); tr.remove(); T.$("#narr").focus(); }
+      else if (e.key === "Backspace" && !nm.value) { e.preventDefault(); if (it.vals.length) it.vals.pop(); else it.cat = null; paint(); nm.dispatchEvent(new Event("focus")); }
+    });
+    qt.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); rt.focus(); }
+      else if (e.key === "Backspace" && !qt.value) { e.preventDefault(); it.p = null; it.vals.pop(); it.q = 0; it.r = 0; rt.value = ""; paint(); recalc(); nm.style.display = ""; nm.focus(); }
+    });
+    qt.addEventListener("input", function () { it.q = parseFloat(qt.value) || 0; recalc(); });
+    rt.addEventListener("input", function () { it.r = parseFloat(rt.value) || 0; recalc(); });
+    rt.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); if (!it.q) { T.message("Error", "Quantity cannot be zero."); return; } addItem(); } });
+    tr.__it = it; paint(); if (!init) nm.focus(); recalc();
+  }
+  function recalc() {
+    var sub = 0; T.$$("#rows tr").forEach(function (tr) { var it = tr.__it, a = (it.q || 0) * (it.r || 0); sub += a; T.$(".amt", tr).textContent = a ? T.inr(a) : ""; });
+    var tax = "", total = sub, inter = party && party.st && party.st !== HOME;
+    if (sub) {
+      var g = sub * 0.18, pre = isSales ? "Output " : "Input ";
+      if (inter) { tax = '<tr><td class="bold"><b>' + pre + 'IGST</b></td><td></td><td class="n">18 %</td><td>%</td><td class="n">' + T.inr(g) + "</td></tr>"; }
+      else { tax = '<tr><td><b>' + pre + 'CGST</b></td><td></td><td class="n">9 %</td><td>%</td><td class="n">' + T.inr(g / 2) + '</td></tr><tr><td><b>' + pre + 'SGST</b></td><td></td><td class="n">9 %</td><td>%</td><td class="n">' + T.inr(g / 2) + "</td></tr>"; }
+      total = sub + g;
+    }
+    T.$("#taxes").innerHTML = tax; T.$("#tot").textContent = T.inr(total); T.total = total; T.sub = sub;
+  }
+  T.onMode = function () { T.message("Change Mode", "Item invoice mode is shown. Accounting invoice mode (Ctrl+H) works the same way as in Tally."); };
+  T.onAccept = function () {
+    if (!party) { T.message("Error", "Select the Party A/c name first."); return; }
+    if (!saleL) { T.message("Error", "Select the " + type + " ledger first."); return; }
+    if (!T.sub) { T.message("Error", "Enter at least one item with quantity and rate."); return; }
+    T.accept("Accept ?", function () { T.toast(type + " voucher " + NUM + (alter ? " altered. Edit log updated." : " saved.")); setTimeout(function () { T.back("daybook.html"); }, 900); });
+  };
+  T.backTo = alter ? "daybook.html" : "index.html";
+  build();
+</script>
+</body></html>

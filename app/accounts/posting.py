@@ -2,10 +2,12 @@
 # Rules: kam se kam 2 lines, har amount plus, ledger active, aur Sum(Dr) = Sum(Cr) paise tak (rounding se bachne ke liye paise = integer me tolte hain).
 # Voucher / entries kabhi edit-delete nahi (models.py listener rokta hai) — galti ho to reverse_voucher() ulta voucher banata hai.
 # Ledger.current_balance ko ye file chhoti nahi: A3 / A4 me jab har module yahin se post karega tab wo entries se aayega.
+import json
 from datetime import date
 
+from app.accounts.fy import fy_label
 from app.extensions import db
-from app.models import Ledger, Voucher, VoucherEntry
+from app.models import ALTER_FLAG, Ledger, Voucher, VoucherEditLog, VoucherEntry
 
 VOUCHER_TYPES = {
     "Sales": "SV", "Receipt": "RV", "Payment": "PV", "Purchase": "PU",
@@ -29,18 +31,18 @@ def system_ledger(key):
     return ledger
 
 
-def next_voucher_no(voucher_type, voucher_date):
-    prefix = VOUCHER_TYPES[voucher_type]
-    stem = "%s-%d-" % (prefix, voucher_date.year)
-    count = Voucher.query.filter(Voucher.voucher_no.like(stem + "%")).count()
-    return "%s%04d" % (stem, count + 1)
+def next_voucher_number(voucher_type, voucher_date):
+    """Tally jaisa: us voucher type ka us financial year me agla number. Returns (fy, seq, voucher_no).
+    voucher_no = 'PV/26-27/0014' (type + FY + number) — poore system me unique rehta hai."""
+    fy = fy_label(voucher_date)
+    last = db.session.query(db.func.max(Voucher.seq)).filter(Voucher.voucher_type == voucher_type, Voucher.fy == fy).scalar() or 0
+    seq = last + 1
+    short_fy = fy[2:]            # "2026-27" -> "26-27"
+    return fy, seq, "%s/%s/%04d" % (VOUCHER_TYPES[voucher_type], short_fy, seq)
 
 
-def post_voucher(voucher_type, voucher_date, lines, narration=None, source_type=None, source_id=None, created_by_id=None, reverses=None, reversal_reason=None):
-    """lines = [(ledger, "Dr" ya "Cr", amount), ...]. Valid ho to Voucher + entries session me add karke Voucher lautata hai
-    (commit caller karta hai, taaki document aur uska voucher ek saath save / rollback ho)."""
-    if voucher_type not in VOUCHER_TYPES:
-        raise VoucherError("Unknown voucher type.")
+def _clean_lines(voucher_date, lines):
+    # Post aur Alter dono ke liye ek hi jaanch: date, kam se kam 2 lines, Dr/Cr, ledger active, amount > 0, Dr = Cr (paise me)
     if not isinstance(voucher_date, date):
         raise VoucherError("Enter a valid voucher date.")
     if len(lines) < 2:
@@ -62,15 +64,79 @@ def post_voucher(voucher_type, voucher_date, lines, narration=None, source_type=
         clean.append((ledger, side, cents))
     if total_dr != total_cr:
         raise VoucherError("Debit (%.2f) and credit (%.2f) are not equal." % (total_dr / 100, total_cr / 100))
-    voucher = Voucher(voucher_no=next_voucher_no(voucher_type, voucher_date), voucher_type=voucher_type, voucher_date=voucher_date,
+    return clean
+
+
+def log_voucher(voucher, action, by_id=None, note=None, before=None):
+    # Edit log ki ek row (Created / Altered / Reversed). before = badlne se pehle ka snapshot (dict) — JSON me save.
+    db.session.add(VoucherEditLog(voucher=voucher, action=action, by_id=by_id, note=(note or "")[:255] or None,
+                                  before_json=json.dumps(before) if before is not None else None))
+
+
+def post_voucher(voucher_type, voucher_date, lines, narration=None, source_type=None, source_id=None, created_by_id=None, reverses=None, reversal_reason=None):
+    """lines = [(ledger, "Dr" ya "Cr", amount), ...]. Valid ho to Voucher + entries session me add karke Voucher lautata hai
+    (commit caller karta hai, taaki document aur uska voucher ek saath save / rollback ho)."""
+    if voucher_type not in VOUCHER_TYPES:
+        raise VoucherError("Unknown voucher type.")
+    clean = _clean_lines(voucher_date, lines)
+    fy, seq, number = next_voucher_number(voucher_type, voucher_date)
+    voucher = Voucher(voucher_no=number, fy=fy, seq=seq, voucher_type=voucher_type, voucher_date=voucher_date,
                       narration=(narration or "")[:255] or None, source_type=source_type, source_id=source_id, status="Posted",
                       reverses_voucher_id=reverses.id if reverses is not None else None, reversal_reason=reversal_reason,
                       created_by_id=created_by_id)
     db.session.add(voucher)
     for ledger, side, cents in clean:
         voucher.entries.append(VoucherEntry(ledger=ledger, side=side, amount=cents / 100))
+    log_voucher(voucher, "Created", by_id=created_by_id, note="Reversal voucher" if reverses is not None else None)
     db.session.flush()
     return voucher
+
+
+def snapshot(voucher):
+    # Voucher ki ab ki halat (date, narration, entries) — edit log me "pehle kya tha" dikhane ke liye
+    return {"date": voucher.voucher_date.isoformat(), "narration": voucher.narration,
+            "entries": [{"ledger_id": e.ledger_id, "ledger": e.ledger.name, "side": e.side, "amount": e.amount} for e in voucher.entries]}
+
+
+def alter_voucher(voucher, voucher_date, lines, narration=None, by_id=None):
+    """Tally ka Alter: voucher ki date / lines / narration badalna. Number wahi rehta hai. Purani halat edit log me JSON snapshot ban ke bachti hai.
+    Sirf Posted aur asli (reversal nahi) voucher; date usi financial year me rehni chahiye (warna number galat ho jayega).
+    Returns purani entries ka list [(ledger, side, amount)] — caller party balance (current_balance) sync ke liye use karta hai. Commit caller karta hai."""
+    if voucher.status != "Posted":
+        raise VoucherError("A reversed voucher cannot be altered.")
+    if voucher.reverses_voucher_id is not None:
+        raise VoucherError("A reversal voucher cannot be altered.")
+    clean = _clean_lines(voucher_date, lines)
+    if fy_label(voucher_date) != voucher.fy:
+        raise VoucherError("The date must stay inside financial year %s. Create a new voucher for another year." % voucher.fy)
+    before = snapshot(voucher)
+    old_lines = [(e.ledger, e.side, e.amount) for e in voucher.entries]
+    new_total = sum(c for _l, s, c in clean if s == "Dr") / 100
+    changes = []
+    if voucher_date != voucher.voucher_date:
+        changes.append("date %s to %s" % (voucher.voucher_date.isoformat(), voucher_date.isoformat()))
+    if abs(new_total - voucher.total_amount) > 0.004:
+        changes.append("amount %.2f to %.2f" % (voucher.total_amount, new_total))
+    if (narration or None) != (voucher.narration or None):
+        changes.append("narration")
+    if not changes:
+        changes.append("lines or ledgers")
+    session = db.session
+    session.info[ALTER_FLAG] = True
+    try:
+        for entry in list(voucher.entries):
+            session.delete(entry)
+        session.flush()
+        session.expire(voucher, ["entries"])
+        for ledger, side, cents in clean:
+            voucher.entries.append(VoucherEntry(ledger=ledger, side=side, amount=cents / 100))
+        voucher.voucher_date = voucher_date
+        voucher.narration = (narration or "")[:255] or None
+        log_voucher(voucher, "Altered", by_id=by_id, note="Changed: " + ", ".join(changes), before=before)
+        session.flush()
+    finally:
+        session.info.pop(ALTER_FLAG, None)
+    return old_lines
 
 
 def reverse_voucher(voucher, reason, voucher_date=None, created_by_id=None):
@@ -87,6 +153,7 @@ def reverse_voucher(voucher, reason, voucher_date=None, created_by_id=None):
                             source_type=voucher.source_type, source_id=voucher.source_id, created_by_id=created_by_id,
                             reverses=voucher, reversal_reason=reason)
     voucher.status = "Reversed"
+    log_voucher(voucher, "Reversed", by_id=created_by_id, note="Reversed by %s: %s" % (reversal.voucher_no, reason))
     return reversal
 
 

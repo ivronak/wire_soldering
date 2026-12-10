@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Trial Balance - Accounts mockup</title><link rel="stylesheet" href="tally.css"></head>
+<body>
+<script src="tally.js"></script>
+<script>
+  /* Trial Balance: Particulars + Closing Balance (Debit / Credit). Group par Enter = Group Summary, phir Ledger, phir voucher (drill-down).
+     Asli Tally screenshot (trial-balance-view) jaisa; neeche button bar. */
+  var order = ["Capital Account", "Loans (Liability)", "Duties & Taxes", "Sundry Creditors", "Fixed Assets", "Stock-in-hand", "Sundry Debtors", "Cash-in-hand", "Bank Accounts", "Sales Accounts", "Purchase Accounts", "Direct Expenses", "Indirect Expenses"];
+  var body = "", dr = 0, cr = 0;
+  order.forEach(function (g) {
+    var n = T.groupNet(g); if (n > 0) dr += n; else cr += -n;
+    body += '<tr class="grp row" data-href="group_summary.html?g=' + encodeURIComponent(g) + '"><td>' + T.esc(g) + '</td><td class="n">' + (n > 0 ? T.inr(n) : "") + '</td><td class="n">' + (n < 0 ? T.inr(-n) : "") + "</td></tr>";
+  });
+  var html = '<div class="rep-head"><div><div class="rep-title">Trial Balance</div></div><div class="period"><b>' + T.company + '</b>' + T.period + "</div></div>" +
+    '<table class="rep"><thead><tr><th>Particulars</th><th class="n" style="width:160px">Debit</th><th class="n" style="width:160px">Credit</th></tr></thead><tbody>' + body +
+    '<tr class="tot"><td>Grand Total</td><td class="n">' + T.inr(dr) + '</td><td class="n">' + T.inr(cr) + "</td></tr></tbody></table>";
+  T.backTo = "index.html";
+  T.mount({
+    title: "Trial Balance", bg: "white", html: html, side: T.sideVoucherButtons().concat(["gap", ["F2", "Period", function () { T.toast("Period change works as in Tally"); }], ["F12", "Configure", function () { T.toast("Configure (opening / net transactions / closing) works as in Tally"); }]]),
+    bar: [["Q", "Quit", function () { T.back("index.html"); }], ["Enter", "Drill down"], ["Space", "Select"], ["R", "Remove line"], ["U", "Restore line"]]
+  });
+  T.reportRows(T.$$("tr.row"));
+</script>
+</body></html>

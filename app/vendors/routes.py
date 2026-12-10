@@ -133,7 +133,6 @@ def vendors_add():
         group_id=group.id,
         opening_balance=opening_balance,
         opening_balance_type=opening_balance_type,
-        current_balance=signed_opening,
         gstin=gstin or None,
     )
     db.session.add(ledger)
@@ -243,7 +242,6 @@ def vendors_edit(v_id):
     ledger.name = name
     ledger.opening_balance = opening_balance
     ledger.opening_balance_type = opening_balance_type
-    ledger.current_balance = ledger.current_balance + (new_op_bal-old_op_bal)
     ledger.gstin = gstin or None
     db.session.flush()
     # Accounts A2: opening balance badla to sirf farak ka Opening voucher (purana voucher kabhi edit nahi hota)

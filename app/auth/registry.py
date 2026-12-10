@@ -56,6 +56,8 @@ _PAGES = [
     ("valuation", "Stock valuation", "Inventory", None, "inventory.stock_valuation"),
     ("finished_goods", "Finished goods", "Inventory", None, "production_output.finished_goods_list"),
     ("review_stock", "Review stock", "Inventory", None, "review_stock.review_stock_list"),
+    # Store yahan return maangta hai; Credit / Debit note accountant Tally me banata hai
+    ("return_requests", "Return requests", "Inventory", None, "return_requests.requests_list"),
 
     ("production_orders", "Production order", "Manufacturing", None, "production_orders.production_orders_list"),
     ("production_planning", "Production planning", "Manufacturing", None, "production_planning.production_planning_page"),
@@ -74,7 +76,14 @@ _PAGES = [
     ("vouchers", "Vouchers", "Accounts", None, "vouchers.vouchers_list"),
     ("ledger_statement", "Ledger statement", "Accounts", None, "ledger_statement.statement_page"),
     ("accounts_reports", "Reports", "Accounts", None, "reports.reports_index"),
+    # T2: Tally-style shell (Gateway). Sirf dekhne ka entry-point; andar ke screens apni apni permission se chalte hain.
+    ("tally", "Tally view", "Accounts", None, "tally.gateway"),
 ]
+
+# Sidebar me nahi dikhte (Tally view me inka naya screen hai) — permission key / URL chalu rehte hain, role matrix me bhi dikhte hain.
+# T6 (aage): Tally me aa chuke Sales / Purchase / Credit / Debit note bhi yahan: invoices, sales_returns, statement, purchase_invoices, purchase_returns
+SIDEBAR_HIDDEN = {"chart_of_accounts", "vouchers", "ledger_statement", "accounts_reports", "payables", "receivables", "receipts", "vendor_payments",
+                  "invoices", "sales_returns", "statement", "purchase_invoices", "purchase_returns"}
 
 # Administration pages (P0-7 me bane: app/auth/admin_*.py).
 # Users / Roles: Admin / Developer ke paas; user ka faisla (23 Nov): Admin chahe to Staff role ko bhi de sakta hai (flow doc 11.1).
@@ -134,10 +143,46 @@ def staff_assignable_keys():
     return all_keys() - DEVELOPER_ONLY_KEYS
 
 
+# Role / Admin access screen ke liye: jo kaam ab Tally me hota hai wo ek jagah, Tally ke naam se.
+# Sirf screen par dikhne ka naam aur group badalta hai — key wahi hai, isliye kisi role ka diya hua access nahi badalta.
+TALLY_SECTION = "Accounts (Tally)"
+_TALLY_ROWS = [
+    ("tally", "Open Tally"),
+    ("invoices", "Sales voucher (F8)"),
+    ("sales_returns", "Credit note (Alt+F6)"),
+    ("purchase_invoices", "Purchase voucher (F9)"),
+    ("purchase_returns", "Debit note (Alt+F5)"),
+    ("vouchers", "Payment, Receipt, Contra, Journal (F4-F7)"),
+    ("chart_of_accounts", "Ledgers and groups"),
+    ("accounts_reports", "Reports (Day Book, P&L, Balance Sheet)"),
+    ("receivables", "Receivables"),
+    ("payables", "Payables"),
+]
+# Purane pages jinka kaam Tally me ho jaata hai (sidebar me nahi dikhte, URL abhi chalu hai)
+OLD_SECTION = "Old pages (now done in Tally)"
+_OLD_ROWS = [
+    ("receipts", "Receipts"),
+    ("vendor_payments", "Vendor payments"),
+    ("statement", "Customer statement"),
+    ("ledger_statement", "Ledger statement"),
+]
+
+
+def _renamed(rows):
+    return [dict(_BY_KEY[key], label=label) for key, label in rows]
+
+
 def tree():
     # Role editor ke matrix ke liye: module -> (group) -> pages. Specials apne page ke neeche alag list me.
+    moved = {key for key, _ in _TALLY_ROWS + _OLD_ROWS}
     out = []
     for module in MODULES + [ADMIN_MODULE]:
-        rows = [p for p in PAGES + ADMIN_PAGES if p["module"] == module]
-        out.append({"module": module, "pages": rows, "specials": [s for s in SPECIALS if s["module"] == module]})
+        rows = [p for p in PAGES + ADMIN_PAGES if p["module"] == module and p["key"] not in moved]
+        specials = [s for s in SPECIALS if s["module"] == module]
+        if module == "Accounts":
+            # rows = Accounts ka koi naya page jo upar ki list me nahi — wo bhi dikhna chahiye
+            out.append({"module": TALLY_SECTION, "pages": _renamed(_TALLY_ROWS) + rows, "specials": specials})
+            out.append({"module": OLD_SECTION, "pages": _renamed(_OLD_ROWS), "specials": []})
+            continue
+        out.append({"module": module, "pages": rows, "specials": specials})
     return out

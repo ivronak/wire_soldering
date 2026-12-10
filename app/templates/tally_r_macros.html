@@ -1,0 +1,13 @@
+{# Horizontal (do-taraf) sheet: P&L aur Balance Sheet dono isi se. pairs = [(left_line, right_line)], line = {text, sub, amt, bold, italic, href} #}
+{% macro cell(line) -%}
+  {% if line %}<td class="{{ 'grpc' if line.bold else 'ledc' }}">{{ line.text }}</td><td class="n ledc">{{ inr(line.sub, true) if line.sub is not none and line.sub is defined else '' }}</td><td class="n amt">{{ inr(line.amt, true) if line.amt is defined and line.amt is not none else '' }}</td>
+  {% else %}<td></td><td></td><td></td>{% endif %}
+{%- endmacro %}
+
+{% macro sheet(pairs, left_total, right_total, left_head, right_head) -%}
+  {% for l, r in pairs %}
+    {% set href = (l.href if l and l.href else (r.href if r and r.href else '')) %}
+    <tr class="{{ 'row' if href else '' }}"{% if href %} data-href="{{ href }}"{% endif %}>{{ cell(l) }}<td class="vsep"></td>{{ cell(r) }}</tr>
+  {% endfor %}
+  <tr class="tot"><td>Total</td><td></td><td class="n">{{ inr(left_total) }}</td><td class="vsep"></td><td>Total</td><td></td><td class="n">{{ inr(right_total) }}</td></tr>
+{%- endmacro %}

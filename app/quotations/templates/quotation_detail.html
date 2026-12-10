@@ -179,7 +179,7 @@
         <div id="invoice-list">
           <div class="flex items-center justify-between mb-2">
             <div class="qd-label">Invoices {% if billing_status %}<span class="q-chip {{ 'Approved' if billing_status == 'Billed' else ('Expired' if billing_status == 'Partly billed' else 'Draft') }} ml-1">{{ billing_status }}</span>{% endif %}</div>
-            {% if billing_status != 'Billed' and can_do('sales_invoices.invoices_add') %}<a href="{{ url_for('sales_invoices.invoices_list', q=q.id) }}" class="px-3 py-1.5 text-[13px] font-semibold text-white bg-accent border border-accent-dark rounded hover:bg-accent-dark">Create invoice</a>{% endif %}
+            {% if billing_status != 'Billed' and can_do('sales_invoices.invoices_add') %}<a href="{{ url_for('tally.sales_new', q=q.id) if can_do('tally.sales_new') else url_for('sales_invoices.invoices_list', q=q.id) }}" class="px-3 py-1.5 text-[13px] font-semibold text-white bg-accent border border-accent-dark rounded hover:bg-accent-dark">Create invoice</a>{% endif %}
           </div>
           {% if q.invoices %}
           <div class="space-y-1">

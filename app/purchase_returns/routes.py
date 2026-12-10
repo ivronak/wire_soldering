@@ -13,13 +13,14 @@ from app.inventory.posting import InventoryError
 
 purchase_returns_bp = Blueprint("purchase_returns", __name__, template_folder="templates")
 
-def read_return_form():
+def read_return_form(form=None):
+    form = form if form is not None else request.form      # Tally screen apna MultiDict deti hai, purana page request.form
     # Return ka form padho aur poori jaanch yahin karo.
     # Wapas deta hai: (data, None) agar sab theek, ya (None, "error message") agar kuch galat.
     # Database me kuch tabhi likhte hain jab ye (data, None) de.
 
     # ---- Header: kaun sa bill, kab, kyun ----
-    invoice_id = request.form.get('invoice_id', type=int)
+    invoice_id = form.get('invoice_id', type=int)
     invoice = None
     if invoice_id:
         invoice = PurchaseInvoice.query.filter_by(id=invoice_id, is_deleted = False).first()
@@ -28,7 +29,7 @@ def read_return_form():
     if invoice.status != "Posted":
         return None, "A return can be made only against a posted bill."        
 
-    return_date_raw = (request.form.get('return_date') or "").strip()
+    return_date_raw = (form.get('return_date') or "").strip()
     try:
         return_date = datetime.strptime(return_date_raw, "%Y-%m-%d").date()
     except ValueError:
@@ -36,7 +37,7 @@ def read_return_form():
     if return_date < invoice.invoice_date:
         return None, "The return date cannot be before the bill date."
 
-    reason = (request.form.get('reason') or "").strip()
+    reason = (form.get('reason') or "").strip()
     if not reason:
         return None, "Enter the reason for the return."
     if len(reason) > 255:
@@ -49,13 +50,13 @@ def read_return_form():
     seen_ids = []
     i = 0
     while True:
-        line_id = request.form.get(f'invoice_line_id_{i}', type=int)
+        line_id = form.get(f'invoice_line_id_{i}', type=int)
         if line_id is None:
             break
 
         # Ek bill line se do tarah ka maal wapas ja sakta hai: qty_N = passed me se, rejected_qty_N = rejected me se
-        amounts = {"passed": request.form.get(f"qty_{i}", type=float),
-                   "rejected": request.form.get(f"rejected_qty_{i}", type=float)}
+        amounts = {"passed": form.get(f"qty_{i}", type=float),
+                   "rejected": form.get(f"rejected_qty_{i}", type=float)}
         # qty khaali ya 0 = ye line return me nahi hai, chhod do
         if any(value not in (None, 0) for value in amounts.values()):
             invoice_line = db.session.get(PurchaseInvoiceLine, line_id)
@@ -90,11 +91,11 @@ def read_return_form():
     charge_rows = []
     j = 0
     while True:
-        if f"charge_id_{j}" not in request.form:
+        if f"charge_id_{j}" not in form:
             break           # aur charge rows nahi
-        charge_id = request.form.get(f"charge_id_{j}", type=int)
-        amount = request.form.get(f"charge_amount_{j}", type=float)
-        effect = (request.form.get(f"charge_effect_{j}") or "add").strip()
+        charge_id = form.get(f"charge_id_{j}", type=int)
+        amount = form.get(f"charge_amount_{j}", type=float)
+        effect = (form.get(f"charge_effect_{j}") or "add").strip()
 
         # Poori khaali row (na charge, na amount) chhod do
         if charge_id is not None or amount is not None:
@@ -152,14 +153,8 @@ def purchase_return_list():
         returns=returns
         )
 
-@purchase_returns_bp.route('/purchase_returns/add', methods=['POST'])
-def purchase_returns_add():
-    data, error = read_return_form()
-    if error :
-         # Return ka form Purchase invoice page par hai, isliye galti par wahin wapas
-        flash(error, "error")
-        return redirect(url_for("purchase_invoices.purchase_invoices_list", tab="completed"))
-
+def save_return(data):
+    # data = read_return_form ka jawab. Return banata aur post karta hai (stock + voucher); InventoryError caller sambhalta hai, commit bhi caller karta hai.
     # PR-2026-001 jaisa number: us saal ke returns gin ke (Cancelled bhi gine jaate hain, number dobara nahi aata)
     year = data["return_date"].year
     count = PurchaseReturn.query.filter(PurchaseReturn.pr_no.like(f"PR-{year}-%")).count()
@@ -194,14 +189,34 @@ def purchase_returns_add():
         charge_row.purchase_return = purchase_return
         db.session.add(charge_row)
 
-    # Vendor ledger me paisa ghatao (posting.py), phir ek hi commit: sab kuch ya kuch nahi
+    # Vendor ledger me paisa ghatao (posting.py)
+    post_return(purchase_return)
+    return purchase_return
+
+
+def return_cancel_error(purchase_return):
+    # Return cancel ho sakta hai ya nahi (abhi sirf "pehle se cancelled" rok hai). Wajah ya None.
+    if purchase_return.status == "Cancelled":
+        return "This return is already cancelled."
+    return None
+
+
+@purchase_returns_bp.route('/purchase_returns/add', methods=['POST'])
+def purchase_returns_add():
+    data, error = read_return_form()
+    if error :
+         # Return ka form Purchase invoice page par hai, isliye galti par wahin wapas
+        flash(error, "error")
+        return redirect(url_for("purchase_invoices.purchase_invoices_list", tab="completed"))
+    # Ek hi commit: sab kuch ya kuch nahi
     try:
-        post_return(purchase_return)
+        purchase_return = save_return(data)
     except InventoryError as error:
         db.session.rollback()
         flash(str(error), "error")
         return redirect(url_for("purchase_invoices.purchase_invoices_list", tab="completed"))
     db.session.commit()
+    pr_no = purchase_return.pr_no
 
     vendor_name = data["invoice"].vendor.name
     flash(f"Return {pr_no} posted. {vendor_name} will credit you ₹{data['total_amount']:,.2f}.", "success")

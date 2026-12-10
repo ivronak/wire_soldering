@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Gateway - Accounts mockup</title><link rel="stylesheet" href="tally.css"></head>
+<body>
+<script src="tally.js"></script>
+<script>
+  /* Gateway of Tally: left me Current Period / Date / Company, beech me menu (Masters, Transactions, Utilities, Reports).
+     NOTE: Gateway ka exact layout web research + yaad se; asli Tally se verify baaki (T0). */
+  var M = [
+    ["h", "Masters"], ["Create", "msg"], ["Alter", "msg"], ["Chart of Accounts", "group_summary.html?g=All"], ["gap"],
+    ["h", "Transactions"], ["Vouchers", "voucher.html?type=Payment"], ["Day Book", "daybook.html"], ["gap"],
+    ["h", "Utilities"], ["Banking", "msg"], ["gap"],
+    ["h", "Reports"], ["Balance Sheet", "balance_sheet.html"], ["Profit & Loss A/c", "profit_loss.html"], ["Stock Summary", "msg"], ["Ratio Analysis", "msg"], ["gap"],
+    ["Display More Reports", "trial_balance.html"], ["Dashboard", "msg"], ["gap"], ["Quit", "q"]
+  ];
+  var html = '<div class="gw"><div class="left">' +
+    '<div><div class="lt">Current Period</div><div class="lb"><b>' + T.period + '</b></div></div>' +
+    '<div><div class="lt">Current Date</div><div class="lb"><b>' + T.dayName(T.today) + ', ' + T.today.getDate() + ' Dec, 2026</b></div></div>' +
+    '<div><div class="lt">Name of Company</div><div class="lb"><b>' + T.company + '</b><small>Last entry made on 9-Dec-26</small></div></div></div>' +
+    '<div class="menu"><div class="mt">Gateway of Tally</div>';
+  M.forEach(function (m) {
+    if (m[0] === "gap") html += '<div class="gap"></div>';
+    else if (m[0] === "h") html += '<div class="mh">' + m[1] + '</div>';
+    else html += '<a href="#" data-go="' + m[1] + '"><span class="u">' + m[0].charAt(0) + '</span>' + T.esc(m[0].slice(1)) + '</a>';
+  });
+  html += '</div></div>';
+  T.mount({ title: "Gateway of Tally", bg: "white", html: html, side: T.sideVoucherButtons(), bar: [["Q", "Quit"], ["Alt+G", "Go To"], ["Enter", "Select"], ["F4-F9", "Vouchers"]] });
+  var links = T.$$(".menu a"), idx = 3;   // pehla selected = Chart of Accounts ke aas-paas nahi, Vouchers
+  idx = links.findIndex(function (a) { return a.textContent === "Vouchers"; });
+  function paint() { links.forEach(function (a, i) { a.classList.toggle("on", i === idx); }); }
+  function open(a) {
+    var g = a.getAttribute("data-go");
+    if (g === "msg") T.message("Not in this mockup", a.textContent.trim() + " will be built later. It works the same way as in Tally.");
+    else if (g === "q") T.message("Quit", "This is a mockup. Use 'Mockup home' on the top bar to leave.");
+    else location.href = g;
+  }
+  links.forEach(function (a, i) { a.addEventListener("click", function (e) { e.preventDefault(); idx = i; paint(); open(a); }); });
+  paint();
+  T.onKey = function (e) {
+    if (T.dlgOpen) return;
+    if (e.key === "ArrowDown") { e.preventDefault(); idx = (idx + 1) % links.length; paint(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); idx = (idx - 1 + links.length) % links.length; paint(); }
+    else if (e.key === "Enter") { e.preventDefault(); open(links[idx]); }
+    else if (e.key.length === 1 && !e.ctrlKey && !e.altKey) {
+      var k = e.key.toLowerCase(), found = links.filter(function (a) { return a.textContent.charAt(0).toLowerCase() === k; });
+      if (found.length) { idx = links.indexOf(found[0]); paint(); if (found.length === 1) open(found[0]); }
+    }
+  };
+</script>
+</body></html>

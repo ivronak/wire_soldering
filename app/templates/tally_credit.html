@@ -1,0 +1,33 @@
+{% extends "tally_base.html" %}
+{# Credit Note Creation (Alt+F6): invoice -> returned qty / damaged qty -> reason -> Accept. Logic static/js/tally_credit.js #}
+{% block title %}Credit note{% endblock %}
+{% block win_title %}Accounting Voucher Creation{% endblock %}
+{% block win_close %}{{ config.back }}{% endblock %}
+
+{% block body %}
+<div class="v-head">
+  <div><span class="v-type">Credit Note</span></div>
+  <div class="v-date"><input class="t-in bold" id="c-date" autocomplete="off" size="12" style="text-align:right" /><small id="c-day"></small></div>
+</div>
+{% if c.prefill %}<div class="v-sub">From Store return request <b>{{ c.prefill.no }}</b>. Check the quantities, then accept.</div>{% endif %}
+<div class="v-field"><span>Original Invoice</span><span>: <input class="t-in bold" id="c-inv" autocomplete="off" size="34" /></span><span class="v-cur v-sub" id="c-party"></span></div>
+<table class="v" id="c-items"><thead><tr><th>Name of Item</th><th class="n" style="width:90px">Invoiced</th><th class="n" style="width:90px">Can return</th><th class="n" style="width:100px">Returned</th><th class="n" style="width:100px">Damaged</th><th class="n" style="width:100px">Rate</th><th class="n" style="width:70px">GST %</th></tr></thead><tbody id="c-rows"></tbody></table>
+<div class="v-foot">
+  <div><div class="v-sub" style="margin-bottom:2px">Narration (reason for the return):</div><textarea id="c-narr"></textarea>
+    <div class="v-sub" style="margin-top:4px">Good goods go back to the same stock batch. Damaged goods are credited but not added to stock.</div></div>
+  <div class="tot" style="text-align:right;line-height:1.5"><div class="v-sub" id="c-tax"></div><div style="font-size:1.1em">Credit &nbsp; <b id="c-total">0.00</b></div></div>
+</div>
+{% endblock %}
+
+{% block bar %}<span><b>Esc</b>: Quit</span><span><b>Ctrl+A</b>: Accept</span><span><b>F2</b>: Date</span><span><b>Alt+G</b>: Go To</span>{% endblock %}
+
+{% block side %}
+  <a href="{{ url_for('tally.r_daybook', type='Credit note') }}">Credit Note Register</a>
+  <div class="gap"></div>
+  <a href="#" id="side-accept"><b>Ctrl+A</b>: Accept</a>
+{% endblock %}
+
+{% block page_js %}
+<script>window.CREDIT = {{ c|tojson }};</script>
+<script src="{{ url_for('static', filename='js/tally_credit.js') }}"></script>
+{% endblock %}

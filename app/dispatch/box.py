@@ -1,6 +1,8 @@
 # Point 4 (client meeting 3): packing ab Production me nahi, Dispatch par hoti hai. Saare items ka ek hi "standard box" (20 KG corrugated).
 # Yahan: standard box ki setting (kaunsa material + kitne KG), aur challan par "kitne box use hue" likhne par box ka stock ghatana / wapas karna.
 # Setting AppSetting table me (koi hardcoded material nahi). Stock ki rows inventory/posting.py ke add_movement se, ref_type "DCBOX".
+from app.accounts.autopost import SRC_PACKING, post_packing, reverse_for
+from app.auth import service as auth_service
 from app.extensions import db
 from app.inventory.money import q4, value_for_out
 from app.inventory.posting import InventoryError, add_movement, available_lots, balance, reverse_document
@@ -91,8 +93,10 @@ def use_boxes(challan):
         need = q4(need - take)
     if need > 0.00005:
         raise InventoryError(f"Not enough {box['rm'].name} in stock: {boxes} boxes were entered but only {q4(boxes - need):g} are available.")
+    post_packing(challan, auth_service.actor_id())          # accounts me bhi: box ka kharcha
 
 
 def give_back_boxes(challan):
-    # Challan cancel: box ka stock wapas (ulti rows)
+    # Challan cancel: box ka stock wapas (ulti rows) aur kharche ka voucher ulta
     reverse_document(REF_TYPE, challan.id, "Reversal: dispatch challan cancelled")
+    reverse_for(SRC_PACKING, challan.id, "Dispatch challan cancelled", created_by_id=auth_service.actor_id())

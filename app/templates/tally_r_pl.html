@@ -1,0 +1,12 @@
+{% extends "tally_report_base.html" %}
+{% from "tally_r_macros.html" import sheet with context %}
+{% block report %}
+<table class="rep pl">
+  <thead><tr><th>Particulars</th><th class="n" style="width:90px"></th><th class="n" style="width:120px">{{ period }}</th><th class="vsep"></th><th>Particulars</th><th class="n" style="width:90px"></th><th class="n" style="width:120px">{{ period }}</th></tr></thead>
+  <tbody>
+    {{ sheet(trading, pl.total1, pl.total1) }}
+    {{ sheet(pnl, pl.total2, pl.total2) }}
+  </tbody>
+</table>
+<div class="rep-sub" style="margin-top:6px">Stock is kept perpetually: purchases go to Stock-in-hand and the cost of goods sold is booked on each sale, so there is no separate opening / closing stock line.</div>
+{% endblock %}

@@ -1,0 +1,20 @@
+{% extends "tally_report_base.html" %}
+{% block subtitle %} <span class="rep-sub">- {{ group.name }}</span>{% endblock %}
+{% block report %}
+<table class="rep">
+  <thead><tr><th>Particulars</th><th class="n" style="width:150px">Opening Balance</th><th class="n" style="width:140px">Debit</th><th class="n" style="width:140px">Credit</th><th class="n" style="width:150px">Closing Balance</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    {% if r.kind == 'group' %}
+      <tr class="row grp" data-href="{{ url_for('tally.r_group', group_id=r.obj.id, **qs) }}"><td>{{ r.obj.name }}</td>
+    {% else %}
+      <tr class="row" data-href="{{ url_for('tally.r_ledger', ledger_id=r.obj.id, **qs) }}"><td style="padding-left:20px">{{ r.obj.name }}{% if not r.obj.is_active %} <span class="rep-sub">(inactive)</span>{% endif %}</td>
+    {% endif %}
+      <td class="n">{{ dr_cr(r.open) if r.open else '' }}</td><td class="n">{{ inr(r.dr, true) }}</td><td class="n">{{ inr(r.cr, true) }}</td><td class="n">{{ dr_cr(r.close) if r.close else '' }}</td></tr>
+  {% else %}
+    <tr><td colspan="5" class="rep-sub" style="padding:14px 6px">No balances or transactions in this group for the period.</td></tr>
+  {% endfor %}
+  <tr class="tot"><td>Grand Total</td><td class="n">{{ dr_cr(total.open) if total.open else '' }}</td><td class="n">{{ inr(total.dr) }}</td><td class="n">{{ inr(total.cr) }}</td><td class="n">{{ dr_cr(total.close) if total.close else '0.00' }}</td></tr>
+  </tbody>
+</table>
+{% endblock %}

@@ -1,0 +1,21 @@
+{% extends "tally_base.html" %}
+{# Voucher Types: abhi sirf dekhna (type fixed hain). Har type ka prefix + is FY ka count / aakhri number #}
+{% block title %}Voucher Types{% endblock %}
+{% block win_title %}List of Voucher Types{% endblock %}
+{% block win_close %}{{ back }}{% endblock %}
+
+{% block body %}
+<div class="rep-title">VOUCHER TYPES &nbsp; <span style="font-weight:400;letter-spacing:0">Financial year {{ fy }} (numbering restarts every 1 April)</span></div>
+<table class="rep">
+  <thead><tr><th>Name</th><th>Prefix</th><th class="n">Vouchers this year</th><th class="n">Last number</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr class="row"><td>{{ r.name }}</td><td>{{ r.prefix }}</td><td class="n">{{ r.count }}</td><td class="n">{{ r.last or '-' }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}
+
+{% block bar %}<span><b>Esc</b>: Back</span><span><b>Alt+G</b>: Go To</span>{% endblock %}
+
+{% block page_js %}<script>Tally.rows("table.rep tr.row");</script>{% endblock %}

@@ -36,6 +36,10 @@ SYSTEM_LEDGERS = [
     ("cash", "Cash", "Cash-in-hand"),
     ("stock_in_hand", "Stock-in-hand", "Stock-in-hand"),
     ("cogs", "Cost of Goods Sold", "Direct Expenses"),
+    # Dispatch me lage box ka kharcha: Dr yeh ledger, Cr Stock-in-hand (migration e4b8c2a7f1d9)
+    ("packing_expense", "Packing Material Expense", "Direct Expenses"),
+    # Ginti me maal kam nikla (kharcha) ya zyada (ulta): stock adjustment approve hote hi (migration f5c9d3b8a2e6)
+    ("stock_adjustment", "Stock Adjustment", "Indirect Expenses"),
     ("round_off", "Round Off", "Indirect Expenses"),
     ("output_cgst", "Output CGST", "Duties & Taxes"),
     ("output_sgst", "Output SGST", "Duties & Taxes"),

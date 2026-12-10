@@ -31,6 +31,7 @@
   </table>
 
   {% if v.source_type == 'manual' and v.status == 'Posted' and not v.reverses_voucher_id and can_edit('vouchers') %}
+  <a href="{{ url_for('tally.voucher_alter', voucher_id=v.id) }}" class="inline-block px-3 py-2 text-[13.5px] border border-slate-300 rounded hover:bg-slate-100">Alter (Tally screen)</a>
   <form method="post" action="{{ url_for('vouchers.voucher_reverse', voucher_id=v.id) }}" class="flex gap-2 max-w-xl">
     <input type="text" name="reason" required minlength="3" placeholder="Reason to reverse this voucher" aria-label="Reason to reverse" class="flex-1 px-3 py-2 text-[13.5px] border border-slate-300 rounded" />
     <button type="submit" class="px-3 py-2 text-[13.5px] border border-slate-300 rounded hover:bg-slate-100" onclick="return confirm('Reverse this voucher?')">Reverse</button>

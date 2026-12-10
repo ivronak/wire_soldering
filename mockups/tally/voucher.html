@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Voucher - Accounts mockup</title><link rel="stylesheet" href="tally.css"></head>
+<body>
+<script src="tally.js"></script>
+<script>
+  /* Payment / Receipt / Contra / Journal voucher — Tally jaisa: Account + Particulars (single entry), Ctrl+H se double entry (Dr/Cr),
+     ledger type karke chunna, Enter se aage, khaali Particulars par Enter = narration, Ctrl+A = Accept. Real Tally help-page screenshots se bana. */
+  var type = T.param("type") || "Payment", alter = !!T.param("alter");
+  var NUM = { Payment: 14, Receipt: 22, Contra: 5, Journal: 9 };
+  var dbl = type === "Journal";
+  var PRESET = {
+    Payment: { acc: "HDFC Bank", rows: [["Shree Chemicals", 120000]], narr: "Paid against purchase bill SC/0912" },
+    Receipt: { acc: "HDFC Bank", rows: [["Auto Components Ltd", 250000]], narr: "Cheque received against INV-2026-014" },
+    Journal: { rows: [["Dr", "Office Expenses", 4500], ["Cr", "Shree Chemicals", 4500]], narr: "Expense booked through vendor" },
+    Contra: { acc: "Cash", rows: [["HDFC Bank", 50000]], narr: "Cash deposited in bank" }
+  };
+  var rows = [], acc = null;
+  function ledgerByName(n) { return T.ledgers.filter(function (l) { return l.n === n; })[0]; }
+  function bal(l) { return T.inr(l.bal) + " " + l.s; }
+
+  function build() {
+    var title = (alter ? "Accounting Voucher Alteration" : "Accounting Voucher Creation");
+    var head = '<div class="v-head"><div><span class="v-type">' + type + '</span><span class="v-no">No. ' + (NUM[type] + (alter ? 0 : 0)) + '</span></div>' +
+      '<div class="v-date"><b>' + T.dateStr(T.today) + '</b><small>' + T.dayName(T.today) + '</small></div></div>';
+    var accBlock = dbl ? "" :
+      '<div class="v-field"><span>Account</span><span>: <input class="t-in bold" id="acc" autocomplete="off" size="28"></span><span></span>' +
+      '<span class="v-cur v-sub" id="accbal"></span></div>';
+    var table = dbl
+      ? '<table class="v" id="tbl"><thead><tr><th style="width:56px"></th><th>Particulars</th><th class="n" style="width:150px">Debit</th><th class="n" style="width:150px">Credit</th></tr></thead><tbody id="rows"></tbody></table>'
+      : '<table class="v" id="tbl"><thead><tr><th>Particulars</th><th class="n" style="width:170px">Amount</th></tr></thead><tbody id="rows"></tbody></table>';
+    var foot = '<div class="v-foot"><div><div class="v-sub" style="margin-bottom:2px">Narration:</div><textarea id="narr"></textarea></div>' +
+      '<div class="tot"><span id="tot-d" style="display:inline-block;min-width:140px">0.00</span>' + (dbl ? '<span id="tot-c" style="display:inline-block;min-width:150px">0.00</span>' : "") + '</div></div>';
+    T.mount({
+      title: title, bg: "peach", html: head + accBlock + table + foot,
+      side: T.sideVoucherButtons().concat(["gap", ["Ctrl+H", "Change Mode", function () { T.onMode(); }], ["Ctrl+A", "Accept", function () { T.onAccept(); }]]),
+      bar: [["Q", "Quit", function () { T.back(); }], ["A", "Accept", function () { T.onAccept(); }], ["H", "Change Mode", function () { T.onMode(); }], ["D", "Delete", function () { T.toast(alter ? "Delete asks for a reason and keeps an edit log" : "Nothing to delete"); }]]
+    });
+    T.$("#tbl").setAttribute("data-mode", dbl ? "double" : "single");
+    rows = [];
+    if (!dbl) bindAcc();
+    var p = PRESET[type];
+    if (alter && p) {
+      if (!dbl && p.acc) { setAcc(ledgerByName(p.acc), true); }
+      p.rows.forEach(function (r) { addRow(dbl ? { side: r[0], l: ledgerByName(r[1]), amt: r[2] } : { l: ledgerByName(r[0]), amt: r[1] }, true); });
+      T.$("#narr").value = p.narr || "";
+      totals(); T.$("#narr").focus();
+    } else {
+      if (dbl) addRow({ side: "Dr" }, false); else T.$("#acc").focus();
+    }
+    T.$("#narr").addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); T.onAccept(); } });
+  }
+
+  function accFilter(l) {
+    // Payment: Cr account cash/bank; Receipt: Dr account cash/bank; Contra: cash/bank dono taraf
+    return T.cash(l);
+  }
+  function bindAcc() {
+    var el = T.$("#acc");
+    T.bindLookup(el, "List of Ledger Accounts", function () { return T.ledgerItems(accFilter); }, function (it) { setAcc(it.data); T.$$("#rows .lg")[0] ? T.$$("#rows .lg")[0].focus() : addRow({}, false); });
+  }
+  function setAcc(l, noFocus) {
+    acc = l; T.$("#acc").value = l.n;
+    T.$("#accbal").innerHTML = 'Current balance : <span class="red">' + bal(l) + '</span>';
+    if (!rows.length) addRow({}, true);
+  }
+
+  function rowEl(r) { return r.el; }
+  function addRow(init, noFocus) {
+    var r = { l: init.l || null, amt: init.amt || 0, side: init.side || "Dr" };
+    var tr = document.createElement("tr"); r.el = tr;
+    if (dbl) {
+      tr.innerHTML = '<td><input class="t-in sd" size="3" value="' + r.side + '"></td><td><input class="t-in bold lg" autocomplete="off" size="30" value="' + (r.l ? T.esc(r.l.n) : "") + '"><div class="v-sub cb"></div></td>' +
+        '<td class="n"><input class="t-in num am dr" value="' + (r.side === "Dr" && r.amt ? r.amt : "") + '"></td><td class="n"><input class="t-in num am cr" value="' + (r.side === "Cr" && r.amt ? r.amt : "") + '"></td>';
+    } else {
+      tr.innerHTML = '<td><input class="t-in bold lg" autocomplete="off" size="30" value="' + (r.l ? T.esc(r.l.n) : "") + '"><div class="v-sub cb"></div></td><td class="n"><input class="t-in num am" value="' + (r.amt || "") + '"></td>';
+    }
+    T.$("#rows").appendChild(tr); rows.push(r);
+    var lg = T.$(".lg", tr), sd = T.$(".sd", tr), ams = T.$$(".am", tr);
+    function showBal() { T.$(".cb", tr).innerHTML = r.l ? 'Cur Bal: ' + bal(r.l) : ""; }
+    showBal();
+    var filt = function (l) { if (type === "Contra") return T.cash(l); return acc && !dbl ? l !== acc : true; };
+    T.bindLookup(lg, "List of Ledger Accounts", function () { return T.ledgerItems(filt); }, function (it) {
+      r.l = it.data; lg.value = it.data.n; showBal();
+      (ams.length ? (dbl ? (r.side === "Dr" ? ams[0] : ams[1]) : ams[0]) : lg).focus();
+    });
+    lg.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" && !lg.value.trim() && rows.indexOf(r) > 0) { e.preventDefault(); e.stopPropagation(); T.lookupClose(); T.$("#narr").focus(); }
+      if (e.key === "Backspace" && !lg.value && rows.length > 1 && rows.indexOf(r) === rows.length - 1 && !dbl) { /* Tally: khaali par Backspace pichhli row */ }
+    });
+    ams.forEach(function (am) {
+      am.addEventListener("input", function () { r.amt = parseFloat(am.value) || 0; totals(); });
+      am.addEventListener("keydown", function (e) {
+        if (e.key !== "Enter") return;
+        e.preventDefault(); e.stopPropagation();
+        r.amt = parseFloat(am.value) || 0; totals();
+        if (!r.amt) { T.message("Error", "Amount cannot be zero."); return; }
+        if (rows.indexOf(r) === rows.length - 1) {
+          if (dbl) { var d = dr() - cr(); if (Math.abs(d) < 0.005) { T.$("#narr").focus(); return; } addRow({ side: d > 0 ? "Cr" : "Dr", amt: Math.abs(d) }, false); }
+          else addRow({}, false);
+        }
+        else T.$$(".lg", rows[rows.indexOf(r) + 1].el)[0].focus();
+      });
+    });
+    if (sd) {
+      sd.addEventListener("keydown", function (e) {
+        var k = e.key.toLowerCase();
+        if (k === "d" || k === "c") { e.preventDefault(); r.side = k === "d" ? "Dr" : "Cr"; sd.value = r.side; ams.forEach(function (a) { a.value = ""; }); r.amt = 0; totals(); }
+        else if (k === "enter") { e.preventDefault(); e.stopPropagation(); lg.focus(); }
+      });
+    }
+    if (!noFocus) { (dbl ? sd : lg).focus(); if (dbl && init.amt) { /* balancing figure already filled */ } }
+    totals();
+  }
+  function dr() { return rows.reduce(function (s, r) { return s + (dbl ? (r.side === "Dr" ? r.amt : 0) : r.amt); }, 0); }
+  function cr() { return rows.reduce(function (s, r) { return s + (dbl && r.side === "Cr" ? r.amt : 0); }, 0); }
+  function totals() {
+    if (dbl) { T.$("#tot-d").textContent = T.inr(dr()); T.$("#tot-c").textContent = T.inr(cr()); }
+    else T.$("#tot-d").textContent = T.inr(dr());
+  }
+
+  T.onMode = function () {
+    if (type === "Journal") { T.toast("A Journal is always in double entry mode"); return; }
+    T.message("Change Mode", "Double entry mode for " + type + " vouchers is in the next step of the mockup. Single entry (Account / Particulars) is shown here, as in Tally.");
+  };
+  T.onAccept = function () {
+    var used = rows.filter(function (r) { return r.l && r.amt; });
+    if (!dbl && !acc) { T.message("Error", "Select the Account ledger first."); return; }
+    if (!used.length) { T.message("Error", "Enter at least one ledger with an amount."); return; }
+    if (dbl && Math.abs(dr() - cr()) > 0.005) { T.message("Error", "Total debit and total credit are not equal (difference " + T.inr(Math.abs(dr() - cr())) + ")."); return; }
+    T.accept("Accept ?", function () {
+      T.toast(type + " voucher No. " + NUM[type] + (alter ? " altered. Edit log updated." : " saved."));
+      if (alter) { setTimeout(function () { T.back("daybook.html"); }, 900); return; }
+      NUM[type]++; acc = null; build();
+    });
+  };
+  T.backTo = alter ? "daybook.html" : "index.html";
+  T.onEscape = function () { T.back(T.backTo); };
+  build();
+</script>
+</body></html>

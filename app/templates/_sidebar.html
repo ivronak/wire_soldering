@@ -39,11 +39,15 @@
     #sidebar .nav-link.is-active::before { content: ''; position: absolute; left: 0; top: 6px; bottom: 6px; width: 3px; border-radius: 2px; background: linear-gradient(180deg, var(--logo-azure), var(--accent)); }
     #sidebar .nav-link-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-    /* Dashboard: akela link (drawer nahi), drawer header jaisa dikhta hai */
+    /* Single-page module link (jaise Dashboard ya Accounts -> Tally view): seedha 1-click link */
     #sidebar .nav-solo { margin: 2px 8px; padding: 8px 10px; gap: 10px; font-size: 13.5px; font-weight: 600; color: var(--ink-soft); }
     #sidebar .nav-solo svg { width: 18px; height: 18px; color: var(--ink-faint); }
     #sidebar .nav-solo.is-active { color: var(--accent-text); }
     #sidebar .nav-solo.is-active svg { color: var(--accent); }
+    /* Alag naam wala single module (Accounts -> Tally view): dedicated section cap + direct link (1-item drawer ki jagah) */
+    #sidebar .nav-solo-sec { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line-soft); }
+    #sidebar .nav-solo-sec:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+    #sidebar .nav-solo-cap { padding: 4px 18px 2px; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-faint); }
 
     /* Masters ke sub-group drawers (Common / Production / ...): chhote uppercase header */
     #sidebar .nav-panel-inner .nav-sub > .nav-head { width: calc(100% - 8px); margin: 3px 4px 0 3px; padding: 6px 10px; font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; font-weight: 700; color: var(--ink-faint); }
@@ -83,9 +87,16 @@
   <nav id="sidebar-nav" class="flex-1 overflow-y-auto pb-3" aria-label="Main menu">
     {% for m in nav_modules %}
       {% if m.single %}
-        {# Dashboard: ek hi page — seedha link #}
+        {# Single-page module: seedha 1-click link (agar label module se alag ho to section heading ke saath) #}
         {% set p = m.groups[0].pages[0] %}
-        <a href="{{ p.url }}" class="nav-link nav-solo{% if p.active == active_nav %} is-active{% endif %}"{% if p.active == active_nav %} aria-current="page"{% endif %} data-nav-text="{{ p.label|lower }}"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="{{ p.icon }}"/></svg><span class="nav-link-label">{{ p.label }}</span></a>
+        {% if m.label != p.label %}
+          <section class="nav-solo-sec" data-nav-solo-sec="{{ m.id }}" data-nav-label="{{ m.label|lower }}">
+            <div class="nav-solo-cap">{{ m.label }}</div>
+            <a href="{{ p.url }}" class="nav-link nav-solo{% if p.active == active_nav %} is-active{% endif %}"{% if p.active == active_nav %} aria-current="page"{% endif %} data-nav-text="{{ (m.label ~ ' ' ~ p.label)|lower }}"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="{{ p.icon }}"/></svg><span class="nav-link-label">{{ p.label }}</span></a>
+          </section>
+        {% else %}
+          <a href="{{ p.url }}" class="nav-link nav-solo{% if p.active == active_nav %} is-active{% endif %}"{% if p.active == active_nav %} aria-current="page"{% endif %} data-nav-text="{{ p.label|lower }}"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="{{ p.icon }}"/></svg><span class="nav-link-label">{{ p.label }}</span></a>
+        {% endif %}
       {% else %}
         {% set mod = namespace(active=false) %}
         {% for g in m.groups %}{% for p in g.pages %}{% if p.active == active_nav %}{% set mod.active = true %}{% endif %}{% endfor %}{% endfor %}
@@ -225,6 +236,10 @@
           g.classList.toggle('nav-hide', !has);
           if (q && has) g.setAttribute('data-force-open', ''); else g.removeAttribute('data-force-open');
           syncPanel(g);
+        });
+        [].forEach.call(nav.querySelectorAll('.nav-solo-sec'), function (s) {
+          var has = !q || s.querySelector('.nav-link:not(.nav-hide)') !== null;
+          s.classList.toggle('nav-hide', !has);
         });
         empty.classList.toggle('hidden', !q || anyLink);
       }

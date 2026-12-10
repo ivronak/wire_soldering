@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en" class="tally-page">
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/favicon.png') }}" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="csrf-token" content="{{ csrf_token() }}" />
+  <title>{% block title %}Gateway{% endblock %} - Nrupex Accounts</title>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  {# Nrupex theme variables (theme.js) Tally CSS se PEHLE; Tailwind CDN yahan nahi chahiye #}
+  <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/tally.css') }}" />
+  <script src="{{ url_for('static', filename='js/csrf.js') }}"></script>
+  {% block page_css %}{% endblock %}
+</head>
+<body class="tally-body">
+<div class="tally">
+  {# Upar ki bar: logo, Go To (Alt+G), ERP par wapas. Tally ki "top menu" jaisi #}
+  <div class="t-top">
+    <div class="brand"><img src="{{ url_for('static', filename='img/nrupex_logo.png') }}" alt="Nrupex" /></div>
+    <a href="{{ url_for('tally.gateway') }}">Gateway</a>
+    <button type="button" id="t-goto"><span class="u">G</span>: Go To <small style="color:var(--ink-muted)">(Alt+G)</small></button>
+    <span class="sp"></span>
+    <span class="cmp">{{ company }}</span>
+    <a href="{{ url_for('dashboard.dashboard_page') }}">Back to ERP</a>
+  </div>
+  <div class="t-body">
+    <div class="t-main">
+      <div class="t-win">
+        <div class="t-title"><span>{% block win_left %}{% endblock %}</span><span class="c">{% block win_title %}Gateway of Tally{% endblock %}</span><a class="x" href="{% block win_close %}{{ url_for('tally.gateway') }}{% endblock %}" title="Close (Esc)">X</a></div>
+        <div class="t-content">
+          {% block body %}{% endblock %}
+          {# Go To / lookup list, Accept dialog, toast: tally.js inhe dhundta hai #}
+          <div class="lookup"><div class="lt"></div><div class="lq"></div><ul></ul></div>
+          <div class="dlg-bg"><div class="dlg"><div class="dt"></div><div class="db"></div></div></div>
+          <div class="toast"></div>
+        </div>
+        <div class="t-bar">{% block bar %}{% endblock %}</div>
+      </div>
+    </div>
+    {# Right button panel: F-key voucher shortcuts (Tally jaisa) #}
+    <div class="t-side">{% block side %}{% endblock %}</div>
+  </div>
+</div>
+<script src="{{ url_for('static', filename='js/tally.js') }}"></script>
+<script>Tally.init({{ config|tojson }});</script>
+{% block page_js %}{% endblock %}
+</body>
+</html>

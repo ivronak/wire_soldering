@@ -1,0 +1,76 @@
+{% extends "tally_base.html" %}
+{# Voucher display (sirf dekhna): auto voucher (Sales, Purchase, Credit / Debit note, Receipt, Opening...) — item detail + Dr / Cr lines. Manual voucher Alter screen par jaata hai. #}
+{% block title %}{{ v.voucher_no }}{% endblock %}
+{% block win_title %}{{ v.voucher_type }} Voucher (Display){% endblock %}
+{% block win_close %}{{ url_for('tally.gateway') }}{% endblock %}
+
+{% block body %}
+<div class="rep-head">
+  <div><div class="rep-title">{{ v.voucher_type|upper }} VOUCHER <span class="rep-sub">- {{ 'Cancelled (reversed)' if v.status == 'Reversed' else ('Reversal' if v.reverses_voucher_id else 'Posted') }}</span></div></div>
+  <div class="period"><b>{{ v.voucher_no }}</b>{{ fmt(v.voucher_date) }}</div>
+</div>
+<div class="rep-sub" style="margin-bottom:8px">{{ source }}{% if v.created_by %} &middot; entered by {{ v.created_by.full_name }}{% endif %}</div>
+
+{% if items %}
+  <div style="margin-bottom:6px"><b>{{ items.party }}</b>{% if items.ref %} <span class="rep-sub">(party bill no. {{ items.ref }})</span>{% endif %}</div>
+  <table class="rep">
+    <thead><tr>{% for c in items.columns %}<th class="{{ 'n' if not loop.first else '' }}">{{ c }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for r in items.rows %}<tr>{% for cell in r %}<td class="{{ 'n' if not loop.first else '' }}">{{ cell }}</td>{% endfor %}</tr>{% endfor %}
+    {% for label, amount in items.notes if amount %}<tr><td colspan="{{ items.columns|length - 1 }}"><i>{{ label }}</i></td><td class="n">{{ inr(amount) }}</td></tr>{% endfor %}
+    <tr class="tot"><td colspan="{{ items.columns|length - 1 }}">Total</td><td class="n">{{ inr(items.total) }}</td></tr>
+    </tbody>
+  </table>
+  {% if items.reason %}<div class="rep-sub" style="margin-top:4px">Reason: {{ items.reason }}</div>{% endif %}
+  <div style="height:12px"></div>
+{% endif %}
+
+<table class="rep">
+  <thead><tr><th>Particulars</th><th class="n" style="width:140px">Debit</th><th class="n" style="width:140px">Credit</th></tr></thead>
+  <tbody>
+  {% for e in v.entries %}
+    <tr class="{{ 'row' if can_do('tally.r_ledger', 'GET') else '' }}" {% if can_do('tally.r_ledger', 'GET') %}data-href="{{ url_for('tally.r_ledger', ledger_id=e.ledger_id) }}"{% endif %}>
+      <td>{{ 'Dr' if e.side == 'Dr' else 'Cr' }} &nbsp; <b>{{ e.ledger.name }}</b> <span class="rep-sub">{{ e.ledger.group.name }}</span></td>
+      <td class="n">{{ inr(e.amount) if e.side == 'Dr' else '' }}</td><td class="n">{{ inr(e.amount) if e.side == 'Cr' else '' }}</td>
+    </tr>
+  {% endfor %}
+  <tr class="tot"><td>Total</td><td class="n">{{ inr(v.total_amount) }}</td><td class="n">{{ inr(v.total_amount) }}</td></tr>
+  </tbody>
+</table>
+{% if v.bill_refs %}
+  <div style="height:10px"></div>
+  <table class="rep">
+    <thead><tr><th>Bill-wise details</th><th>Party</th><th class="n" style="width:140px">Amount</th></tr></thead>
+    <tbody>
+    {% for r in v.bill_refs %}
+      <tr><td>Agst Ref &nbsp; <b>{{ r.sales_invoice.invoice_no if r.sales_invoice else r.purchase_invoice.pi_no }}</b></td><td>{{ r.ledger.name }}</td><td class="n">{{ inr(r.amount) }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+{% endif %}
+{% if v.narration %}<div style="margin-top:8px">Narration: <i>{{ v.narration }}</i></div>{% endif %}
+{% if v.reversal_reason %}<div class="rep-sub" style="margin-top:4px">Reversal reason: {{ v.reversal_reason }}</div>{% endif %}
+{% if v.status == 'Posted' and not v.reverses_voucher_id and v.source_type != 'manual' %}
+  <div class="rep-sub" style="margin-top:8px">This voucher was made automatically. To change or undo it, alter or cancel the original document{% if items %} ({{ items.doc_no }}){% endif %}.</div>
+{% endif %}
+{% endblock %}
+
+{% block bar %}
+  <span><b>Esc</b>: Back</span><span><b>Alt+G</b>: Go To</span>{% if items and items.doc_url %}<span><b>Alt+D</b>: Print / open document</span>{% endif %}{% if cancel_url %}<span><b>Alt+X</b>: Cancel</span>{% endif %}
+{% endblock %}
+
+{% block page_js %}
+<script>
+  {% if items and items.doc_url %}Tally.keys["alt+d"] = function () { location.href = {{ items.doc_url|tojson }}; };{% endif %}
+  {% if cancel_url %}
+  Tally.keys["alt+x"] = function () {
+    Tally.prompt("Cancel {{ v.voucher_no }}", "Reason for cancelling", function (reason) {
+      fetch({{ cancel_url|tojson }}, { method: "POST", body: new URLSearchParams({ reason: reason }) }).then(function (r) { return r.json(); }).then(function (res) {
+        if (res.success) location.href = res.redirect + (res.redirect.indexOf("?") > -1 ? "&" : "?") + "msg=" + encodeURIComponent(res.message); else Tally.message("Error", res.error);
+      });
+    });
+  };
+  {% endif %}
+  Tally.rows("tr.row");
+</script>
+{% endblock %}

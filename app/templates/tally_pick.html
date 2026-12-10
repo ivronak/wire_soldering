@@ -1,0 +1,24 @@
+{% extends "tally_base.html" %}
+{# "Select Ledger / Group": type karke list filter, Up / Down, Enter = us item ko kholo. Lookup list tally.js ka hai #}
+{% block title %}{{ heading }}{% endblock %}
+{% block win_title %}{{ heading }}{% endblock %}
+{% block win_close %}{{ back }}{% endblock %}
+
+{% block body %}
+<div class="frm">
+  <div class="heading">{{ heading }}</div>
+  <div class="row"><label>Name</label><span class="col">:</span><input class="fld" id="pick" type="text" autocomplete="off" data-esc-back /></div>
+  <div class="note">Type to search the list, then press Enter to open.</div>
+</div>
+{% endblock %}
+
+{% block bar %}<span><b>Esc</b>: Back</span><span><b>Up / Down</b>: Move</span><span><b>Enter</b>: Select</span>{% endblock %}
+
+{% block page_js %}
+<script>
+  var ITEMS = {{ items|tojson }};
+  var input = document.getElementById("pick");
+  Tally.bindLookup(input, {{ title|tojson }}, function () { return ITEMS; }, function (it) { location.href = it.url; });
+  input.focus();
+</script>
+{% endblock %}

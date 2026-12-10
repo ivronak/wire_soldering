@@ -1,0 +1,187 @@
+/* tally_sales.js — Tally Sales Voucher (F8). Data window.SALES (app/tally/sales.py).
+   Flow: Party -> Order -> Delivery Note(s) (Space = select) -> Rate / Disc per item -> Charges -> Narration -> Ctrl+A.
+   Total server ke /preview se aata hai (wahi calc_tax jo invoice banate waqt chalta hai), isliye screen aur invoice ka total hamesha ek. Paise integer me. */
+(function () {
+  var S = window.SALES, T = window.Tally;
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var party = null, quote = null, dateIso = S.today, busy = false, dirty = false, timer = null;
+  var picked = {};                 // challan id -> true
+  var items = [];                  // {line, el, rate, disc}
+  var charges = [];                // {charge, effect, amount, el}
+  var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  var DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+  function inr(n) { return Number(n).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function showDate() {
+    var p = dateIso.split("-"), d = new Date(+p[0], +p[1] - 1, +p[2]);
+    $("#s-date").value = d.getDate() + "-" + MON[d.getMonth()] + "-" + d.getFullYear(); $("#s-day").textContent = DAYS[d.getDay()];
+  }
+  function commitDate() {
+    var iso = T.parseDate($("#s-date").value, S.today);
+    if (iso && iso > S.today) { T.message("Error", "The voucher date cannot be in the future."); iso = null; }
+    if (iso) { dateIso = iso; dirty = true; }
+    showDate();
+  }
+
+  /* ---------- Party / Order ---------- */
+  function setParty(p) {
+    party = p; $("#s-party").value = p.label; $("#s-bal").innerHTML = 'Current balance : <span class="red">' + p.bal + "</span>"; dirty = true;
+    quote = null; $("#s-order").value = ""; $("#s-po").textContent = ""; clearItems();
+    if (p.quotations.length === 1) { setOrder(p.quotations[0]); } else { $("#s-order").focus(); }
+  }
+  function clearItems() { items = []; $("#s-rows").innerHTML = ""; picked = {}; $("#s-dns").innerHTML = '<span class="v-sub">choose the order first</span>'; totalsReset(); }
+  function setOrder(q) {
+    quote = q; $("#s-order").value = q.no; $("#s-po").textContent = q.po ? "Customer PO: " + q.po : ""; dirty = true;
+    picked = {}; q.challans.forEach(function (c) { picked[c.id] = true; });
+    renderDns(); renderItems();
+    if (q.challans.length > 1) { var cb = $("#s-dns input"); if (cb) cb.focus(); } else focusItem(0, "rate");
+  }
+  function renderDns() {
+    $("#s-dns").innerHTML = quote.challans.map(function (c) {
+      return '<label style="margin-right:14px"><input type="checkbox" data-c="' + c.id + '"' + (picked[c.id] ? " checked" : "") + "> " + T.esc(c.no) + ' <span class="v-sub">(' + T.esc(c.date) + ")</span></label>";
+    }).join("");
+    Array.prototype.forEach.call(document.querySelectorAll("#s-dns input"), function (cb, i, all) {
+      cb.addEventListener("change", function () { picked[cb.dataset.c] = cb.checked; renderItems(); });
+      cb.addEventListener("keydown", function (e) {
+        // Sirf Enter / Esc yahan roko; baaki keys (Ctrl+A, F2, F4-F9) global handler tak jani chahiye
+        if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); if (i + 1 < all.length) all[i + 1].focus(); else focusItem(0, "rate"); }
+        else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); quit(); }
+      });
+    });
+  }
+  function qtyOf(line) {
+    var q = 0;
+    quote.challans.forEach(function (c) { if (picked[c.id]) q += (c.lines[String(line.line_id)] || 0); });
+    return Math.round(q * 10000) / 10000;
+  }
+
+  /* ---------- Items ---------- */
+  function renderItems() {
+    var old = {}; items.forEach(function (it) { old[it.line.line_id] = it; });
+    items = []; $("#s-rows").innerHTML = "";
+    quote.lines.forEach(function (line) {
+      var qty = qtyOf(line); if (qty <= 0) return;
+      var prev = old[line.line_id];
+      var it = { line: line, qty: qty, rate: prev ? prev.rate : String(line.rate), disc: prev ? prev.disc : String(line.discount) };
+      var tr = document.createElement("tr"); it.el = tr;
+      tr.innerHTML = '<td><b>' + T.esc(line.product) + '</b> <span class="v-sub">' + T.esc(line.code) + '</span></td><td class="n">' + qty + " " + T.esc(line.unit) +
+        '</td><td class="n"><input class="t-in num r" value="' + it.rate + '"></td><td class="n"><input class="t-in num d" value="' + it.disc + '"></td><td class="n">' + line.gst + '</td><td class="n a">-</td>';
+      $("#s-rows").appendChild(tr); items.push(it);
+      var ri = $(".r", tr), di = $(".d", tr);
+      [ri, di].forEach(function (inp) {
+        inp.addEventListener("input", function () { var c = inp.value.replace(/[^0-9.]/g, ""); if (c !== inp.value) inp.value = c; it.rate = ri.value; it.disc = di.value; dirty = true; schedule(); });
+        inp.addEventListener("focus", function () { inp.select(); });
+      });
+      ri.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); di.focus(); } });
+      di.addEventListener("keydown", function (e) {
+        if (e.key !== "Enter") return;
+        e.preventDefault(); e.stopPropagation();
+        var i = items.indexOf(it); if (i + 1 < items.length) focusItem(i + 1, "rate"); else focusCharge(0, "name");
+      });
+    });
+    if (!charges.length && quote.charges && quote.charges.length) {         // quotation ke charges (pehle invoice par) pehle se
+      quote.charges.forEach(function (c) { var m = S.charges.filter(function (x) { return x.id === c.charge_id; })[0]; if (m) addCharge({ charge: m, effect: c.effect, amount: String(c.amount) }); });
+    }
+    if (!charges.length) addCharge({});
+    schedule();
+  }
+  function focusItem(i, which) { var it = items[i]; if (!it) { focusCharge(0, "name"); return; } var el = $(which === "rate" ? ".r" : ".d", it.el); el.focus(); }
+
+  /* ---------- Charges ---------- */
+  function addCharge(init) {
+    var c = { charge: init.charge || null, effect: init.effect || "add", amount: init.amount || "" };
+    var tr = document.createElement("tr"); c.el = tr;
+    tr.innerHTML = '<td><input class="t-in bold cn" autocomplete="off" size="30" value="' + (c.charge ? T.esc(c.charge.label) : "") + '"></td><td><input class="t-in ce" size="6" value="' + (c.effect === "minus" ? "Minus" : "Add") + '"></td>' +
+      '<td class="n"><input class="t-in num ca" value="' + c.amount + '"></td>';
+    $("#s-crows").appendChild(tr); charges.push(c);
+    var cn = $(".cn", tr), ce = $(".ce", tr), ca = $(".ca", tr);
+    T.bindLookup(cn, "List of Charges", function () { return S.charges.map(function (m) { return { id: m.id, label: m.label, data: m }; }); }, function (it) { c.charge = it.data; cn.value = it.data.label; dirty = true; ce.focus(); schedule(); });
+    cn.addEventListener("input", function () { c.charge = null; });
+    cn.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" && !cn.value.trim()) { e.preventDefault(); e.stopPropagation(); T.lookupClose(); $("#s-narr").focus(); }
+    });
+    ce.addEventListener("keydown", function (e) {
+      var k = e.key.toLowerCase();
+      if (k === "a" || k === "m") { e.preventDefault(); c.effect = k === "a" ? "add" : "minus"; ce.value = k === "a" ? "Add" : "Minus"; dirty = true; schedule(); }
+      else if (k === "enter") { e.preventDefault(); e.stopPropagation(); ca.focus(); }
+    });
+    ca.addEventListener("input", function () { var v = ca.value.replace(/[^0-9.]/g, ""); if (v !== ca.value) ca.value = v; c.amount = ca.value; dirty = true; schedule(); });
+    ca.addEventListener("keydown", function (e) {
+      if (e.key !== "Enter") return; e.preventDefault(); e.stopPropagation();
+      if (!(parseFloat(ca.value) > 0)) { T.message("Error", "Amount cannot be zero."); return; }
+      addCharge({}); $(".cn", charges[charges.length - 1].el).focus();
+    });
+    [ce, ca].forEach(function (x) { x.addEventListener("focus", function () { x.select(); }); });
+    return c;
+  }
+  function focusCharge(i, which) { var c = charges[i]; if (c) $(which === "name" ? ".cn" : ".ca", c.el).focus(); else $("#s-narr").focus(); }
+
+  /* ---------- Preview (server) ---------- */
+  function payload() {
+    var rates = {}, discs = {};
+    items.forEach(function (it) { rates[it.line.line_id] = it.rate; discs[it.line.line_id] = it.disc; });
+    return {
+      quotation: quote.id, challans: Object.keys(picked).filter(function (k) { return picked[k]; }), rates: rates, discounts: discs, date: dateIso, narration: $("#s-narr").value,
+      charges: charges.filter(function (c) { return c.charge && parseFloat(c.amount) > 0; }).map(function (c) { return { charge: c.charge.id, effect: c.effect, amount: c.amount }; })
+    };
+  }
+  function schedule() { clearTimeout(timer); timer = setTimeout(preview, 250); }
+  function totalsReset() { $("#s-total").textContent = "0.00"; $("#s-tax").textContent = ""; $("#s-loss").textContent = ""; }
+  function preview() {
+    if (!quote || !items.length) { totalsReset(); return; }
+    fetch(S.urls.preview, { method: "POST", body: new URLSearchParams({ payload: JSON.stringify(payload()) }) }).then(function (r) { return r.json(); }).then(function (res) {
+      if (!res.success) { $("#s-loss").textContent = res.error; return; }
+      res.lines.forEach(function (l) { items.forEach(function (it) { if (it.line.line_id === l.line) $(".a", it.el).textContent = inr(l.net); }); });
+      $("#s-tax").innerHTML = "Items " + inr(res.items_total) + (res.charges_net ? " &nbsp; Charges " + inr(res.charges_net) : "") + " &nbsp; " + (res.inter ? "IGST " + inr(res.tax_total) : "CGST " + inr(res.cgst) + " &nbsp; SGST " + inr(res.sgst));
+      $("#s-total").textContent = inr(res.grand_total);
+      $("#s-loss").textContent = res.loss.length ? "Below cost: " + res.loss.join(", ") + ". The Owner must approve this invoice before it is posted." : "";
+    });
+  }
+
+  /* ---------- Accept / Quit ---------- */
+  function accept() {
+    if (busy) return;
+    if (!quote || !items.length) { T.message("Error", "Choose the party, the order and at least one delivery note."); return; }
+    var pl = payload(); if (!pl.challans.length) { T.message("Error", "Choose at least one delivery note."); return; }
+    T.accept("Accept ?", function () {
+      busy = true;
+      fetch(S.urls.save, { method: "POST", body: new URLSearchParams({ payload: JSON.stringify(pl) }) })
+        .then(function (r) { return r.json().catch(function () { return { success: false, error: "Unexpected response from the server." }; }); })
+        .then(function (res) {
+          busy = false;
+          if (res.success) { dirty = false; location.href = res.redirect + (res.redirect.indexOf("?") > -1 ? "&" : "?") + "msg=" + encodeURIComponent(res.message); }
+          else T.message("Error", res.error || "Could not save.");
+        }).catch(function () { busy = false; T.message("Error", "Could not reach the server."); });
+    });
+  }
+  function quit() { var b = T.back(); if (dirty) T.accept("Quit without saving?", function () { location.href = b; }); else location.href = b; }
+
+  /* ---------- Start ---------- */
+  $("#s-no").textContent = "No. " + S.next; showDate();
+  var partyEl = $("#s-party"), orderEl = $("#s-order"), dateEl = $("#s-date");
+  T.bindLookup(partyEl, "List of Parties", function () { return S.parties.map(function (p) { return { id: p.id, label: p.label, right: p.bal, data: p }; }); }, function (it) { setParty(it.data); });
+  partyEl.addEventListener("input", function () { party = null; quote = null; clearItems(); });
+  T.bindLookup(orderEl, "List of Orders", function () { return party ? party.quotations.map(function (q) { return { id: q.id, label: q.no, right: q.po || "", data: q }; }) : []; }, function (it) { setOrder(it.data); });
+  [partyEl, orderEl].forEach(function (el) { el.addEventListener("keydown", function (e) { if (e.key === "Escape" && !document.querySelector(".lookup.open")) { e.preventDefault(); e.stopPropagation(); quit(); } }); });
+  dateEl.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); commitDate(); partyEl.focus(); }
+    else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); quit(); }
+  });
+  dateEl.addEventListener("focus", function () { dateEl.select(); }); dateEl.addEventListener("blur", commitDate);
+  $("#s-narr").addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); accept(); } else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); quit(); }
+  });
+  $("#s-narr").addEventListener("input", function () { dirty = true; });
+  // Items / charges ke input me Esc = quit
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && /INPUT|TEXTAREA/.test((e.target || {}).tagName || "") && !document.querySelector(".lookup.open") && !document.querySelector(".dlg-bg.open") && !e.defaultPrevented) { e.preventDefault(); e.stopPropagation(); quit(); }
+  }, true);
+  T.keys["ctrl+a"] = accept; T.keys["f2"] = function () { dateEl.focus(); };
+  T.keys["escape"] = quit;      // list band karne ke baad wala Esc bhi bhara hua data bina pooche na phenke
+  var sa = $("#side-accept"); if (sa) sa.addEventListener("click", function (e) { e.preventDefault(); accept(); });
+  partyEl.focus();
+  if (S.preselect) {                              // Dispatch / Quotation se aaye: party + order pehle se
+    var pp = S.parties.filter(function (p) { return p.id === S.preselect.party; })[0];
+    if (pp) { setParty(pp); var qq = pp.quotations.filter(function (q) { return q.id === S.preselect.quote; })[0]; if (qq) setOrder(qq); }
+  }
+})();

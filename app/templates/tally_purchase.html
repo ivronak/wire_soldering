@@ -1,0 +1,35 @@
+{% extends "tally_base.html" %}
+{# Purchase Voucher (F9): party -> Receipt Note (GRN) -> supplier invoice no -> rate / GST -> charges -> Accept. Logic static/js/tally_purchase.js #}
+{% block title %}Purchase voucher{% endblock %}
+{% block win_title %}Accounting Voucher Creation{% endblock %}
+{% block win_close %}{{ config.back }}{% endblock %}
+
+{% block body %}
+<div class="v-head">
+  <div><span class="v-type">Purchase</span></div>
+  <div class="v-date"><input class="t-in bold" id="p-date" autocomplete="off" size="12" style="text-align:right" /><small id="p-day"></small></div>
+</div>
+<div class="v-field"><span>Party A/c name</span><span>: <input class="t-in bold" id="p-party" autocomplete="off" size="34" /></span><span class="v-cur v-sub" id="p-bal"></span></div>
+<div class="v-field"><span>Receipt Note</span><span>: <input class="t-in bold" id="p-item" autocomplete="off" size="34" /></span><span class="v-cur v-sub" id="p-right"></span></div>
+<div class="v-field"><span>Supplier Invoice No.</span><span>: <input class="t-in bold" id="p-sno" autocomplete="off" size="34" maxlength="50" /></span></div>
+<table class="v" id="p-items"><thead><tr><th>Name of Item</th><th style="width:110px">Lot</th><th class="n" style="width:110px">Quantity</th><th class="n" style="width:110px">Rate</th><th class="n" style="width:80px">GST</th><th class="n" style="width:130px">Amount</th></tr></thead><tbody id="p-rows"></tbody></table>
+<table class="v" id="p-charges" style="margin-top:8px"><thead><tr><th>Charges (optional)</th><th style="width:80px">Add / Minus</th><th class="n" style="width:130px">Amount</th></tr></thead><tbody id="p-crows"></tbody></table>
+<div class="v-foot">
+  <div><div class="v-sub" style="margin-bottom:2px">Narration:</div><textarea id="p-narr"></textarea><div class="v-sub" id="p-note" style="margin-top:4px"></div></div>
+  <div class="tot" style="text-align:right;line-height:1.5"><div class="v-sub" id="p-tax"></div><div style="font-size:1.1em">Total &nbsp; <b id="p-total">0.00</b></div></div>
+</div>
+{% endblock %}
+
+{% block bar %}<span><b>Esc</b>: Quit</span><span><b>Ctrl+A</b>: Accept</span><span><b>F2</b>: Date</span><span><b>Alt+G</b>: Go To</span>{% endblock %}
+
+{% block side %}
+  <a href="{{ url_for('tally.r_daybook', type='Purchase') }}"><b>F9</b>: Purchase Register</a>
+  <div class="gap"></div>
+  <a href="#" id="side-accept"><b>Ctrl+A</b>: Accept</a>
+{% endblock %}
+
+{% block page_js %}
+<script>window.PURCH = {{ p|tojson }};</script>
+<script src="{{ url_for('static', filename='js/tally_charges.js') }}"></script>
+<script src="{{ url_for('static', filename='js/tally_purchase.js') }}"></script>
+{% endblock %}

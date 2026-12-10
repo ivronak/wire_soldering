@@ -65,8 +65,8 @@
                   {% if key == 'tc' %}
                     {% for u in urls.tc %}<a href="{{ u }}" target="_blank" class="font-semibold text-accent-text hover:underline mr-2">TC {{ loop.index }}</a>{% endfor %}
                   {% elif key == 'invoice' and not c.invoice %}
-                    {% if c.status == 'Ready' and can_do('sales_invoices.invoices_list') %}
-                    <a href="{{ url_for('sales_invoices.invoices_list', q=q.id) }}" class="inline-block px-3 py-1.5 text-[13px] font-semibold text-ink bg-white border border-slate-300 rounded hover:bg-mist">Create invoice</a>
+                    {% if c.status == 'Ready' and (can_do('tally.sales_new') or can_do('sales_invoices.invoices_list')) %}
+                    <a href="{{ url_for('tally.sales_new', q=q.id) if can_do('tally.sales_new') else url_for('sales_invoices.invoices_list', q=q.id) }}" class="inline-block px-3 py-1.5 text-[13px] font-semibold text-ink bg-white border border-slate-300 rounded hover:bg-mist">Create invoice</a>
                     {% endif %}
                   {% elif urls[key] %}
                     <a href="{{ urls[key] }}" target="_blank" class="font-semibold text-accent-text hover:underline">Open</a>

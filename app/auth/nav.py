@@ -69,6 +69,7 @@ PAGE_ICONS = {
     "vouchers": _DOC,
     "ledger_statement": _LEDGER,
     "accounts_reports": "M3 17l6-6 4 4 8-8M14 7h7v7",
+    "tally": MODULE_ICONS["Accounts"],
     "statement": "M4 6h16M4 10h16M4 14h10M4 18h7",
     "profit": "M3 17l6-6 4 4 8-8M14 7h7v7",
     "stock": _LEDGER,
@@ -78,6 +79,7 @@ PAGE_ICONS = {
     "valuation": _COIN,
     "finished_goods": "M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4",
     "review_stock": "M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z",
+    "return_requests": "M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6",
     "production_orders": _CLIPBOARD,
     "production_planning": "M9 12l2 2 4-4m5 2a9 9 0 11-18 0 9 9 0 0118 0z",
     "material_plan": "M8 7V3m8 4V3M4 11h16M5 5h14a1 1 0 011 1v13a1 1 0 01-1 1H5a1 1 0 01-1-1V6a1 1 0 011-1z",
@@ -104,7 +106,7 @@ def _slug(text):
 
 def build_nav(user):
     # Logged-in user ke liye sidebar: [{id, label, icon, count, single, groups: [{id, label, pages: [{key, label, url, icon, active}]}]}]
-    # Jis module me user ka koi page nahi, wo list me aata hi nahi. Dashboard ek akela page hai -> single=True (drawer nahi, seedha link).
+    # Jis module me user ka koi page nahi, wo list me aata hi nahi. Jis module me sirf 1 page ho (Dashboard ya Accounts -> Tally view), woh single=True (1-click link, 1-item drawer nahi).
     if user is None:
         return []
     perms = service.permissions_of(user)
@@ -112,7 +114,7 @@ def build_nav(user):
     for module in R.MODULES + [R.ADMIN_MODULE]:
         groups, order = {}, []
         for page in R.PAGES + R.ADMIN_PAGES:
-            if page["module"] != module or perms.get(page["key"], 0) < R.LEVEL_VIEW:
+            if page["module"] != module or perms.get(page["key"], 0) < R.LEVEL_VIEW or page["key"] in R.SIDEBAR_HIDDEN:
                 continue
             name = page["group"]
             if name not in groups:
@@ -123,9 +125,10 @@ def build_nav(user):
         if not order:
             continue
         module_id = _slug(module)
+        total = sum(len(groups[n]) for n in order)
         modules.append({
             "id": module_id, "label": module, "icon": MODULE_ICONS.get(module, DEFAULT_ICON),
-            "count": sum(len(groups[n]) for n in order), "single": module == "Dashboard",
+            "count": total, "single": total == 1,
             "groups": [{"id": "%s/%s" % (module_id, _slug(n)) if n else module_id, "label": n, "pages": groups[n]} for n in order],
         })
     return modules

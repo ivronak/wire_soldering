@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Ledger Vouchers - Accounts mockup</title><link rel="stylesheet" href="tally.css"></head>
+<body>
+<script src="tally.js"></script>
+<script>
+  /* Ledger Vouchers: ek ledger ki saari entries running order me (Date / Particulars / Vch Type / Vch No. / Debit / Credit),
+     neeche Closing Balance. Row par Enter = voucher Alter. Demo: Day Book ke entries is ledger ke hisaab se dikhaye. */
+  var name = T.param("l") || "Cash", led = T.ledgers.filter(function (l) { return l.n === name; })[0] || T.ledgers[0];
+  var mine = T.vouchers.filter(function (v) { return v[1] === name; });
+  var body = "", dr = 0, cr = 0;
+  mine.forEach(function (v) {
+    if (!v[6]) { dr += v[4]; cr += v[5]; }
+    body += '<tr class="row' + (v[6] ? " cancelled" : "") + '" data-href="' + T.voucherHref(v) + '"><td>' + T.dateStr(new Date(v[0])) + "</td><td><b>" + T.esc(v[2] === "Sales" ? "Sales - Soldering Wire" : v[2] === "Purchase" ? "Purchase - Raw Material" : "HDFC Bank") + "</b></td><td>" + v[2] + "</td><td>" + T.esc(v[3]) +
+      '</td><td class="n">' + (!v[6] && v[4] ? T.inr(v[4]) : "") + '</td><td class="n">' + (!v[6] && v[5] ? T.inr(v[5]) : "") + "</td></tr>";
+  });
+  if (!mine.length) body = '<tr><td colspan="6" class="dim" style="padding:14px">No vouchers in this period for this ledger (mockup shows demo vouchers only for some ledgers).</td></tr>';
+  var closing = led.s === "Dr" ? led.bal : -led.bal;
+  var html = '<div class="rep-head"><div><div class="rep-title">Ledger Vouchers</div><div><b>' + T.esc(led.n) + '</b></div><div class="dim">' + T.esc(led.g) + '</div></div><div class="period"><b>' + T.company + "</b>" + T.period + "</div></div>" +
+    '<table class="rep"><thead><tr><th style="width:80px">Date</th><th>Particulars</th><th style="width:90px">Vch Type</th><th style="width:120px">Vch No.</th><th class="n" style="width:130px">Debit</th><th class="n" style="width:130px">Credit</th></tr></thead><tbody>' + body +
+    '<tr class="tot"><td></td><td>Closing Balance</td><td></td><td></td><td class="n">' + (closing > 0 ? T.inr(closing) : "") + '</td><td class="n">' + (closing < 0 ? T.inr(-closing) : "") + "</td></tr></tbody></table>";
+  T.backTo = "group_summary.html?g=" + encodeURIComponent(led.g);
+  T.mount({
+    title: "Ledger Vouchers", bg: "white", html: html, side: T.sideVoucherButtons().concat(["gap", ["Alt+F1", "Detailed", function () { T.toast("Detailed / condensed view works as in Tally"); }]]),
+    bar: [["Q", "Quit", function () { T.back(T.backTo); }], ["Enter", "Alter voucher"], ["F12", "Configure"]]
+  });
+  T.reportRows(T.$$("tr.row"));
+</script>
+</body></html>

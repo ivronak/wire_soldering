@@ -1,0 +1,135 @@
+/* Tally-style mockup — shared look. LAYOUT / flow Tally jaisa (title bar, F-key buttons, bottom bar, saari entry keyboard se),
+   lekin COLOURS Nrupex theme ke (app/static/js/theme.js ke tokens): ink #0B1220, accent #0B5BEF, accent-soft #EDF3FF, mist #F3F6FB, line #D4DBE6.
+   Product text English me; comments Hinglish me. */
+:root {
+  --ink: #0B1220; --ink-muted: #475266; --ink-faint: #5A6577;
+  --accent: #0B5BEF; --accent-dark: #0843C2; --accent-soft: #EDF3FF; --accent-border: #BCD2FA; --accent-text: #0A3CA6;
+  --mist: #F3F6FB; --line: #D4DBE6; --line-soft: #E2E8F1; --line-strong: #C7D0DE; --surface-2: #F8FAFD; --surface-3: #E9EEF6; --stop: #B42318;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--mist); font: 13px/1.35 "Segoe UI", Arial, sans-serif; color: var(--ink); overflow: hidden; }
+
+/* Sabse upar ki patli bar (Tally ka "K: Company  Y: Data ... G: Go To") + Nrupex logo */
+.t-top { height: 36px; display: flex; align-items: center; background: #fff; border-bottom: 1px solid var(--line); padding: 0 8px; font-size: 12px; }
+.t-top .brand { display: flex; align-items: center; margin-right: 18px; }
+.t-top .brand img { height: 30px; width: auto; display: block; }
+.t-top a, .t-top button { all: unset; cursor: pointer; padding: 8px 10px; color: var(--ink); border-right: 1px solid var(--line-soft); }
+.t-top a:hover, .t-top button:hover { background: var(--accent-soft); }
+.t-top .u { text-decoration: underline; font-weight: 600; }
+.t-top .sp { flex: 1; }
+.t-top .cmp { color: var(--ink-muted); padding-right: 6px; }
+
+.t-body { display: flex; height: calc(100vh - 36px); }
+.t-main { flex: 1; min-width: 0; padding: 10px 10px 10px 14px; display: flex; flex-direction: column; }
+.t-side { width: 168px; padding: 10px 8px; display: flex; flex-direction: column; gap: 2px; background: var(--surface-2); border-left: 1px solid var(--line); overflow: auto; }
+.t-side button { all: unset; cursor: pointer; display: block; width: 100%; padding: 4px 8px; font-size: 12px; border-bottom: 1px solid var(--line-soft); color: var(--ink); }
+.t-side button:hover { background: var(--accent-soft); }
+.t-side button b { font-weight: 700; color: var(--accent-text); }
+.t-side .gap { height: 14px; }
+/* Chhoti screen par right F-key panel chhupa do (Tally me bhi narrow window par aisa hi hota hai) */
+@media (max-width: 1000px) { .t-side { display: none; } }
+
+/* Window: title bar + body */
+.t-win { flex: 1; min-height: 0; display: flex; flex-direction: column; background: #fff; border: 1px solid var(--accent-border); box-shadow: 0 1px 8px rgba(11,18,32,.12); position: relative; }
+.t-win.green, .t-win.peach { background: var(--surface-2); }
+.t-win.white { background: #fff; }
+.t-title { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; background: linear-gradient(90deg, var(--accent-dark), var(--accent)); padding: 3px 8px; font-size: 12px; font-weight: 600; color: #fff; }
+.t-title .c { text-align: center; }
+.t-title .x { text-align: right; cursor: pointer; font-weight: 700; }
+.t-content { flex: 1; min-height: 0; overflow: auto; padding: 8px 12px; position: relative; }
+.t-bar { display: flex; border-top: 1px solid var(--line); background: var(--surface-2); font-size: 12px; }
+.t-bar button { all: unset; cursor: pointer; flex: 1; padding: 4px 8px; border-right: 1px solid var(--line-soft); text-align: left; min-width: 0; white-space: nowrap; overflow: hidden; }
+.t-bar button:hover { background: var(--accent-soft); }
+.t-bar button b { color: var(--accent); font-weight: 600; }
+
+/* Selected row: Nrupex royal blue + safed text */
+.sel, .sel td { background: var(--accent) !important; color: #fff !important; }
+.sel *, .sel td * { color: #fff !important; }
+
+/* Reports: do-taraf (P&L, Balance Sheet) aur ek-taraf (Day Book, TB) */
+.rep-head { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid var(--line); padding-bottom: 4px; margin-bottom: 2px; }
+.rep-head .period { text-align: right; font-size: 12px; line-height: 1.25; }
+.rep-head .period b { display: block; }
+.rep-title { font-weight: 700; font-size: 14px; letter-spacing: .04em; color: var(--accent-text); }
+table.rep { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.rep th { text-align: left; font-weight: 600; padding: 3px 6px; border-bottom: 1px solid var(--line); color: var(--ink-muted); }
+table.rep th.n, table.rep td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.rep td { padding: 1px 6px; }
+table.rep tr.grp td { font-weight: 700; }
+table.rep tr.led td { font-style: italic; }
+table.rep tr.led td:first-child { padding-left: 22px; }
+table.rep tr.tot td { border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); font-weight: 700; padding: 3px 6px; }
+table.rep tr.row { cursor: pointer; }
+table.rep tr.cancelled td { color: #888; font-style: italic; }
+.two { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line); }
+.two > div:first-child { border-right: 1px solid var(--line); }
+.sub { padding-left: 4px; }
+.red { color: var(--stop); font-style: italic; }
+.dim { color: var(--ink-muted); font-style: italic; }
+
+/* Voucher entry */
+.v-head { display: flex; justify-content: space-between; align-items: flex-start; }
+.v-type { background: var(--accent); color: #fff; font-weight: 600; padding: 2px 26px; display: inline-block; }
+.v-no { margin-left: 10px; font-weight: 600; }
+.v-date { text-align: right; line-height: 1.2; }
+.v-date small { display: block; color: var(--ink-muted); }
+.v-field { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 6px; margin-top: 8px; }
+.v-field small, .v-sub { color: var(--ink-muted); font-style: italic; font-size: 12px; }
+.v-cur { grid-column: 2; margin-top: -2px; }
+.t-in { font: inherit; border: 1px solid transparent; background: transparent; padding: 1px 3px; min-width: 40px; outline: none; color: var(--ink); }
+.t-in.bold { font-weight: 700; }
+.t-in:focus { background: var(--accent-soft); border-color: var(--accent); }
+.t-in.num { text-align: right; width: 140px; font-variant-numeric: tabular-nums; }
+table.v { width: 100%; border-collapse: collapse; margin-top: 10px; }
+table.v th { text-align: left; font-weight: 600; border-top: 1px solid var(--line-strong); border-bottom: 1px solid var(--line-strong); padding: 2px 6px; color: var(--ink-muted); }
+table.v th.n, table.v td.n { text-align: right; }
+table.v td { padding: 2px 6px; vertical-align: top; }
+.v-foot { position: absolute; left: 12px; right: 12px; bottom: 8px; display: flex; justify-content: space-between; align-items: flex-end; }
+.v-foot textarea { width: 420px; height: 54px; font: inherit; border: 1px solid var(--accent-border); background: var(--accent-soft); padding: 3px 5px; resize: none; outline: none; }
+.v-foot textarea:focus { border-color: var(--accent); }
+.v-foot .tot { border-top: 1px solid var(--ink); min-width: 160px; text-align: right; font-weight: 700; padding-top: 2px; }
+.bill { margin: 2px 0 4px 24px; font-size: 12px; color: var(--ink-muted); }
+
+/* Product picker (Category > attribute > attribute ... > product): chune hue steps breadcrumb me */
+.crumbs { font-size: 12px; color: var(--ink-muted); margin-top: 1px; display: flex; flex-wrap: wrap; gap: 3px 4px; align-items: center; }
+.crumbs span { background: var(--accent-soft); border: 1px solid var(--accent-border); color: var(--accent-text); padding: 0 6px; border-radius: 3px; }
+.crumbs i { font-style: italic; color: var(--ink-faint); padding: 0 2px; }
+
+/* Ledger / item chunne ki list (right taraf, Tally jaisa) */
+.lookup { position: absolute; top: 28px; right: 6px; width: 340px; max-height: 70%; background: #fff; border: 1px solid var(--accent); box-shadow: 0 2px 12px rgba(11,18,32,.3); display: none; flex-direction: column; z-index: 20; }
+.lookup.open { display: flex; }
+.lookup .lt { background: var(--accent); color: #fff; padding: 2px 8px; font-weight: 600; font-size: 12px; }
+.lookup .lq { padding: 3px 8px; border-bottom: 1px solid var(--line); font-style: italic; color: var(--ink-muted); font-size: 12px; min-height: 22px; }
+.lookup ul { list-style: none; margin: 0; padding: 0; overflow: auto; }
+.lookup li { padding: 2px 8px; display: flex; justify-content: space-between; gap: 8px; cursor: pointer; }
+.lookup li small { color: var(--ink-muted); font-style: italic; }
+.lookup li.on { background: var(--accent); color: #fff; }
+.lookup li.on small { color: #DCE8FF; }
+
+/* Accept dialog / message */
+.dlg-bg { position: absolute; inset: 0; background: rgba(11,18,32,.15); display: none; align-items: center; justify-content: center; z-index: 30; }
+.dlg-bg.open { display: flex; }
+.dlg { background: #fff; border: 1px solid var(--accent); min-width: 260px; box-shadow: 0 3px 14px rgba(11,18,32,.4); }
+.dlg .dt { background: var(--accent); color: #fff; padding: 2px 8px; font-weight: 600; font-size: 12px; }
+.dlg .db { padding: 14px 18px; text-align: center; }
+.dlg .db .yn { margin-top: 10px; display: flex; gap: 14px; justify-content: center; }
+.dlg .db .yn span { padding: 2px 16px; border: 1px solid var(--line); cursor: pointer; }
+.dlg .db .yn span.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+.toast { position: absolute; left: 50%; bottom: 60px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 6px 14px; display: none; z-index: 40; font-size: 12.5px; }
+.toast.open { display: block; }
+
+/* Gateway */
+.gw { display: grid; grid-template-columns: minmax(200px, 280px) minmax(260px, 380px); justify-content: center; gap: 24px; height: 100%; padding: 10px 6px; }
+.gw .left > div { background: #fff; border: 1px solid var(--line); margin-bottom: 14px; }
+.gw .left .lt { background: var(--accent-soft); color: var(--accent-text); padding: 2px 8px; font-weight: 600; font-size: 12px; border-bottom: 1px solid var(--accent-border); }
+.gw .left .lb { padding: 6px 10px; }
+.gw .left .lb b { display: block; font-size: 13px; }
+.gw .left .lb small { color: var(--ink-muted); }
+.gw .menu { align-self: start; width: 100%; background: #fff; border: 1px solid var(--accent); }
+.gw .menu .mt { background: var(--accent); color: #fff; text-align: center; padding: 2px 8px; font-weight: 600; font-size: 12px; }
+.gw .menu .mh { padding: 8px 14px 2px; color: var(--accent-text); font-weight: 700; font-size: 12px; }
+.gw .menu a { display: block; padding: 2px 14px 2px 26px; color: var(--ink); text-decoration: none; }
+.gw .menu a.on { background: var(--accent); color: #fff; }
+.gw .menu a .u { text-decoration: underline; }
+.gw .menu .gap { height: 8px; }

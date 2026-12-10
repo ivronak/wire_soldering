@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Profit & Loss A/c - Accounts mockup</title><link rel="stylesheet" href="tally.css"></head>
+<body>
+<script src="tally.js"></script>
+<script>
+  /* Profit & Loss A/c — Tally jaisa do-taraf (horizontal) format. Left: Opening Stock, Purchases, Direct Expenses, Gross Profit c/o, [Total],
+     Indirect Expenses, Nett Profit, [Total]. Right: Sales, Closing Stock, [Total], Gross Profit b/f, [Total]. Dono taraf ke totals same row par.
+     Group bold + amount right column me; uske ledgers italic (beech wale chhote column me). Stock Tally ke tareeke se: Opening + Purchases - Closing,
+     closing stock inventory se. Group / ledger par Enter = drill-down. */
+  var open = T.groupNet("Stock-in-hand"), pur = T.groupNet("Purchase Accounts"), dir = T.groupNet("Direct Expenses"), ind = T.groupNet("Indirect Expenses");
+  var sales = -T.groupNet("Sales Accounts"), cs = T.closingStock;
+  var gp = sales + cs - open - pur - dir, np = gp - ind, tradeTotal = sales + cs;
+  // Ek row = {t: text, s: sub amount (ledger), a: amount, k: 'grp'|'led'|'tot', h: drill-down href}
+  function gRows(g, amt) {
+    var out = [{ t: g, a: Math.abs(amt), k: "grp", h: "group_summary.html?g=" + encodeURIComponent(g) }];
+    T.ledgers.filter(function (l) { return l.g === g; }).forEach(function (l) { out.push({ t: l.n, s: l.bal, k: "led", h: "ledger.html?l=" + encodeURIComponent(l.n) }); });
+    return out;
+  }
+  var L = [{ t: "Opening Stock", a: open, k: "grp" }].concat(gRows("Purchase Accounts", pur), gRows("Direct Expenses", dir), [{ t: "Gross Profit c/o", a: gp, k: "grp" }]);
+  var R = gRows("Sales Accounts", sales).concat([{ t: "Closing Stock", a: cs, k: "grp" }]);
+  var L2 = gRows("Indirect Expenses", ind).concat([{ t: "Nett Profit", a: np, k: "grp" }]);
+  var R2 = [{ t: "Gross Profit b/f", a: gp, k: "grp" }, { t: "Indirect Incomes", a: 0, k: "grp" }];
+  function cells(r) {
+    if (!r) return "<td></td><td></td><td></td>";
+    return '<td class="' + (r.k === "led" ? "ledc" : "grpc") + '">' + T.esc(r.t) + '</td><td class="n ledc">' + (r.s !== undefined ? T.inr(r.s) : "") + '</td><td class="n">' + (r.a !== undefined && !(r.a === 0 && r.t === "Indirect Incomes") ? T.inr(r.a) : "") + "</td>";
+  }
+  function zip(A, B, totalAmt) {
+    var n = Math.max(A.length, B.length), html = "";
+    for (var i = 0; i < n; i++) {
+      var a = A[i], b = B[i], k = (a && a.k) || (b && b.k), h = (a && a.h) || (b && b.h);
+      html += '<tr class="' + (h ? "row" : "") + '"' + (h ? ' data-href="' + h + '"' : "") + ">" + cells(a) + '<td class="vsep"></td>' + cells(b) + "</tr>";
+    }
+    return html + '<tr class="tot"><td>Total</td><td></td><td class="n">' + T.inr(totalAmt) + '</td><td class="vsep"></td><td>Total</td><td></td><td class="n">' + T.inr(totalAmt) + "</td></tr>";
+  }
+  var html = '<div class="rep-head"><div><div class="rep-title">Profit &amp; Loss A/c</div></div><div class="period"><b>' + T.company + "</b>" + T.period + "</div></div>" +
+    '<table class="rep pl"><thead><tr><th>Particulars</th><th class="n" style="width:90px"></th><th class="n" style="width:110px">' + T.period + '</th><th class="vsep"></th><th>Particulars</th><th class="n" style="width:90px"></th><th class="n" style="width:110px">' + T.period + "</th></tr></thead><tbody>" +
+    zip(L, R, tradeTotal) + zip(L2, R2, gp) + "</tbody></table>" +
+    '<div class="dim" style="margin-top:6px;font-size:12px">Closing stock (' + T.inr(cs) + ') comes from the inventory valuation, not from a voucher. Same method Tally uses.</div>';
+  T.backTo = "index.html";
+  T.mount({
+    title: "Profit & Loss A/c", bg: "white", html: html, side: T.sideVoucherButtons().concat(["gap", ["F5", "Vertical view", function () { T.toast("Vertical / horizontal toggle works as in Tally"); }], ["F12", "Configure", function () { T.toast("Configure works as in Tally"); }]]),
+    bar: [["Q", "Quit", function () { T.back("index.html"); }], ["Enter", "Drill down"], ["F2", "Period"], ["Alt+F1", "Detailed"]]
+  });
+  T.reportRows(T.$$("tr.row"));
+</script>
+<style>.vsep{width:10px;border-left:1px solid #C9D4E0;padding:0!important} table.pl td{white-space:nowrap} td.grpc{font-weight:700} td.ledc{font-style:italic} td.ledc:first-child{padding-left:22px} table.pl td.n:not(.ledc){font-weight:700}</style>
+</body></html>

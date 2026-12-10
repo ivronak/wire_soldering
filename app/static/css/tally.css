@@ -1,0 +1,142 @@
+/* Tally-style shell (Accounts replica, Point 14 / T2). Layout + keyboard flow Tally jaisa; COLOURS Nrupex theme ke (theme.js ke CSS variables).
+   Sab kuch .tally wrapper ke andar scoped hai. Mockup: mockups/tally/tally.css (wahi look). Product text English me; comments Hinglish me. */
+.tally { --t-line: var(--line, #D4DBE6); --t-soft: var(--line-soft, #E2E8F1); --t-strong: var(--line-strong, #C7D0DE); }
+.tally, .tally * { box-sizing: border-box; }
+html.tally-page, body.tally-body { height: 100%; margin: 0; overflow: hidden; background: var(--mist, #F3F6FB); color: var(--ink, #0B1220);
+  font: 13.5px/1.35 "IBM Plex Sans", "Segoe UI", Arial, sans-serif; }
+
+/* Sabse upar ki patli bar: logo + Go To + wapas ERP */
+.tally .t-top { height: 38px; display: flex; align-items: center; background: #fff; border-bottom: 1px solid var(--t-line); padding: 0 8px; font-size: 12.5px; }
+.tally .t-top .brand { display: flex; align-items: center; margin-right: 16px; }
+.tally .t-top .brand img { height: 30px; width: auto; display: block; }
+.tally .t-top a, .tally .t-top button { all: unset; cursor: pointer; padding: 9px 12px; color: var(--ink, #0B1220); border-right: 1px solid var(--t-soft); }
+.tally .t-top a:hover, .tally .t-top button:hover { background: var(--accent-soft, #EDF3FF); }
+.tally .t-top .u { text-decoration: underline; font-weight: 600; }
+.tally .t-top .sp { flex: 1; }
+.tally .t-top .cmp { color: var(--ink-muted, #475266); padding: 0 10px; }
+
+.tally .t-body { display: flex; height: calc(100vh - 38px); }
+.tally .t-main { flex: 1; min-width: 0; padding: 10px 10px 10px 14px; display: flex; flex-direction: column; }
+.tally .t-side { width: 176px; padding: 10px 8px; display: flex; flex-direction: column; gap: 2px; background: var(--surface-2, #F8FAFD); border-left: 1px solid var(--t-line); overflow: auto; }
+.tally .t-side a, .tally .t-side button { all: unset; cursor: pointer; display: block; width: 100%; padding: 5px 8px; font-size: 12.5px; border-bottom: 1px solid var(--t-soft); color: var(--ink, #0B1220); }
+.tally .t-side a:hover, .tally .t-side button:hover { background: var(--accent-soft, #EDF3FF); }
+.tally .t-side b { font-weight: 700; color: var(--accent-text, #0A3CA6); }
+.tally .t-side .gap { height: 14px; }
+@media (max-width: 1000px) { .tally .t-side { display: none; } }
+
+/* Window: title bar + body + bottom bar */
+.tally .t-win { flex: 1; min-height: 0; display: flex; flex-direction: column; background: #fff; border: 1px solid var(--accent-border, #BCD2FA); box-shadow: 0 1px 8px rgba(11,18,32,.12); position: relative; }
+.tally .t-title { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; background: linear-gradient(90deg, var(--accent-dark, #0843C2), var(--accent, #0B5BEF)); padding: 3px 8px; font-size: 12.5px; font-weight: 600; color: #fff; }
+.tally .t-title .c { text-align: center; }
+.tally .t-title .x { text-align: right; cursor: pointer; font-weight: 700; color: #fff; text-decoration: none; }
+.tally .t-content { flex: 1; min-height: 0; overflow: auto; padding: 8px 12px; position: relative; }
+.tally .t-bar { display: flex; border-top: 1px solid var(--t-line); background: var(--surface-2, #F8FAFD); font-size: 12.5px; }
+.tally .t-bar a, .tally .t-bar button, .tally .t-bar span { all: unset; flex: 1; padding: 5px 8px; border-right: 1px solid var(--t-soft); text-align: left; min-width: 0; white-space: nowrap; overflow: hidden; }
+.tally .t-bar a, .tally .t-bar button { cursor: pointer; }
+.tally .t-bar a:hover, .tally .t-bar button:hover { background: var(--accent-soft, #EDF3FF); }
+.tally .t-bar b { color: var(--accent, #0B5BEF); font-weight: 600; }
+
+/* Selected row: Nrupex royal blue + safed text (reports / menu / list) */
+.tally .sel, .tally .sel td, .tally .sel * { background-color: var(--accent, #0B5BEF) !important; color: #fff !important; }
+
+/* Reports table (T5 me bharega) */
+.tally table.rep { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.tally table.rep th { text-align: left; font-weight: 600; padding: 3px 6px; border-bottom: 1px solid var(--t-line); color: var(--ink-muted, #475266); }
+.tally table.rep th.n, .tally table.rep td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tally table.rep td { padding: 1px 6px; }
+.tally table.rep tr.row { cursor: pointer; }
+.tally .rep-title { font-weight: 700; font-size: 14.5px; letter-spacing: .04em; color: var(--accent-text, #0A3CA6); }
+
+/* Go To / lookup list (window ke andar, right upar) */
+.tally .lookup { position: absolute; top: 30px; right: 8px; width: 360px; max-height: 70%; background: #fff; border: 1px solid var(--accent, #0B5BEF); box-shadow: 0 2px 12px rgba(11,18,32,.3); display: none; flex-direction: column; z-index: 20; }
+.tally .lookup.open { display: flex; }
+.tally .lookup .lt { background: var(--accent, #0B5BEF); color: #fff; padding: 2px 8px; font-weight: 600; font-size: 12.5px; }
+.tally .lookup .lq { padding: 3px 8px; border-bottom: 1px solid var(--t-line); font-style: italic; color: var(--ink-muted, #475266); font-size: 12.5px; min-height: 22px; }
+.tally .lookup ul { list-style: none; margin: 0; padding: 0; overflow: auto; }
+.tally .lookup li { padding: 2px 8px; display: flex; justify-content: space-between; gap: 8px; cursor: pointer; }
+.tally .lookup li small { color: var(--ink-muted, #475266); font-style: italic; }
+.tally .lookup li.on { background: var(--accent, #0B5BEF); color: #fff; }
+.tally .lookup li.on small { color: #DCE8FF; }
+.tally .lookup .none { color: var(--ink-muted, #475266); font-style: italic; cursor: default; }
+
+/* Accept / message dialog */
+.tally .dlg-bg { position: absolute; inset: 0; background: rgba(11,18,32,.15); display: none; align-items: center; justify-content: center; z-index: 30; }
+.tally .dlg-bg.open { display: flex; }
+.tally .dlg { background: #fff; border: 1px solid var(--accent, #0B5BEF); min-width: 260px; box-shadow: 0 3px 14px rgba(11,18,32,.4); }
+.tally .dlg .dt { background: var(--accent, #0B5BEF); color: #fff; padding: 2px 8px; font-weight: 600; font-size: 12.5px; }
+.tally .dlg .db { padding: 14px 18px; text-align: center; }
+.tally .dlg .yn { margin-top: 10px; display: flex; gap: 14px; justify-content: center; }
+.tally .dlg .yn span { padding: 2px 16px; border: 1px solid var(--t-line); cursor: pointer; }
+.tally .dlg .yn span.on { background: var(--accent, #0B5BEF); color: #fff; border-color: var(--accent, #0B5BEF); }
+.tally .toast { position: absolute; left: 50%; bottom: 60px; transform: translateX(-50%); background: var(--ink, #0B1220); color: #fff; padding: 6px 14px; display: none; z-index: 40; font-size: 13px; }
+.tally .toast.open { display: block; }
+
+/* Master form (Ledger / Group): label : value rows, Tally jaisa */
+.tally .frm { max-width: 640px; padding: 6px 4px; }
+.tally .frm .heading { font-weight: 700; color: var(--accent-text, #0A3CA6); margin-bottom: 8px; letter-spacing: .03em; }
+.tally .frm .row { display: grid; grid-template-columns: 190px 14px 1fr; align-items: center; padding: 2px 0; }
+.tally .frm .row label { color: var(--ink, #0B1220); }
+.tally .frm .row .col { color: var(--ink-muted, #475266); text-align: center; }
+.tally .frm input.fld { all: unset; box-sizing: border-box; width: 100%; max-width: 340px; padding: 2px 6px; border-bottom: 1px solid var(--t-strong); background: transparent; color: var(--ink, #0B1220); }
+.tally .frm input.fld:focus { background: var(--accent-soft, #EDF3FF); border-bottom-color: var(--accent, #0B5BEF); }
+.tally .frm input.fld[readonly] { border-bottom-color: transparent; }
+.tally .frm input.fld.num { text-align: right; max-width: 160px; font-variant-numeric: tabular-nums; }
+.tally .frm .sub { margin: 10px 0 2px; font-weight: 600; color: var(--accent-text, #0A3CA6); border-bottom: 1px solid var(--t-line); }
+.tally .frm .note { margin-top: 12px; padding: 6px 8px; background: var(--surface-2, #F8FAFD); border: 1px solid var(--t-line); color: var(--ink-muted, #475266); font-size: 12.5px; }
+.tally .frm .badge { display: inline-block; padding: 0 6px; border: 1px solid var(--t-strong); font-size: 11.5px; color: var(--ink-muted, #475266); }
+
+/* Gateway of Tally */
+.tally .gw { display: grid; grid-template-columns: minmax(200px, 280px) minmax(260px, 400px); justify-content: center; gap: 24px; height: 100%; padding: 10px 6px; }
+.tally .gw .left > div { background: #fff; border: 1px solid var(--t-line); margin-bottom: 14px; }
+.tally .gw .left .lt { background: var(--accent-soft, #EDF3FF); color: var(--accent-text, #0A3CA6); padding: 2px 8px; font-weight: 600; font-size: 12.5px; border-bottom: 1px solid var(--accent-border, #BCD2FA); }
+.tally .gw .left .lb { padding: 6px 10px; }
+.tally .gw .left .lb b { display: block; font-size: 14px; }
+.tally .gw .left .lb small { color: var(--ink-muted, #475266); }
+.tally .gw .menu { align-self: start; width: 100%; background: #fff; border: 1px solid var(--accent, #0B5BEF); }
+.tally .gw .menu .mt { background: var(--accent, #0B5BEF); color: #fff; text-align: center; padding: 2px 8px; font-weight: 600; font-size: 12.5px; }
+.tally .gw .menu .mh { padding: 8px 14px 2px; color: var(--accent-text, #0A3CA6); font-weight: 700; font-size: 12.5px; }
+.tally .gw .menu a { display: block; padding: 2px 14px 2px 26px; color: var(--ink, #0B1220); text-decoration: none; }
+.tally .gw .menu a.sel { background-color: var(--accent, #0B5BEF) !important; }
+.tally .gw .menu a .u { text-decoration: underline; }
+.tally .gw .menu .gap { height: 8px; }
+
+/* Voucher entry (Contra / Payment / Receipt / Journal) */
+.tally .v-head { display: flex; justify-content: space-between; align-items: flex-start; }
+.tally .v-type { background: var(--accent, #0B5BEF); color: #fff; font-weight: 600; padding: 2px 26px; display: inline-block; }
+.tally .v-no { margin-left: 10px; font-weight: 600; }
+.tally .v-date { text-align: right; line-height: 1.2; }
+.tally .v-date small { display: block; color: var(--ink-muted, #475266); }
+.tally .v-field { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 6px; margin-top: 8px; }
+.tally .v-sub { color: var(--ink-muted, #475266); font-style: italic; font-size: 12px; }
+.tally .v-cur { grid-column: 2; margin-top: -2px; }
+.tally .t-in { all: unset; box-sizing: border-box; border: 1px solid transparent; padding: 1px 3px; min-width: 40px; color: var(--ink, #0B1220); }
+.tally .t-in.bold { font-weight: 700; }
+.tally .t-in:focus { background: var(--accent-soft, #EDF3FF); border-color: var(--accent, #0B5BEF); }
+.tally .t-in.num { text-align: right; width: 140px; font-variant-numeric: tabular-nums; }
+.tally table.v { width: 100%; border-collapse: collapse; margin-top: 10px; }
+.tally table.v th { text-align: left; font-weight: 600; border-top: 1px solid var(--t-strong); border-bottom: 1px solid var(--t-strong); padding: 2px 6px; color: var(--ink-muted, #475266); }
+.tally table.v th.n, .tally table.v td.n { text-align: right; }
+.tally table.v td { padding: 2px 6px; vertical-align: top; }
+.tally .v-foot { position: absolute; left: 12px; right: 12px; bottom: 8px; display: flex; justify-content: space-between; align-items: flex-end; }
+.tally .v-foot textarea { width: 420px; height: 54px; font: inherit; border: 1px solid var(--accent-border, #BCD2FA); background: var(--accent-soft, #EDF3FF); padding: 3px 5px; resize: none; outline: none; color: var(--ink, #0B1220); }
+.tally .v-foot textarea:focus { border-color: var(--accent, #0B5BEF); }
+.tally .v-foot .tot { border-top: 1px solid var(--ink, #0B1220); min-width: 160px; text-align: right; font-weight: 700; padding-top: 2px; }
+.tally .red { color: var(--stop, #C0392B); font-style: italic; }
+.tally .dlg .db input.t-in { border-color: var(--t-strong); width: 100%; margin-top: 8px; }
+/* Reports (T5) */
+.tally .rep-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 6px; }
+.tally .rep-head .period { text-align: right; font-size: 12.5px; color: var(--ink-muted, #475266); line-height: 1.25; }
+.tally .rep-head .period b { display: block; color: var(--ink, #0B1220); font-size: 13.5px; }
+.tally .rep-sub { color: var(--ink-muted, #475266); font-size: 12.5px; font-weight: 400; letter-spacing: 0; font-style: italic; }
+.tally table.rep tr.tot td { border-top: 1px solid var(--ink, #0B1220); border-bottom: 1px double var(--ink, #0B1220); font-weight: 700; padding-top: 2px; }
+.tally table.rep tr.grp td { font-weight: 700; }
+.tally table.pl td { white-space: nowrap; }
+.tally table.pl td.grpc { font-weight: 700; }
+.tally table.pl td.ledc { font-style: italic; }
+.tally table.pl td.ledc:first-child { padding-left: 22px; }
+.tally table.pl td.amt { font-weight: 700; }
+.tally .vsep { width: 10px; border-left: 1px solid var(--t-line); padding: 0 !important; }
+.tally table.rep th.vsep { border-bottom: 1px solid var(--t-line); }
+/* Bill-wise details dialog (T1c) */
+.tally .dlg .db table.bills { width: 100%; min-width: 520px; }
+.tally .dlg .db table.bills input.t-in { width: 110px; margin-top: 0; text-align: right; }

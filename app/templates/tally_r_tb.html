@@ -1,0 +1,13 @@
+{% extends "tally_report_base.html" %}
+{% block report %}
+<table class="rep">
+  <thead><tr><th>Particulars</th><th class="n" style="width:170px">Debit</th><th class="n" style="width:170px">Credit</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr class="row grp" data-href="{{ url_for('tally.r_group', group_id=r.group.id, **qs) }}"><td>{{ r.group.name }}</td><td class="n">{{ inr(r.dr, true) }}</td><td class="n">{{ inr(r.cr, true) }}</td></tr>
+  {% endfor %}
+  <tr class="tot"><td>Grand Total</td><td class="n">{{ inr(total_dr) }}</td><td class="n">{{ inr(total_cr) }}</td></tr>
+  </tbody>
+</table>
+{% if total_dr != total_cr %}<div class="rep-sub red" style="margin-top:6px">Debit and credit totals differ by {{ inr((total_dr - total_cr)|abs) }}. This should never happen.</div>{% endif %}
+{% endblock %}

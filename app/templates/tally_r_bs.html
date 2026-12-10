@@ -1,0 +1,9 @@
+{% extends "tally_report_base.html" %}
+{% from "tally_r_macros.html" import sheet with context %}
+{% block report %}
+<table class="rep pl">
+  <thead><tr><th>Liabilities</th><th class="n" style="width:90px"></th><th class="n" style="width:120px">{{ period }}</th><th class="vsep"></th><th>Assets</th><th class="n" style="width:90px"></th><th class="n" style="width:120px">{{ period }}</th></tr></thead>
+  <tbody>{{ sheet(pairs, bs.left_total, bs.right_total) }}</tbody>
+</table>
+{% if bs.difference != 0 %}<div class="rep-sub red" style="margin-top:6px">Difference in opening balances: {{ inr(bs.difference|abs) }}. This should never happen.</div>{% endif %}
+{% endblock %}

@@ -1,0 +1,214 @@
+# Accounts T5: Tally-style reports — Day Book, Trial Balance, Group Summary, Ledger Vouchers, Profit & Loss A/c, Balance Sheet.
+# Drill-down: Trial Balance / Balance Sheet / P&L -> Group Summary -> Ledger Vouchers -> Voucher (Alter). Esc = pichhli report (browser history).
+# F2 = period badlo (URL ?from=&to=, drill-down links me bhi saath jaata hai). Hisaab app/accounts/tally_reports.py me. Permission: Accounts reports View.
+from datetime import date, datetime
+
+from flask import render_template, request, url_for
+
+from app.accounts import tally_reports as TR
+from app.accounts.fy import current_fy, fy_bounds
+from app.accounts.posting import VOUCHER_TYPES
+from app.extensions import db
+from app.models import ChartOfAccountsGroup, Ledger, Voucher
+from app.production_orders.scheduler import today_ist
+from app.tally.routes import COMPANY, allowed, shell_config, tally_bp
+
+
+def _iso(name, default):
+    try:
+        return datetime.strptime((request.args.get(name) or "").strip(), "%Y-%m-%d").date()
+    except ValueError:
+        return default
+
+
+def _period():
+    today = today_ist()
+    start, _end = fy_bounds(current_fy(today))
+    date_from, date_to = _iso("from", start), _iso("to", today)
+    if date_from > date_to:
+        date_from = date_to
+    return today, date_from, date_to
+
+
+def _fmt(d):
+    return "%d-%s-%s" % (d.day, d.strftime("%b"), d.strftime("%y"))
+
+
+def _ctx(title, date_from, date_to, today, single=False, **extra):
+    period = ("As on " + _fmt(date_to)) if single else ("%s to %s" % (_fmt(date_from), _fmt(date_to)))
+    q = {"from": date_from.isoformat(), "to": date_to.isoformat()}
+    return dict(rtitle=title, company=COMPANY, period=period, single=single, date_from=date_from, date_to=date_to, today_iso=today.isoformat(), q=q,
+                inr=TR.inr, dr_cr=TR.dr_cr, fmt=_fmt, vurl=_voucher_url, qs=_q(), config=shell_config(back="history"), **extra)
+
+
+@tally_bp.route("/tally/r/daybook")
+def r_daybook():
+    today, date_from, date_to = _period()
+    vtype = request.args.get("type") if request.args.get("type") in VOUCHER_TYPES else None
+    rows, total = TR.day_book_rows(date_from, date_to, vtype)
+    return render_template("tally_r_daybook.html", rows=rows, total=total, vtype=vtype, vtypes=list(VOUCHER_TYPES),
+                           **_ctx("Day Book", date_from, date_to, today))
+
+
+@tally_bp.route("/tally/r/trial_balance")
+def r_trial_balance():
+    today, _from, date_to = _period()
+    rows, total_dr, total_cr = TR.trial_balance_rows(date_to)
+    start, _end = fy_bounds(current_fy(date_to))
+    return render_template("tally_r_tb.html", rows=rows, total_dr=total_dr, total_cr=total_cr, **_ctx("Trial Balance", start, date_to, today, single=True))
+
+
+@tally_bp.route("/tally/r/group/<int:group_id>")
+def r_group(group_id):
+    today, date_from, date_to = _period()
+    group = db.get_or_404(ChartOfAccountsGroup, group_id)
+    rows, total = TR.group_summary(group, date_from, date_to)
+    return render_template("tally_r_group.html", group=group, rows=rows, total=total, **_ctx("Group Summary", date_from, date_to, today))
+
+
+@tally_bp.route("/tally/r/ledger/<int:ledger_id>")
+def r_ledger(ledger_id):
+    today, date_from, date_to = _period()
+    ledger = db.get_or_404(Ledger, ledger_id)
+    opening, rows, dr_total, cr_total, closing = TR.ledger_vouchers(ledger, date_from, date_to)
+    return render_template("tally_r_ledger.html", ledger=ledger, opening=opening, rows=rows, dr_total=dr_total, cr_total=cr_total, closing=closing,
+                           **_ctx("Ledger Vouchers", date_from, date_to, today))
+
+
+@tally_bp.route("/tally/r/profit_loss")
+def r_profit_loss():
+    today, date_from, date_to = _period()
+    pl = TR.profit_loss(date_from, date_to)
+    return render_template("tally_r_pl.html", pl=pl, trading=_pairs(_flat(pl["left1"]), _flat(pl["right1"])), pnl=_pairs(_flat(pl["left2"]), _flat(pl["right2"])),
+                           **_ctx("Profit & Loss A/c", date_from, date_to, today))
+
+
+@tally_bp.route("/tally/r/balance_sheet")
+def r_balance_sheet():
+    today, _from, date_to = _period()
+    start, _end = fy_bounds(current_fy(date_to))
+    bs = TR.balance_sheet(date_to)
+    profit_line = [{"text": "Profit & Loss A/c", "amt": bs["profit"], "bold": True, "href": url_for("tally.r_profit_loss", **{"from": start.isoformat(), "to": date_to.isoformat()})}]
+    pairs = _pairs(_flat_bs(bs["liabilities"], profit_line), _flat_bs(bs["assets"]))
+    return render_template("tally_r_bs.html", bs=bs, pairs=pairs, **_ctx("Balance Sheet", start, date_to, today, single=True))
+
+
+# ---------------- Outstandings (Receivables / Payables) ----------------
+
+OUT_NAMES = {"receivable": "Receivables", "payable": "Payables"}
+
+
+def _outstanding(kind):
+    today, _from, as_on = _period()
+    rows, totals = TR.outstanding(kind, as_on)
+    return render_template("tally_r_out.html", kind=kind, rows=rows, totals=totals, **_ctx("Ledger Outstandings - " + OUT_NAMES[kind], as_on, as_on, today, single=True))
+
+
+def _outstanding_party(kind, party_id):
+    today, _from, as_on = _period()
+    rows, totals = TR.outstanding(kind, as_on)
+    row = next((r for r in rows if r["id"] == party_id), None)
+    if row is None:
+        from flask import abort
+        abort(404)
+    return render_template("tally_r_out_party.html", kind=kind, row=row, **_ctx("Ledger Outstandings", as_on, as_on, today, single=True))
+
+
+@tally_bp.route("/tally/r/receivables")
+def r_receivables():
+    return _outstanding("receivable")
+
+
+@tally_bp.route("/tally/r/payables")
+def r_payables():
+    return _outstanding("payable")
+
+
+@tally_bp.route("/tally/r/receivables/<int:party_id>")
+def r_receivable_party(party_id):
+    return _outstanding_party("receivable", party_id)
+
+
+@tally_bp.route("/tally/r/payables/<int:party_id>")
+def r_payable_party(party_id):
+    return _outstanding_party("payable", party_id)
+
+
+# ---------------- Ledger / Cash-Bank Book: pehle ledger chuno (Tally ka "Select Ledger"), phir Ledger Vouchers ----------------
+
+def _ledger_pick(title, ledgers, back):
+    items = [{"id": l.id, "label": l.name, "right": l.group.name, "url": url_for("tally.r_ledger", ledger_id=l.id, **_q())} for l in ledgers]
+    return render_template("tally_pick.html", items=items, title="List of Ledgers", heading=title, back=back, config=shell_config(back=back))
+
+
+@tally_bp.route("/tally/r/ledgers")
+def r_ledger_pick():
+    return _ledger_pick("Ledger Vouchers", Ledger.query.filter_by(is_active=True).order_by(Ledger.name).all(), url_for("tally.gateway"))
+
+
+@tally_bp.route("/tally/r/cashbook")
+def r_cashbook():
+    from app.accounts.manual import is_cash_bank
+    ledgers = [l for l in Ledger.query.filter_by(is_active=True).order_by(Ledger.name).all() if is_cash_bank(l)]
+    return _ledger_pick("Cash / Bank Book", ledgers, url_for("tally.gateway"))
+
+
+# ---------------- Voucher display (read-only): auto vouchers + item-wise detail ----------------
+
+@tally_bp.route("/tally/voucher/<int:voucher_id>")
+def voucher_view(voucher_id):
+    from app.accounts.vouchers import source_text
+    v = db.get_or_404(Voucher, voucher_id)
+    today = today_ist()
+    cancel_url = None
+    if v.status == "Posted" and v.reverses_voucher_id is None:         # sales invoice / credit note ka cancel yahin se (document cancel, voucher ulta apne aap)
+        endpoint = {"sales_invoice": "tally.sales_cancel", "sales_return": "tally.credit_cancel", "purchase_invoice": "tally.purchase_cancel", "purchase_return": "tally.debit_cancel"}.get(v.source_type)
+        if endpoint and allowed(endpoint, "POST"):
+            cancel_url = url_for(endpoint, **({"invoice_id": v.source_id} if endpoint in ("tally.sales_cancel", "tally.purchase_cancel") else {"return_id": v.source_id}))
+    return render_template("tally_voucher_view.html", v=v, items=TR.voucher_items(v), source=source_text(v), config=shell_config(back="history"), cancel_url=cancel_url,
+                           inr=lambda amount: TR.inr(round(float(amount) * 100)), fmt=_fmt, can_alter=_voucher_url(v) is not None and "/alter" in (_voucher_url(v) or ""),
+                           today_iso=today.isoformat())
+
+# ---------------- Template helpers ----------------
+
+def _voucher_url(voucher):
+    # Haath ka voucher aur user ko Edit ho to Tally Alter screen, warna purana voucher view
+    from app.accounts.manual import MANUAL_SOURCE
+    from app.tally.routes import allowed
+    if voucher.source_type == MANUAL_SOURCE and voucher.status == "Posted" and voucher.reverses_voucher_id is None and allowed("tally.voucher_alter"):
+        return url_for("tally.voucher_alter", voucher_id=voucher.id)
+    return url_for("tally.voucher_view", voucher_id=voucher.id) if allowed("tally.voucher_view") else None
+
+
+def _flat(rows, ledger_sub=True):
+    # P&L ki (group + ledgers) rows ko seedhi lines me: group bold (amount), ledger italic (chhota amount)
+    lines = []
+    for r in rows:
+        if "special" in r:
+            lines.append({"text": r["special"], "amt": r["amount"], "bold": True})
+            continue
+        lines.append({"text": r["group"].name, "amt": r["amount"], "bold": True, "href": url_for("tally.r_group", group_id=r["group"].id, **_q())})
+        for l in r["ledgers"]:
+            lines.append({"text": l["ledger"].name, "sub": l["amount"], "italic": True, "href": url_for("tally.r_ledger", ledger_id=l["ledger"].id, **_q())})
+    return lines
+
+
+def _flat_bs(entries, extra=None):
+    lines = []
+    for e in entries:
+        lines.append({"text": e["group"].name, "amt": e["amount"], "bold": True, "href": url_for("tally.r_group", group_id=e["group"].id, **_q())})
+        for s in e["subs"]:
+            lines.append({"text": s["group"].name, "sub": s["amount"], "italic": True, "href": url_for("tally.r_group", group_id=s["group"].id, **_q())})
+        for l in e["ledgers"]:
+            lines.append({"text": l["ledger"].name, "sub": l["amount"], "italic": True, "href": url_for("tally.r_ledger", ledger_id=l["ledger"].id, **_q())})
+    return lines + (extra or [])
+
+
+def _q():
+    # Drill-down links me period saath jaata hai
+    return {k: request.args[k] for k in ("from", "to") if request.args.get(k)}
+
+
+def _pairs(left, right):
+    from itertools import zip_longest
+    return list(zip_longest(left, right))

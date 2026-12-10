@@ -80,13 +80,14 @@ def purchase_invoices_list():
     )
 
 
-def read_invoice_form():
+def read_invoice_form(form=None):
+    form = form if form is not None else request.form      # Tally screen apna banaya MultiDict deti hai, purana page request.form
     # Bill ka form padho aur poori jaanch yahin karo (server par: browser par bharosa nahi).
     # Wapas deta hai: (data, None) agar sab theek, ya (None, "error message") agar kuch galat.
     # Kuch bhi database me tab tak nahi likhte jab tak ye function (data, None) na de.
 
     # ---- GRN: bill ek poore GRN ka banta hai. Vendor, lines aur qty GRN se aate hain (form se nahi) ----
-    grn_id = request.form.get("grn_id", type=int)
+    grn_id = form.get("grn_id", type=int)
     grn = db.session.get(GRN, grn_id) if grn_id else None
     if grn is None or grn.is_deleted:
         return None, "The goods receipt (GRN) for this bill was not found. Please reopen the bill form."
@@ -107,13 +108,13 @@ def read_invoice_form():
     tax_type = "intra" if vendor.state_id == branch.state_id else "inter"
 
     # ---- Header ----
-    vendor_invoice_no = (request.form.get("vendor_invoice_no") or "").strip()
+    vendor_invoice_no = (form.get("vendor_invoice_no") or "").strip()
     if not vendor_invoice_no:
         return None, "Enter the vendor's invoice number."
     if len(vendor_invoice_no) > 50:
         return None, "Vendor invoice number is too long (maximum 50 characters)."
 
-    invoice_date_raw = (request.form.get("invoice_date") or "").strip()
+    invoice_date_raw = (form.get("invoice_date") or "").strip()
     try:
         invoice_date = datetime.strptime(invoice_date_raw, "%Y-%m-%d").date()
     except ValueError:
@@ -129,16 +130,16 @@ def read_invoice_form():
     if duplicate:
         return None, f"Invoice {vendor_invoice_no} of this vendor is already entered ({duplicate.pi_no})."
 
-    remarks = (request.form.get("remarks") or "").strip()[:255]
+    remarks = (form.get("remarks") or "").strip()[:255]
 
     # ---- Form se har lot ka rate aur tax: grn_line_id_i, rate_i, tax_rate_id_i. Qty form se nahi aati. ----
     wanted = {}
     i = 0
     while True:
-        gl_id = request.form.get(f"grn_line_id_{i}", type=int)
+        gl_id = form.get(f"grn_line_id_{i}", type=int)
         if gl_id is None:
             break
-        wanted[gl_id] = (request.form.get(f"rate_{i}", type=float), request.form.get(f"tax_rate_id_{i}", type=int))
+        wanted[gl_id] = (form.get(f"rate_{i}", type=float), form.get(f"tax_rate_id_{i}", type=int))
         i += 1
 
     # ---- Lines: GRN ki HAR line, poori received qty (rejected samet) ----
@@ -166,11 +167,11 @@ def read_invoice_form():
     charge_specs = []       # (charge, amount, effect)
     j = 0
     while True:
-        if f"charge_id_{j}" not in request.form:
+        if f"charge_id_{j}" not in form:
             break           # aur charge rows nahi
-        charge_id = request.form.get(f"charge_id_{j}", type=int)
-        amount = request.form.get(f"charge_amount_{j}", type=float)
-        effect = (request.form.get(f"charge_effect_{j}") or "add").strip()
+        charge_id = form.get(f"charge_id_{j}", type=int)
+        amount = form.get(f"charge_amount_{j}", type=float)
+        effect = (form.get(f"charge_effect_{j}") or "add").strip()
 
         # Poori khaali row (na charge, na amount) chhod do
         if charge_id is not None or amount is not None:
@@ -229,13 +230,8 @@ def read_invoice_form():
     return data, None
 
 
-@purchase_invoices_bp.route("/purchase_invoices/add", methods=["POST"])
-def purchase_invoices_add():
-    data, error = read_invoice_form()
-    if error:
-        flash(error, "error")
-        return redirect(list_url("pending"))
-
+def save_invoice(data, post):
+    # data = read_invoice_form ka jawab. Bill banata hai (post=True to turant Posted), commit caller karta hai. Purana page aur Tally screen dono yahi use karte hain.
     # PI-2026-001 jaisa number: us saal ke bills gin ke (cancel / remove kiye hue bhi gine jaate hain, number dobara nahi aata)
     year = data["invoice_date"].year
     count = PurchaseInvoice.query.filter(PurchaseInvoice.pi_no.like(f"PI-{year}-%")).count()
@@ -268,11 +264,34 @@ def purchase_invoices_add():
         charge_row.invoice = invoice
         db.session.add(charge_row)
 
-    # "Post bill" button dabaya ho to turant post (vendor ledger me Cr), warna Draft
-    if (request.form.get("invoice_action") or "draft").strip() == "post":
+    # post=True to turant post (vendor ledger me Cr), warna Draft
+    if post:
         post_invoice(invoice)
         invoice.posted_by_id = auth_service.actor_id()
+    return invoice
 
+
+def invoice_cancel_error(invoice):
+    # Bill cancel ho sakta hai ya nahi: nahi to wajah (English text), ho sakta hai to None. Purana page aur Tally dono use karte hain.
+    if invoice.status == "Cancelled":
+        return "This bill is already cancelled."
+    for purchase_return in invoice.returns:
+        if purchase_return.is_deleted or purchase_return.status == "Cancelled":
+            continue
+        return f"{invoice.pi_no} has an active return ({purchase_return.pr_no}). Cancel the return first."
+    if invoice.paid > 0.004:      # Accounts A5: bill ke against paisa diya ja chuka hai
+        return f"{invoice.pi_no} has payments of ₹{invoice.paid:,.2f} against it. Cancel those vendor payments first."
+    return None
+
+
+@purchase_invoices_bp.route("/purchase_invoices/add", methods=["POST"])
+def purchase_invoices_add():
+    data, error = read_invoice_form()
+    if error:
+        flash(error, "error")
+        return redirect(list_url("pending"))
+    invoice = save_invoice(data, (request.form.get("invoice_action") or "draft").strip() == "post")
+    pi_no = invoice.pi_no
     db.session.commit()
 
     if invoice.status == "Posted":

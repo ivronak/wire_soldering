@@ -1,0 +1,24 @@
+{% extends "tally_report_base.html" %}
+{# Outstandings: party-wise baaki + ageing buckets (bill ki due date se). Enter = us party ke bills #}
+{% block subtitle %} <span class="rep-sub">- {{ 'Sundry Debtors' if kind == 'receivable' else 'Sundry Creditors' }}</span>{% endblock %}
+{% block report %}
+{% set base = 'tally.r_receivables' if kind == 'receivable' else 'tally.r_payables' %}
+<table class="rep">
+  <thead><tr><th>Particulars</th><th class="n" style="width:130px">Pending</th><th class="n" style="width:110px">Not yet due</th><th class="n" style="width:100px">1-30 days</th><th class="n" style="width:100px">31-60 days</th><th class="n" style="width:100px">61-90 days</th><th class="n" style="width:110px">Over 90 days</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr class="row" data-href="{{ url_for('tally.r_receivable_party' if kind == 'receivable' else 'tally.r_payable_party', party_id=r.id, **qs) }}">
+      <td><b>{{ r.name }}</b></td>
+      <td class="n"><b>{{ inr((r.net * 100)|round|int, true) }}</b></td>
+      <td class="n">{{ inr((r.current * 100)|round|int, true) }}</td><td class="n">{{ inr((r.b1 * 100)|round|int, true) }}</td><td class="n">{{ inr((r.b2 * 100)|round|int, true) }}</td>
+      <td class="n">{{ inr((r.b3 * 100)|round|int, true) }}</td><td class="n">{{ inr((r.b4 * 100)|round|int, true) }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="7" class="rep-sub" style="padding:14px 6px">Nothing is pending.</td></tr>
+  {% endfor %}
+  <tr class="tot"><td>Grand Total</td><td class="n">{{ inr((totals.net * 100)|round|int) }}</td><td class="n">{{ inr((totals.current * 100)|round|int) }}</td><td class="n">{{ inr((totals.b1 * 100)|round|int) }}</td>
+    <td class="n">{{ inr((totals.b2 * 100)|round|int) }}</td><td class="n">{{ inr((totals.b3 * 100)|round|int) }}</td><td class="n">{{ inr((totals.b4 * 100)|round|int) }}</td></tr>
+  </tbody>
+</table>
+<div class="rep-sub" style="margin-top:6px">Pending = the party ledger balance. Advances received or paid on account and opening balances are shown inside the party.</div>
+{% endblock %}

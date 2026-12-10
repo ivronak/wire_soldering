@@ -5,6 +5,8 @@ from datetime import date, datetime
 
 from flask import render_template, Blueprint, request, redirect, url_for, flash
 
+from app.accounts.autopost import SRC_OPENING_STOCK, post_opening_stock, reverse_for
+from app.accounts.posting import VoucherError
 from app.extensions import db
 from app.auth import service as auth_service
 from app.inventory.posting import post_opening, cancel_opening, InventoryError
@@ -89,7 +91,8 @@ def opening_stock_add():
     if (request.form.get("opening_action") or "draft").strip() == "post":
         try:
             post_opening(sheet)
-        except InventoryError as stock_error:
+            post_opening_stock(sheet, auth_service.actor_id())     # accounts me bhi: Stock-in-hand badha
+        except (InventoryError, VoucherError) as stock_error:
             db.session.rollback()
             flash(str(stock_error), "error")
             return redirect(list_url("pending"))
@@ -111,7 +114,8 @@ def opening_stock_post(sheet_id):
         return redirect(list_url("completed"))
     try:
         post_opening(sheet)
-    except InventoryError as stock_error:
+        post_opening_stock(sheet, auth_service.actor_id())          # accounts me bhi: Stock-in-hand badha
+    except (InventoryError, VoucherError) as stock_error:
         db.session.rollback()
         flash(str(stock_error), "error")
         return redirect(list_url("pending"))
@@ -132,7 +136,8 @@ def opening_stock_cancel(sheet_id):
     if was_posted:
         try:
             cancel_opening(sheet)
-        except InventoryError as stock_error:
+            reverse_for(SRC_OPENING_STOCK, sheet.id, "Opening stock cancelled", created_by_id=auth_service.actor_id())      # voucher ulta
+        except (InventoryError, VoucherError) as stock_error:
             db.session.rollback()
             flash(str(stock_error), "error")
             return redirect(list_url("completed"))

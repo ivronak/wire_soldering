@@ -11,7 +11,7 @@
 #   * Ledger sign rule (project): Cr = plus, Dr = minus. Customer se paisa LENA hai => Dr => current_balance ghatta hai.
 from datetime import datetime, timedelta
 
-from app.accounts.autopost import SRC_INVOICE, post_sales_invoice, reverse_for
+from app.accounts.autopost import SRC_INVOICE, post_sales_invoice, reverse_or_adjust
 from app.costing.full_cost import batch_full_cost
 from app.extensions import db
 from app.auth import service as auth_service
@@ -65,9 +65,7 @@ def due_date_for(quotation, invoice_date):
 
 
 def _post(invoice):
-    # Customer ledger me Dr: lena baaki badha => current_balance minus ki taraf
-    ledger = invoice.quotation.customer.ledger
-    ledger.current_balance = round(ledger.current_balance - invoice.total_amount, 2)
+    # Customer ledger me Dr (lena baaki badha) neeche voucher se hota hai; balance ab vouchers se hi aata hai (T1d)
     invoice.status = "Posted"
     db.session.flush()                                  # Accounts A3: voucher (Dr Customer / Cr Sales + GST, COGS) — total / cost ke baad hi yahan aate hain
     post_sales_invoice(invoice, created_by_id=auth_service.actor_id())
@@ -164,9 +162,7 @@ def cancel_invoice(invoice, reason):
     if invoice.credited > 0.004:
         raise BillingError("A credit note (sales return) exists against this invoice. Cancel that credit note first.")
     if invoice.status == "Posted":
-        ledger = invoice.quotation.customer.ledger
-        ledger.current_balance = round(ledger.current_balance + invoice.total_amount, 2)
-        reverse_for(SRC_INVOICE, invoice.id, reason, created_by_id=auth_service.actor_id())      # Accounts A3: voucher ulta
+        reverse_or_adjust(SRC_INVOICE, invoice.id, reason, invoice.quotation.customer.ledger, -invoice.total_amount, created_by_id=auth_service.actor_id())      # voucher ulta
     for challan in list(invoice.challans):
         challan.invoice_id = None
     invoice.status = "Cancelled"
@@ -174,6 +170,8 @@ def cancel_invoice(invoice, reason):
     invoice.cancelled_at = datetime.utcnow()
     invoice.cancelled_by_id = auth_service.actor_id()           # W1: kisne cancel kiya
     db.session.flush()
+    from app.return_requests import service as return_service      # yahin import: warna files ek doosre ko gol-gol import karti hain
+    return_service.close_for_cancelled_bill("sales", invoice.id)   # is invoice par Store ki ruki return request bhi band
 
 
 def billing_state(quotation):

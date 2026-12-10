@@ -1,0 +1,31 @@
+{% extends "tally_base.html" %}
+{# Report ka common dhancha: title + company + period, bottom keys, F2 period, Up / Down / Enter drill-down. Child sirf {% block report %} bharta hai. #}
+{% block title %}{{ rtitle }}{% endblock %}
+{% block win_title %}{{ rtitle }}{% endblock %}
+{% block win_close %}{{ url_for('tally.gateway') }}{% endblock %}
+
+{% block body %}
+<div class="rep-head">
+  <div><div class="rep-title">{{ rtitle|upper }}{% block subtitle %}{% endblock %}</div></div>
+  <div class="period"><b>{{ company }}</b>{{ period }}</div>
+</div>
+{% block report %}{% endblock %}
+{% endblock %}
+
+{% block bar %}
+  <span><b>Esc</b>: Back</span><span><b>Enter</b>: Drill down</span><span><b>F2</b>: Period</span><span><b>Alt+G</b>: Go To</span>{% block extra_bar %}{% endblock %}
+{% endblock %}
+
+{% block page_js %}
+<script>
+  var CTX = {{ {'from': date_from.isoformat(), 'to': date_to.isoformat(), 'today': today_iso, 'single': single}|tojson }};
+  // F2: period badlo, baaki query (jaise type filter) wahi rehti hai
+  Tally.keys["f2"] = function () {
+    Tally.period(CTX.from, CTX.to, CTX.today, function (f, t) {
+      var u = new URL(location.href); u.searchParams.set("from", f); u.searchParams.set("to", t); location.href = u.toString();
+    }, CTX.single);
+  };
+  Tally.rows("tr.row");
+</script>
+{% block extra_js %}{% endblock %}
+{% endblock %}

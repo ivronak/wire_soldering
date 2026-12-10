@@ -4,6 +4,7 @@ from datetime import date, datetime
 
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 
+from app.accounts.posting import VoucherError
 from app.extensions import db
 from app.inventory.money import q4
 from app.models import DeliveryChallan, Quotation
@@ -193,7 +194,7 @@ def dispatch_go(challan_id):
     try:
         dispatch_challan(challan, today_ist())
         use_boxes(challan)
-    except (DispatchError, InventoryError) as error:
+    except (DispatchError, InventoryError, VoucherError) as error:
         db.session.rollback()
         flash(str(error), "error")
         return back

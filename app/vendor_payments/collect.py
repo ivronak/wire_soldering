@@ -3,7 +3,7 @@
 # Cancel = ledger wapas + ulta voucher + allocations khatam. Row delete nahi hoti.
 from datetime import datetime
 
-from app.accounts.autopost import SRC_VENDOR_PAYMENT, post_vendor_payment, reverse_for
+from app.accounts.autopost import SRC_VENDOR_PAYMENT, post_vendor_payment, reverse_or_adjust
 from app.auth import service as auth_service
 from app.extensions import db
 from app.models import PurchaseInvoice, VendorPayment, VendorPaymentAllocation
@@ -36,7 +36,10 @@ def open_bills(vendor):
 
 def on_account_total(vendor):
     # Vendor ko diya hua bina-bill wala (advance) paisa
-    return round(sum(p.on_account for p in VendorPayment.query.filter_by(vendor_id=vendor.id, status="Posted", is_deleted=False).all()), 2)
+    old = sum(p.on_account for p in VendorPayment.query.filter_by(vendor_id=vendor.id, status="Posted", is_deleted=False).all())
+    # T1c: Tally Payment voucher ka bina-bill wala hissa bhi advance hai
+    from app.accounts.billrefs import advance_total
+    return round(old + advance_total("vendor", vendor), 2)
 
 
 def _check_alloc(vendor, alloc, limit):
@@ -75,8 +78,6 @@ def create_payment(vendor, payment_date, amount, mode, reference, notes, alloc):
     db.session.flush()
     for bill, part in picked:
         db.session.add(VendorPaymentAllocation(payment_id=payment.id, invoice_id=bill.id, amount=part))
-    ledger = vendor.ledger
-    ledger.current_balance = round(ledger.current_balance - payment.amount, 2)      # Dr: dena kam
     db.session.flush()
     db.session.refresh(payment)
     post_vendor_payment(payment, created_by_id=auth_service.actor_id())
@@ -99,9 +100,7 @@ def allocate_more(payment, alloc):
 def cancel_payment(payment, reason):
     if payment.status == "Cancelled":
         raise PaymentError("This payment is already cancelled.")
-    ledger = payment.vendor.ledger
-    ledger.current_balance = round(ledger.current_balance + payment.amount, 2)
-    reverse_for(SRC_VENDOR_PAYMENT, payment.id, reason, created_by_id=auth_service.actor_id())
+    reverse_or_adjust(SRC_VENDOR_PAYMENT, payment.id, reason, payment.vendor.ledger, -payment.amount, created_by_id=auth_service.actor_id())
     payment.status = "Cancelled"
     payment.cancel_reason = reason
     payment.cancelled_at = datetime.utcnow()

@@ -1,0 +1,83 @@
+{% extends "tally_base.html" %}
+{# Ledger Creation / Alteration / Display. Create + Alter ek hi form (Enter = agla field, last par Accept ?, Ctrl+A = Accept). Display me sab read-only. #}
+{% set editable = mode != 'display' and not (locked and not opening_only) %}
+{% block title %}Ledger {{ {'create': 'Creation', 'alter': 'Alteration', 'display': 'Display'}[mode] }}{% endblock %}
+{% block win_title %}Ledger {{ {'create': 'Creation', 'alter': 'Alteration', 'display': 'Display'}[mode] }}{% endblock %}
+{% block win_close %}{{ back }}{% endblock %}
+
+{% macro field(label, name, value='', lookup=None, req=False, num=False, id=None, ro=False) -%}
+  <div class="row"><label>{{ label }}</label><span class="col">:</span>
+    <input class="fld{{ ' num' if num else '' }}" type="text" autocomplete="off" value="{{ value }}"
+      {% if ro %}readonly tabindex="-1"{% else %}data-f="{{ name }}" data-label="{{ label }}"{% if lookup %} data-lookup="{{ lookup }}"{% endif %}{% if req %} data-req{% endif %}{% if num %} data-num{% endif %}{% if id is not none %} data-id="{{ id }}"{% endif %}{% endif %} />
+  </div>
+{%- endmacro %}
+
+{% block body %}
+<div class="frm">
+  <div class="heading">{{ 'Ledger Creation' if mode == 'create' else ('Ledger Alteration' if mode == 'alter' else 'Ledger Display') }}</div>
+  {% set name_ro = not editable or opening_only %}
+  {{ field('Name', 'name', ledger.name if ledger else '', req=True, ro=name_ro) }}
+  {{ field('Under', 'group_id', ledger.group.name if ledger else '', lookup='groups', req=True, id=ledger.group_id if ledger else None, ro=name_ro) }}
+  <div class="sub">Opening Balance</div>
+  {% set oamt = '%.2f' % ledger.opening_balance if ledger else '' %}
+  {{ field('Opening balance', 'opening_amount', oamt, num=True, ro=not editable) }}
+  {{ field('Dr / Cr', 'opening_side', ledger.opening_balance_type if ledger else 'Dr', lookup='sides', req=True, id=(ledger.opening_balance_type if ledger else 'Dr'), ro=not editable) }}
+  <div class="sub">Statutory</div>
+  {{ field('GSTIN', 'gstin', (ledger.gstin or '') if ledger else '', ro=name_ro) }}
+  {% if mode != 'create' %}
+    <div class="sub">Status</div>
+    <div class="row"><label>Closing balance</label><span class="col">:</span><span><b>{{ balance }}</b></span></div>
+    <div class="row"><label>Active</label><span class="col">:</span><span>{{ 'Yes' if ledger.is_active else 'No (deactivated)' }}{% if ledger.is_system %} <span class="badge">system ledger</span>{% endif %}</span></div>
+  {% endif %}
+  {% if party %}<div class="note">This is a customer / vendor ledger. It is created and altered from the Customers and Vendors masters, so it is read-only here.</div>
+  {% elif locked and mode == 'alter' and opening_only %}<div class="note">System ledger: the name and group are fixed because auto-posting depends on them. You can only change the opening balance.</div>
+  {% elif locked and mode == 'alter' %}<div class="note">System ledger: it is used by auto-posting and cannot be altered.</div>
+  {% elif mode == 'alter' %}<div class="note">Changing the opening balance posts the difference as a new Opening voucher. The old one is never edited.</div>{% endif %}
+</div>
+{% endblock %}
+
+{% block bar %}
+  <span><b>Esc</b>: Back</span><span><b>Alt+G</b>: Go To</span>
+  {% if editable %}<span><b>Ctrl+A</b>: Accept</span>{% endif %}
+  {% if mode == 'alter' and not locked %}<span><b>Alt+D</b>: {{ 'Deactivate' if ledger.is_active else 'Reactivate' }}</span>{% endif %}
+  {% if mode == 'display' %}{% if can_do('tally.ledger_alter', 'GET') %}<a href="{{ url_for('tally.ledger_alter', ledger_id=ledger.id) }}"><b>Alt+E</b>: Alter</a>{% endif %}
+    {% if can_do('tally.r_ledger', 'GET') %}<a href="{{ url_for('tally.r_ledger', ledger_id=ledger.id) }}"><b>Enter</b>: Vouchers</a>{% endif %}{% endif %}
+{% endblock %}
+
+{% block page_js %}
+<script>
+  var MODE = {{ mode|tojson }};
+  {% if editable %}
+  var NATURE_SIDE = { ASSET: "Dr", EXPENSE: "Dr", LIABILITY: "Cr", EQUITY: "Cr", INCOME: "Cr" };
+  var GROUPS = {{ groups|tojson }};
+  Tally.form({
+    lookups: { groups: GROUPS, sides: [{ id: "Dr", label: "Dr" }, { id: "Cr", label: "Cr" }] },
+    titles: { groups: "List of Groups", sides: "Dr / Cr" },
+    onPick: function (name, it) {
+      // Naya ledger: group ki nature se Dr / Cr ka default (asset / expense = Dr, baaki Cr)
+      if (name === "group_id" && MODE === "create") {
+        var side = document.querySelector('[data-f="opening_side"]');
+        if (side && it.nature) { side.value = NATURE_SIDE[it.nature] || "Dr"; side.dataset.id = side.value; }
+      }
+    },
+    save: function (body) {
+      return fetch({{ (url_for('tally.ledger_create') if mode == 'create' else url_for('tally.ledger_update', ledger_id=ledger.id))|tojson }}, { method: "POST", body: body });
+    }
+  });
+  {% endif %}
+  {% if mode == 'alter' and not locked %}
+  Tally.keys["alt+d"] = function () {
+    Tally.accept({{ ('Deactivate this ledger ?' if ledger.is_active else 'Reactivate this ledger ?')|tojson }}, function () {
+      fetch({{ url_for('tally.ledger_toggle', ledger_id=ledger.id)|tojson }}, { method: "POST" }).then(function (r) { return r.json(); }).then(function (res) {
+        if (res.success) location.href = res.redirect + "?msg=" + encodeURIComponent(res.message); else Tally.message("Error", res.error);
+      });
+    });
+  };
+  {% endif %}
+  {% if mode == 'display' %}
+  {% if can_do('tally.ledger_alter', 'GET') %}Tally.keys["alt+e"] = function () { location.href = {{ url_for('tally.ledger_alter', ledger_id=ledger.id)|tojson }}; };{% endif %}
+  {# Enter = is ledger ke vouchers, Tally ke andar hi (pehle purane ERP page par le jata tha) #}
+  {% if can_do('tally.r_ledger', 'GET') %}Tally.keys["enter"] = function () { location.href = {{ url_for('tally.r_ledger', ledger_id=ledger.id)|tojson }}; };{% endif %}
+  {% endif %}
+</script>
+{% endblock %}

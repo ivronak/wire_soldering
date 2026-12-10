@@ -1,5 +1,6 @@
 from flask_login import UserMixin
 from sqlalchemy import event, text
+from sqlalchemy.orm import object_session
 from app.extensions import db
 from datetime import datetime, timedelta
 from app.timeutil import utc_now
@@ -347,14 +348,25 @@ class Ledger(CreatedAtMixin, db.Model):
     group_id = db.Column(db.Integer, db.ForeignKey("chart_of_accounts_groups.id"), nullable=False)
     group = db.relationship("ChartOfAccountsGroup", foreign_keys=[group_id])
 
-    opening_balance = db.Column(db.Float, default=0, nullable=False)
+    # T1e: Numeric(14,2) (paise tak exact; PostgreSQL par asli Decimal). asdecimal=False = code me abhi bhi float milta hai, isliye baaki code nahi badla.
+    opening_balance = db.Column(db.Numeric(14, 2, asdecimal=False), default=0, nullable=False)
     opening_balance_type = db.Column(db.String(2), default="Cr", nullable=False)
-    current_balance = db.Column(db.Float, default=0, nullable=False)
     gstin = db.Column(db.String(15), nullable=True)
     # Accounts A1: system ledger (Sales, Cash, GST...) ki pehchaan. Party ledger (Customer / Vendor) me ye khali rehta hai.
     system_key = db.Column(db.String(40), unique=True, nullable=True)
     is_system = db.Column(db.Boolean, default=False, server_default=db.false(), nullable=False)
     is_active = db.Column(db.Boolean, default=True, server_default=db.true(), nullable=False)
+
+    @property
+    def current_balance(self):
+        """Ledger ka abhi ka balance — SIRF voucher entries se (Cr plus, Dr minus), Tally ki tarah ek hi source.
+        Pehle ye ek alag column tha jo 44 jagah haath se badalta tha (drift ka risk); T1d me hata diya. Read-only: badalna ho to voucher post karo."""
+        if self.id is None:
+            return 0.0
+        cents = entry_cents()
+        signed = db.case((VoucherEntry.side == "Cr", cents), else_=-cents)
+        total = db.session.query(db.func.coalesce(db.func.sum(signed), 0)).filter(VoucherEntry.ledger_id == self.id).scalar()
+        return int(total or 0) / 100
 
 class Vendor(CreatedAtMixin, db.Model):
     __tablename__ = "vendors"
@@ -1154,7 +1166,8 @@ class PurchaseInvoice(CreatedAtMixin, db.Model):
     # Accounts A5: bill ka hisaab — kitna diya (Posted payments ki allocation), kitna debit note (Posted purchase return), kitna dena baaki
     @property
     def paid(self):
-        return round(sum(a.amount for a in self.payment_allocations if a.payment and a.payment.status == "Posted"), 2)
+        old = sum(a.amount for a in self.payment_allocations if a.payment and a.payment.status == "Posted")
+        return round(old + posted_ref_total(self.bill_refs), 2)        # + Tally Payment voucher ke bill-wise refs
 
     @property
     def credited(self):
@@ -1624,8 +1637,11 @@ class Voucher(CreatedAtMixin, db.Model):
     __tablename__ = "vouchers"
 
     id = db.Column(db.Integer, primary_key=True)
-    voucher_no = db.Column(db.String(24), unique=True, nullable=False)          # SV-2026-0001
+    voucher_no = db.Column(db.String(24), unique=True, nullable=False)          # PV/26-27/0014 (purane rows: SV-2026-0001)
     voucher_type = db.Column(db.String(20), nullable=False)                    # Sales / Receipt / Payment / Purchase / Journal / Contra / Credit note / Debit note / Opening
+    # Tally jaisa numbering: har voucher type ka apna number (seq) har financial year (fy, jaise "2026-27") me 1 se shuru. (type, fy, seq) unique.
+    fy = db.Column(db.String(7), nullable=True, index=True)
+    seq = db.Column(db.Integer, nullable=True)
     voucher_date = db.Column(db.Date, nullable=False)
     narration = db.Column(db.String(255), nullable=True)
     # Kis document se bana (auto-posting): source_type = "sales_invoice" / "receipt" ..., source_id = uski id. Manual voucher me khali.
@@ -1652,18 +1668,68 @@ class VoucherEntry(db.Model):
     ledger_id = db.Column(db.Integer, db.ForeignKey("ledgers.id"), nullable=False, index=True)
     ledger = db.relationship("Ledger", foreign_keys=[ledger_id])
     side = db.Column(db.String(2), nullable=False)                             # "Dr" ya "Cr"
-    amount = db.Column(db.Float, nullable=False)                               # hamesha plus, 2 decimal
+    amount = db.Column(db.Numeric(14, 2, asdecimal=False), nullable=False)    # hamesha plus, 2 decimal (T1e: Numeric)
     narration = db.Column(db.String(255), nullable=True)
+
+
+# Voucher Alter (Tally jaisa): entries sirf tab badal sakti hain jab posting.alter_voucher() ne session ka flag lagaya ho.
+# Purani entries edit log me JSON snapshot ke roop me bachti hain (VoucherEditLog) — isliye audit trail rehta hai, kuch gaayab nahi hota.
+ALTER_FLAG = "voucher_alter_allowed"
+
+
+def entry_cents():
+    # Voucher entry ki amount INTEGER paise me (SQL expression). Totals hamesha paise ke integer se jodte hain, taaki float ka bahut chhota farak kabhi na aaye.
+    return db.cast(db.func.round(VoucherEntry.amount * 100), db.BigInteger)
 
 
 @event.listens_for(VoucherEntry, "before_update")
 def _voucher_entry_no_update(mapper, connection, target):
-    raise RuntimeError("Voucher entries are never edited. Reverse the voucher instead.")
+    if not object_session(target).info.get(ALTER_FLAG):
+        raise RuntimeError("Voucher entries are never edited. Reverse the voucher instead.")
 
 
 @event.listens_for(VoucherEntry, "before_delete")
 def _voucher_entry_no_delete(mapper, connection, target):
-    raise RuntimeError("Voucher entries are never deleted. Reverse the voucher instead.")
+    if not object_session(target).info.get(ALTER_FLAG):
+        raise RuntimeError("Voucher entries are never deleted. Reverse the voucher instead.")
+
+
+# Voucher ka edit log (Tally ke "Edit Log" jaisa): Created / Altered / Reversed — kaun, kab, kya pehle tha.
+class VoucherEditLog(db.Model):
+    __tablename__ = "voucher_edit_log"
+
+    id = db.Column(db.Integer, primary_key=True)
+    voucher_id = db.Column(db.Integer, db.ForeignKey("vouchers.id"), nullable=False, index=True)
+    voucher = db.relationship("Voucher", backref=db.backref("edit_log", order_by="VoucherEditLog.id"))
+    action = db.Column(db.String(12), nullable=False)                          # Created / Altered / Reversed
+    at = db.Column(db.DateTime, default=utc_now, nullable=False)
+    by_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
+    by = db.relationship("User", foreign_keys=[by_id])
+    note = db.Column(db.String(255), nullable=True)                            # kya badla (chhota text)
+    before_json = db.Column(db.Text, nullable=True)                            # Altered: badlne se pehle ki date / narration / entries
+
+
+# Bill-wise details (Tally ka "Agst Ref"): Receipt / Payment voucher ka paisa kaunse invoice / bill ke saamne laga.
+# Voucher ka party ledger entry me jo amount hai, usme se refs ka jod kam = "On account" (advance) — wo alag se nahi rakhte, nikaalte hain.
+# Voucher Reversed ho jaye to uske refs gine nahi jaate (invoice phir baaki). Alter par refs naye sire se likhte hain.
+class VoucherBillRef(db.Model):
+    __tablename__ = "voucher_bill_refs"
+
+    id = db.Column(db.Integer, primary_key=True)
+    voucher_id = db.Column(db.Integer, db.ForeignKey("vouchers.id"), nullable=False, index=True)
+    voucher = db.relationship("Voucher", backref=db.backref("bill_refs", order_by="VoucherBillRef.id"))
+    ledger_id = db.Column(db.Integer, db.ForeignKey("ledgers.id"), nullable=False)
+    ledger = db.relationship("Ledger", foreign_keys=[ledger_id])
+    sales_invoice_id = db.Column(db.Integer, db.ForeignKey("sales_invoices.id"), nullable=True, index=True)
+    sales_invoice = db.relationship("SalesInvoice", foreign_keys=[sales_invoice_id], backref="bill_refs")
+    purchase_invoice_id = db.Column(db.Integer, db.ForeignKey("purchase_invoices.id"), nullable=True, index=True)
+    purchase_invoice = db.relationship("PurchaseInvoice", foreign_keys=[purchase_invoice_id], backref="bill_refs")
+    amount = db.Column(db.Numeric(14, 2, asdecimal=False), nullable=False)
+
+
+def posted_ref_total(refs):
+    # Posted (Reversed nahi) voucher ke refs ka jod, rupee me
+    return round(sum(float(r.amount) for r in refs if r.voucher is not None and r.voucher.status == "Posted"), 2)
 
 
 @event.listens_for(Voucher, "before_delete")
@@ -2711,7 +2777,8 @@ class SalesInvoice(CreatedAtMixin, db.Model):
     @property
     def paid(self):
         # Is invoice ke against mila paisa (Cancelled receipt ki allocation nahi ginte)
-        return round(sum(a.amount for a in self.allocations if a.receipt and a.receipt.status == "Posted"), 2)
+        old = sum(a.amount for a in self.allocations if a.receipt and a.receipt.status == "Posted")
+        return round(old + posted_ref_total(self.bill_refs), 2)        # + Tally Receipt voucher ke bill-wise refs
 
     @property
     def credited(self):
@@ -2969,6 +3036,92 @@ class SalesReturnLine(CreatedAtMixin, db.Model):
     batch = db.relationship("FGBatch", foreign_keys=[batch_id])
     qty = db.Column(db.Float, nullable=False)
     good_qty = db.Column(db.Float, default=0, nullable=False)
+
+
+class ReturnRequest(CreatedAtMixin, db.Model):
+    # Store ki "return request": itna maal wapas hona hai, accountant note banaye. Isse stock / paisa KUCH nahi badalta —
+    # badlav tab hota hai jab accountant Tally me Credit note (sales) / Debit note (purchase) banata hai. Logic: app/return_requests/service.py
+    __tablename__ = "return_requests"
+
+    id = db.Column(db.Integer, primary_key=True)
+    request_no = db.Column(db.String(20), unique=True, nullable=False)          # RR-2026-001
+    kind = db.Column(db.String(10), nullable=False)                             # "sales" = customer ne wapas bheja, "purchase" = vendor ko wapas bhejna
+    sales_invoice_id = db.Column(db.Integer, db.ForeignKey("sales_invoices.id"), nullable=True)
+    sales_invoice = db.relationship("SalesInvoice", foreign_keys=[sales_invoice_id])
+    purchase_invoice_id = db.Column(db.Integer, db.ForeignKey("purchase_invoices.id"), nullable=True)
+    purchase_invoice = db.relationship("PurchaseInvoice", foreign_keys=[purchase_invoice_id])
+    request_date = db.Column(db.Date, nullable=False)
+    reason = db.Column(db.String(255), nullable=False)
+    status = db.Column(db.String(12), default="Pending", nullable=False)        # Pending / Done / Rejected / Cancelled (screen par `state` dikhate hain)
+    # Accountant ne jo note banaya (Done hone par bharta hai)
+    sales_return_id = db.Column(db.Integer, db.ForeignKey("sales_returns.id"), nullable=True)
+    sales_return = db.relationship("SalesReturn", foreign_keys=[sales_return_id])
+    purchase_return_id = db.Column(db.Integer, db.ForeignKey("purchase_returns.id"), nullable=True)
+    purchase_return = db.relationship("PurchaseReturn", foreign_keys=[purchase_return_id])
+    # Reject (accountant) ya Cancel (store) ki wajah
+    closed_note = db.Column(db.String(255), nullable=True)
+    closed_at = db.Column(db.DateTime, nullable=True)
+    closed_by_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
+    closed_by = db.relationship("User", foreign_keys="ReturnRequest.closed_by_id")
+    created_by_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
+    created_by = db.relationship("User", foreign_keys="ReturnRequest.created_by_id")
+    is_deleted = db.Column(db.Boolean, default=False, nullable=False)
+
+    @property
+    def note(self):
+        return self.sales_return if self.kind == "sales" else self.purchase_return
+
+    @property
+    def state(self):
+        # Accountant ne note banakar baad me cancel kar diya to request dobara "Pending" (kaam abhi baaki hai)
+        if self.status == "Done" and (self.note is None or self.note.status == "Cancelled"):
+            return "Pending"
+        return self.status
+
+    @property
+    def note_no(self):
+        if self.note is None:
+            return ""
+        return self.note.return_no if self.kind == "sales" else self.note.pr_no
+
+    @property
+    def bill_no(self):
+        return self.sales_invoice.invoice_no if self.kind == "sales" else self.purchase_invoice.pi_no
+
+    @property
+    def party_name(self):
+        return self.sales_invoice.quotation.customer.name if self.kind == "sales" else self.purchase_invoice.vendor.name
+
+
+class ReturnRequestLine(CreatedAtMixin, db.Model):
+    # Request ki ek row = invoice / bill ki ek line se kitna wapas
+    __tablename__ = "return_request_lines"
+
+    id = db.Column(db.Integer, primary_key=True)
+    request_id = db.Column(db.Integer, db.ForeignKey("return_requests.id"), nullable=False)
+    request = db.relationship("ReturnRequest", foreign_keys=[request_id], backref=db.backref("lines", order_by="ReturnRequestLine.id"))
+    sales_invoice_line_id = db.Column(db.Integer, db.ForeignKey("sales_invoice_lines.id"), nullable=True)
+    sales_invoice_line = db.relationship("SalesInvoiceLine", foreign_keys=[sales_invoice_line_id])
+    purchase_invoice_line_id = db.Column(db.Integer, db.ForeignKey("purchase_invoice_lines.id"), nullable=True)
+    purchase_invoice_line = db.relationship("PurchaseInvoiceLine", foreign_keys=[purchase_invoice_line_id])
+    qty = db.Column(db.Float, default=0, nullable=False)              # sales: kul wapas aaya maal; purchase: passed maal me se
+    damaged_qty = db.Column(db.Float, default=0, nullable=False)      # sirf sales: qty me se kitna kharab
+    rejected_qty = db.Column(db.Float, default=0, nullable=False)     # sirf purchase: QC me reject hue maal me se
+
+    @property
+    def item_name(self):
+        if self.sales_invoice_line is not None:
+            return self.sales_invoice_line.product.name
+        material = self.purchase_invoice_line.raw_material
+        return material.name if material else "Material"
+
+    @property
+    def unit_code(self):
+        if self.sales_invoice_line is not None:
+            unit = self.sales_invoice_line.product.base_unit
+        else:
+            unit = self.purchase_invoice_line.unit
+        return unit.code if unit else ""
 
 
 # ======================= Phase 0: Login + Roles / Permissions =======================

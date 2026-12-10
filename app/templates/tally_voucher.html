@@ -1,0 +1,39 @@
+{% extends "tally_base.html" %}
+{# Accounting Voucher Creation / Alteration (Contra, Payment, Receipt, Journal). Saari logic static/js/tally_voucher.js me; data niche JSON me. #}
+{% block title %}{{ vtype }} voucher{% endblock %}
+{% block win_title %}Accounting Voucher {{ 'Alteration' if alter else 'Creation' }}{% endblock %}
+{% block win_close %}{{ config.back }}{% endblock %}
+
+{% block body %}
+<div class="v-head">
+  <div><span class="v-type">{{ vtype }}</span><span class="v-no" id="v-no"></span></div>
+  <div class="v-date"><input class="t-in bold" id="v-date" autocomplete="off" size="12" style="text-align:right" /><small id="v-day"></small></div>
+</div>
+<div class="v-field" id="acc-wrap"><span>Account</span><span>: <input class="t-in bold" id="acc" autocomplete="off" size="30" /></span><span class="v-cur v-sub" id="accbal"></span></div>
+<table class="v" id="tbl"><thead id="thead"></thead><tbody id="rows"></tbody></table>
+<div class="v-foot">
+  <div><div class="v-sub" style="margin-bottom:2px">Narration:</div><textarea id="narr"></textarea></div>
+  <div class="tot"><span id="tot-d" style="display:inline-block;min-width:140px">0.00</span><span id="tot-c" style="display:none;min-width:150px">0.00</span></div>
+</div>
+{% endblock %}
+
+{% block bar %}
+  <span><b>Esc</b>: Quit</span><span><b>Ctrl+A</b>: Accept</span><span><b>F2</b>: Date</span>
+  {% if alter %}<span><b>Alt+X</b>: Cancel voucher</span>{% elif v.urls.toggle %}<span><b>Ctrl+H</b>: Change mode</span>{% endif %}
+  <span><b>Alt+G</b>: Go To</span>
+{% endblock %}
+
+{% block side %}
+  {% for key, name in {'F4': 'Contra', 'F5': 'Payment', 'F6': 'Receipt', 'F7': 'Journal'}.items() %}
+    <a href="{{ url_for('tally.voucher_new', vslug=name|lower) }}"{% if name == vtype %} style="font-weight:700"{% endif %}><b>{{ key }}</b>: {{ name }}</a>
+  {% endfor %}
+  <div class="gap"></div>
+  {% if v.urls.toggle %}<a href="{{ v.urls.toggle }}"><b>Ctrl+H</b>: Change mode</a>{% endif %}
+  <a href="#" id="side-accept"><b>Ctrl+A</b>: Accept</a>
+  {% if alter %}<a href="#" id="side-cancel"><b>Alt+X</b>: Cancel</a>{% endif %}
+{% endblock %}
+
+{% block page_js %}
+<script>window.VOUCHER = {{ v|tojson }};</script>
+<script src="{{ url_for('static', filename='js/tally_voucher.js') }}"></script>
+{% endblock %}

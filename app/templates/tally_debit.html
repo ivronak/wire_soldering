@@ -1,0 +1,34 @@
+{% extends "tally_base.html" %}
+{# Debit Note Creation (Alt+F5): bill -> passed / rejected qty wapas -> charges -> reason -> Accept. Logic static/js/tally_debit.js #}
+{% block title %}Debit note{% endblock %}
+{% block win_title %}Accounting Voucher Creation{% endblock %}
+{% block win_close %}{{ config.back }}{% endblock %}
+
+{% block body %}
+<div class="v-head">
+  <div><span class="v-type">Debit Note</span></div>
+  <div class="v-date"><input class="t-in bold" id="d-date" autocomplete="off" size="12" style="text-align:right" /><small id="d-day"></small></div>
+</div>
+{% if d.prefill %}<div class="v-sub">From Store return request <b>{{ d.prefill.no }}</b>. Check the quantities, then accept.</div>{% endif %}
+<div class="v-field"><span>Original Purchase Bill</span><span>: <input class="t-in bold" id="d-inv" autocomplete="off" size="34" /></span><span class="v-cur v-sub" id="d-party"></span></div>
+<table class="v" id="d-items"><thead><tr><th>Name of Item</th><th class="n" style="width:80px">On bill</th><th class="n" style="width:110px">Can return (passed / rejected)</th><th class="n" style="width:90px">Return passed</th><th class="n" style="width:90px">Return rejected</th><th class="n" style="width:90px">Rate</th><th class="n" style="width:60px">GST %</th></tr></thead><tbody id="d-rows"></tbody></table>
+<table class="v" id="d-charges" style="margin-top:8px"><thead><tr><th>Charges (optional)</th><th style="width:80px">Add / Minus</th><th class="n" style="width:130px">Amount</th></tr></thead><tbody id="d-crows"></tbody></table>
+<div class="v-foot">
+  <div><div class="v-sub" style="margin-bottom:2px">Narration (reason for the return):</div><textarea id="d-narr"></textarea></div>
+  <div class="tot" style="text-align:right;line-height:1.5"><div class="v-sub" id="d-tax"></div><div style="font-size:1.1em">Debit &nbsp; <b id="d-total">0.00</b></div></div>
+</div>
+{% endblock %}
+
+{% block bar %}<span><b>Esc</b>: Quit</span><span><b>Ctrl+A</b>: Accept</span><span><b>F2</b>: Date</span><span><b>Alt+G</b>: Go To</span>{% endblock %}
+
+{% block side %}
+  <a href="{{ url_for('tally.r_daybook', type='Debit note') }}">Debit Note Register</a>
+  <div class="gap"></div>
+  <a href="#" id="side-accept"><b>Ctrl+A</b>: Accept</a>
+{% endblock %}
+
+{% block page_js %}
+<script>window.DEBIT = {{ d|tojson }};</script>
+<script src="{{ url_for('static', filename='js/tally_charges.js') }}"></script>
+<script src="{{ url_for('static', filename='js/tally_debit.js') }}"></script>
+{% endblock %}

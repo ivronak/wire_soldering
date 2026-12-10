@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Balance Sheet - Accounts mockup</title><link rel="stylesheet" href="tally.css"></head>
+<body>
+<script src="tally.js"></script>
+<script>
+  /* Balance Sheet — do-taraf: left Liabilities (Capital, Loans, Current Liabilities, P&L A/c), right Assets (Fixed, Current Assets).
+     Dono taraf ka Total barabar. Group par Enter = Group Summary. Asli Tally screenshot (View-Balance-sheet) jaisa. */
+  var np = T.netProfit(), cs = T.closingStock;
+  function grp(g, amt) { return '<tr class="grp row" data-href="group_summary.html?g=' + encodeURIComponent(g) + '"><td>' + T.esc(g) + '</td><td class="n">' + T.inr(Math.abs(amt)) + "</td></tr>"; }
+  function sub(g, amt) { return '<tr class="led row" data-href="group_summary.html?g=' + encodeURIComponent(g) + '"><td>' + T.esc(g) + '</td><td class="n">' + T.inr(Math.abs(amt)) + "</td></tr>"; }
+  var cap = -T.groupNet("Capital Account"), loan = -T.groupNet("Loans (Liability)"), cl = -T.parentNet("Current Liabilities");
+  var fixed = T.groupNet("Fixed Assets");
+  var stock = cs, debt = T.groupNet("Sundry Debtors"), cash = T.groupNet("Cash-in-hand"), bank = T.groupNet("Bank Accounts");
+  var ca = stock + debt + cash + bank;
+  var liabTotal = cap + loan + cl + np, assetTotal = fixed + ca;
+  var left = grp("Capital Account", cap) + grp("Loans (Liability)", loan) + grp("Current Liabilities", cl) +
+    T.groupsIn("Current Liabilities").map(function (g) { return sub(g, T.groupNet(g)); }).join("") +
+    '<tr class="grp"><td>Profit &amp; Loss A/c</td><td class="n">' + T.inr(np) + "</td></tr>" + '<tr class="led"><td>Current Period</td><td class="n">' + T.inr(np) + "</td></tr>";
+  var right = grp("Fixed Assets", fixed) + '<tr class="grp"><td>Current Assets</td><td class="n">' + T.inr(ca) + "</td></tr>" +
+    '<tr class="led"><td>Stock-in-hand (closing)</td><td class="n">' + T.inr(stock) + "</td></tr>" + sub("Sundry Debtors", debt) + sub("Cash-in-hand", cash) + sub("Bank Accounts", bank);
+  // Dono taraf ki rows barabar karo taaki Total same line par aaye (Tally jaisa)
+  function cnt(s) { return (s.match(/<tr/g) || []).length; }
+  function pad(s, n) { while (cnt(s) < n) s += '<tr><td>&nbsp;</td><td></td></tr>'; return s; }
+  var maxRows = Math.max(cnt(left), cnt(right)); left = pad(left, maxRows); right = pad(right, maxRows);
+  function side(heading, rows, total) { return '<div><table class="rep"><thead><tr><th>' + heading + '</th><th class="n" style="width:120px">' + "as at 9-Dec-26" + "</th></tr></thead><tbody>" + rows +
+    '<tr class="tot"><td>Total</td><td class="n">' + T.inr(total) + "</td></tr></tbody></table></div>"; }
+  var html = '<div class="rep-head"><div><div class="rep-title">Balance Sheet</div></div><div class="period"><b>' + T.company + "</b>as at 9-Dec-26</div></div>" +
+    '<div class="two">' + side("Liabilities", left, liabTotal) + side("Assets", right, assetTotal) + "</div>" +
+    (Math.abs(liabTotal - assetTotal) > 0.5 ? '<div class="red" style="margin-top:6px">Difference in opening balances: ' + T.inr(liabTotal - assetTotal) + "</div>" : "");
+  T.backTo = "index.html";
+  T.mount({
+    title: "Balance Sheet", bg: "white", html: html, side: T.sideVoucherButtons().concat(["gap", ["F2", "Period", function () { T.toast("Period change works as in Tally"); }], ["F12", "Configure", function () { T.toast("Configure works as in Tally"); }]]),
+    bar: [["Q", "Quit", function () { T.back("index.html"); }], ["Enter", "Drill down"], ["Alt+F1", "Detailed"]]
+  });
+  T.reportRows(T.$$("tr.row"));
+</script>
+</body></html>

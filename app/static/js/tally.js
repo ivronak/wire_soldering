@@ -1,0 +1,310 @@
+/* tally.js — Tally-style keyboard shell (Accounts replica, Point 14 / T2). Vanilla JS, koi library nahi (CLAUDE.md sec 2 ka user-approved apwaad).
+   Kya deta hai:
+     Tally.init(config)       config = {goto: [[label, url], ...], keys: {F4: url, ...}, back: url}
+     Alt+G                    Go To list (type karke filter, Up / Down, Enter)
+     F4 - F9                  config.keys ke hisaab se voucher screens
+     Esc                      pehle khula overlay band, warna config.back (pichhla screen)
+     Tally.rows(selector)     report / menu rows par Up / Down / Enter (data-href par jaata hai), 'q' = back
+     Tally.lookup(...)        type-ahead list (ledger / item chunne ke liye; T4 me voucher entry yahi use karegi)
+     Tally.accept / message   Accept ? (Yes / No) aur OK dialog
+   Mockup (mockups/tally/tally.js) jaisa hi behaviour; yahan data server se aata hai. */
+(function () {
+  var T = (window.Tally = {});
+  T.keys = {};
+  var cfg = { goto: [], keys: {}, back: null };
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
+  T.esc = esc;
+
+  /* ---------- Toast + dialog ---------- */
+  var toastTimer;
+  T.toast = function (msg) {
+    var el = $(".toast"); if (!el) return;
+    el.textContent = msg; el.className = "toast open";
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { el.className = "toast"; }, 2600);
+  };
+  var dlg = null;
+  function openDialog(title, bodyHtml, handlers) {
+    var bg = $(".dlg-bg"); if (!bg) return;
+    $(".dt", bg).textContent = title; $(".db", bg).innerHTML = bodyHtml; bg.classList.add("open");
+    dlg = handlers;
+    $$(".yn span", bg).forEach(function (sp, i) { sp.addEventListener("click", function () { (handlers[i] || handlers[0])(); }); });
+  }
+  function closeDialog() { var bg = $(".dlg-bg"); if (bg) bg.classList.remove("open"); dlg = null; }
+  T.dialog = { open: function (title, html, handlers) { openDialog(title, html, handlers); }, close: closeDialog };      // custom dialog (bill-wise details) ke liye
+  T.accept = function (what, onYes) {
+    openDialog("Accept", "<div>" + esc(what) + '</div><div class="yn"><span class="on">Yes</span><span>No</span></div>', [function () { closeDialog(); onYes(); }, closeDialog]);
+  };
+  // Reason jaisa ek line ka text mangne wala dialog (Enter = OK, Esc = cancel)
+  T.prompt = function (title, label, onOk) {
+    openDialog(title, "<div>" + esc(label) + '</div><input class="t-in" id="dlg-in" autocomplete="off" />', [function () {
+      var v = $("#dlg-in").value.trim();
+      if (!v) return;
+      closeDialog(); onOk(v);
+    }, closeDialog]);
+    $("#dlg-in").focus();
+  };
+  T.back = function () { return cfg.back; };
+  T.message = function (title, text) {
+    openDialog(title, "<div>" + esc(text) + '</div><div class="yn"><span class="on">OK</span></div>', [closeDialog]);
+  };
+
+  /* ---------- Lookup list ---------- */
+  var LK = { open: false, items: [], idx: 0, onPick: null, input: null, title: "" };
+  function filtered() {
+    var q = ((LK.input && LK.input.value) || "").trim().toLowerCase();
+    return LK.items.filter(function (it) { return !q || it.label.toLowerCase().indexOf(q) > -1; });
+  }
+  function render() {
+    var box = $(".lookup"); if (!box) return;
+    var list = filtered();
+    if (LK.idx >= list.length) LK.idx = Math.max(0, list.length - 1);
+    $(".lt", box).textContent = LK.title;
+    $(".lq", box).textContent = (LK.input && LK.input.value) || "";
+    $("ul", box).innerHTML = list.map(function (it, i) {
+      return '<li data-i="' + i + '" class="' + (i === LK.idx ? "on" : "") + '"><span>' + esc(it.label) + "</span>" + (it.right ? "<small>" + esc(it.right) + "</small>" : "") + "</li>";
+    }).join("") || '<li class="none">No match</li>';
+    $$("li[data-i]", box).forEach(function (li) {
+      li.addEventListener("mousedown", function (e) { e.preventDefault(); LK.idx = +li.getAttribute("data-i"); pick(); });
+    });
+    var on = $("li.on", box); if (on && on.scrollIntoView) on.scrollIntoView({ block: "nearest" });
+  }
+  function pick() {
+    var list = filtered(); if (!list.length) return;
+    var it = list[LK.idx], cb = LK.onPick; T.lookupClose(); if (cb) cb(it);
+  }
+  T.lookupOpen = function (title, items, input, onPick) {
+    LK.items = items; LK.onPick = onPick; LK.input = input; LK.title = title; LK.idx = 0; LK.open = true;
+    $(".lookup").classList.add("open"); render();
+  };
+  T.lookupClose = function () { LK.open = false; var el = $(".lookup"); if (el) el.classList.remove("open"); };
+  // lookup khula ho aur focus uske input me ho to Up / Down / Enter / Esc yahan handle hote hain; true = key kha li
+  function lookupKey(e) {
+    var n = filtered().length;
+    if (e.key === "ArrowDown") { e.preventDefault(); if (n) LK.idx = (LK.idx + 1) % n; render(); return true; }
+    if (e.key === "ArrowUp") { e.preventDefault(); if (n) LK.idx = (LK.idx - 1 + n) % n; render(); return true; }
+    if (e.key === "Enter") { e.preventDefault(); pick(); return true; }
+    if (e.key === "Escape") {
+      e.preventDefault();
+      // Pick screen (data-esc-back): list khuli ho tab bhi Esc seedha peeche le jaye
+      if (LK.input && LK.input.hasAttribute("data-esc-back") && cfg.back) { location.href = cfg.back; return true; }
+      T.lookupClose(); if (LK.input && LK.input.blur) LK.input.blur(); return true;
+    }
+    return false;
+  }
+  // ek input ko lookup se bandho (focus par khulta hai, type karne par filter, Enter se pick)
+  T.bindLookup = function (input, title, itemsFn, onPick) {
+    var tt = function () { return typeof title === "function" ? title() : title; };
+    input.addEventListener("focus", function () { T.lookupOpen(tt(), itemsFn(), input, onPick); });
+    input.addEventListener("input", function () { if (!LK.open || LK.input !== input) T.lookupOpen(tt(), itemsFn(), input, onPick); LK.idx = 0; render(); });
+    input.addEventListener("blur", function () { setTimeout(function () { if (document.activeElement !== input && LK.input === input) T.lookupClose(); }, 120); });
+  };
+
+  /* ---------- Go To (Alt+G) ---------- */
+  // Type-ahead list kisi bhi page par (Go To, voucher type filter...): items = [{label, right, data}], onPick(item)
+  T.openPicker = function (title, items, onPick) {
+    if (!$(".lookup")) return;
+    var input = document.createElement("input");
+    input.style.cssText = "position:fixed;opacity:0;left:-999px;top:0";
+    document.body.appendChild(input);
+    T.lookupOpen(title, items, input, onPick);
+    input.focus();
+    input.addEventListener("input", function () { LK.idx = 0; render(); });
+    // stopPropagation: warna wahi key neeche global handler me dobara chalti (Down se 2 line, Esc se list ke saath page bhi band)
+    input.addEventListener("keydown", function (e) { if (lookupKey(e)) e.stopPropagation(); });
+    input.addEventListener("blur", function () { T.lookupClose(); input.remove(); });
+  };
+  T.openGoTo = function () {
+    T.openPicker("Go To", cfg.goto.map(function (g) { return { label: g[0], right: g[2] || "", data: g }; }), function (it) { location.href = it.data[1]; });
+  };
+
+  // Date: "9", "9-12", "9-12-2026", "9/12/26" -> ISO (todayIso se saal / mahina bharta hai). Galat ho to null.
+  T.parseDate = function (text, todayIso) {
+    var NAMES = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+    var tp = todayIso.split("-").map(Number), m = String(text).trim().split(/[-\/. ]+/).filter(Boolean).map(function (tok) {
+      var i = NAMES.indexOf(tok.slice(0, 3).toLowerCase());
+      return isNaN(Number(tok)) && i > -1 ? i + 1 : Number(tok);          // "Dec" / "december" bhi chalta hai
+    });
+    if (!m.length || m.some(isNaN)) return null;
+    var d = m[0], mo = m.length > 1 ? m[1] : tp[1], y = m.length > 2 ? m[2] : tp[0];
+    if (y < 100) y += 2000;
+    var dt = new Date(y, mo - 1, d);
+    if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return null;
+    return y + "-" + String(mo).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+  };
+  var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  T.showDate = function (iso) { var p = iso.split("-"); return +p[2] + "-" + MON[+p[1] - 1] + "-" + p[0]; };
+
+  // F2 Period: From / To dialog. Enter = agla / apply, Esc = cancel. cb(fromIso, toIso)
+  T.period = function (fromIso, toIso, todayIso, cb, single) {
+    openDialog("Change Period", '<div style="text-align:left;display:grid;grid-template-columns:60px 1fr;gap:6px;align-items:center">' +
+      (single ? "" : '<span>From</span><input class="t-in" id="dlg-in" autocomplete="off" />') + '<span>' + (single ? "As on" : "To") + '</span><input class="t-in" id="dlg-in2" autocomplete="off" /></div>' +
+      '<div class="v-sub" style="margin-top:8px">Type a date such as 1-4-26 or 15-12. Enter to apply.</div>', [function () {
+      var a = $("#dlg-in"), b = $("#dlg-in2");
+      if (a && document.activeElement === a) { b.focus(); b.select(); return; }
+      var f = a ? T.parseDate(a.value, todayIso) : fromIso, t = T.parseDate(b.value, todayIso);
+      if (!f || !t) { T.toast("Enter valid dates."); return; }
+      if (f > t) { T.toast("The From date is after the To date."); return; }
+      closeDialog(); cb(f, t);
+    }, closeDialog]);
+    var a2 = $("#dlg-in"), b2 = $("#dlg-in2");
+    if (a2) a2.value = T.showDate(fromIso); b2.value = T.showDate(toIso);
+    (a2 || b2).focus(); (a2 || b2).select();
+  };
+  T.goBack = function () {
+    if (cfg.back === "history") {
+      if (history.length > 1 && document.referrer && document.referrer.indexOf(location.host) > -1) history.back(); else location.href = cfg.gateway || "/tally";
+    } else if (cfg.back) location.href = cfg.back;
+  };
+
+  /* ---------- Rows (report / menu): Up / Down / Enter ---------- */
+  var rowsState = null;
+  T.rows = function (selector, opts) {
+    var els = $$(selector); if (!els.length) return;
+    opts = opts || {};
+    var idx = Math.max(0, els.findIndex(function (e) { return e.hasAttribute("data-start"); }));
+    function paint() { els.forEach(function (r, i) { r.classList.toggle("sel", i === idx); }); if (els[idx].scrollIntoView) els[idx].scrollIntoView({ block: "nearest" }); }
+    els.forEach(function (r, i) {
+      r.addEventListener("click", function (e) { idx = i; paint(); if (opts.clickOpens) { go(r, e); } });
+      r.addEventListener("dblclick", function (e) { go(r, e); });
+    });
+    function go(r, e) { var h = r.getAttribute("data-href") || r.getAttribute("href"); if (h && h !== "#") { if (e) e.preventDefault(); location.href = h; } }
+    rowsState = { els: els, get idx() { return idx; }, set idx(v) { idx = v; }, paint: paint, go: go, hotkeys: !!opts.hotkeys };
+    paint();
+  };
+
+  // Accept / message dialog ke keys (Y / Enter / N / Esc). Jin screens ke text fields Enter ko khud rok lete hain (sales / credit note), woh capture me isse call karte hain
+  T.dialogKey = function (e) {
+    if (!dlg || (e.target && /^dlg-in/.test(e.target.id || ""))) return false;
+    var k = e.key.toLowerCase();
+    e.preventDefault(); e.stopPropagation();
+    if (k === "y" || k === "enter" || k === "o") dlg[0](); else if (k === "n" || k === "escape") (dlg[1] || dlg[0])();
+    return true;
+  };
+  // Dialog khula ho par cursor peeche kisi field me ho: key sirf dialog ki hai. Capture me pakadte hain, warna wo field Enter khud kha leta aur dialog band hi nahi hota.
+  document.addEventListener("keydown", function (e) {
+    var bg = $(".dlg-bg");
+    if (bg && bg.contains(e.target)) return;      // dialog ke andar ke input apne keys khud sambhalte hain
+    if (T.dialogKey(e)) e.stopImmediatePropagation();
+  }, true);
+
+  /* ---------- Global keys ---------- */
+  document.addEventListener("keydown", function (e) {
+    var tag = (e.target && e.target.tagName) || "";
+    var typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+    if (dlg && e.target && (e.target.id === "dlg-in" || e.target.id === "dlg-in2")) {      // prompt ka input: type karne do, Enter = OK, Esc = cancel
+      if (e.key === "Enter") { e.preventDefault(); dlg[0](); } else if (e.key === "Escape") { e.preventDefault(); dlg[1](); }
+      return;
+    }
+    if (dlg) {        // dialog khula: sirf uske keys
+      var k = e.key.toLowerCase();
+      e.preventDefault();
+      if (k === "y" || k === "enter" || k === "o") dlg[0](); else if (k === "n" || k === "escape") (dlg[1] || dlg[0])();
+      return;
+    }
+    if (LK.open && e.target === LK.input && lookupKey(e)) return;
+    if (e.altKey && (e.key === "g" || e.key === "G")) { e.preventDefault(); T.openGoTo(); return; }
+    // Page ke apne shortcuts: T.keys["ctrl+a"] = fn, T.keys["alt+d"] = fn
+    var combo = (e.ctrlKey ? "ctrl+" : "") + (e.altKey ? "alt+" : "") + (e.shiftKey ? "shift+" : "") + e.key.toLowerCase();
+    if (T.keys[combo]) { e.preventDefault(); T.keys[combo](e); return; }
+    if (/^F(4|5|6|7|8|9)$/.test(e.key) && !e.ctrlKey && !e.altKey && cfg.keys[e.key]) { e.preventDefault(); location.href = cfg.keys[e.key]; return; }
+    if (e.key === "F6" && e.altKey && !e.ctrlKey && cfg.keys.AF6) { e.preventDefault(); location.href = cfg.keys.AF6; return; }      // Alt+F6 = Credit note (TallyPrime)
+    if (e.key === "F5" && e.altKey && !e.ctrlKey && cfg.keys.AF5) { e.preventDefault(); location.href = cfg.keys.AF5; return; }      // Alt+F5 = Debit note (TallyPrime)
+    if (e.key === "Escape") {
+      e.preventDefault();
+      if (typing && document.activeElement && document.activeElement.blur && !LK.open) { /* Tally: Esc = peeche */ }
+      T.goBack();
+      return;
+    }
+    if (rowsState && !typing && !e.ctrlKey && !e.altKey) {
+      var R = rowsState;
+      if (e.key === "ArrowDown") { e.preventDefault(); R.idx = (R.idx + 1) % R.els.length; R.paint(); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); R.idx = (R.idx - 1 + R.els.length) % R.els.length; R.paint(); }
+      else if (e.key === "Enter") { e.preventDefault(); R.go(R.els[R.idx], e); }
+      else if (R.hotkeys && e.key.length === 1) {      // Gateway: pehla akshar dabao = us item par (ek hi ho to khul jaye)
+        var ch = e.key.toLowerCase(), hit = R.els.filter(function (a) { return (a.getAttribute("data-key") || "").toLowerCase() === ch; });
+        if (hit.length) {           // ek hi ho to khul jaye; kai hon to har dabane par agle par (cycle), Enter se kholo
+          var after = hit.filter(function (a) { return R.els.indexOf(a) > R.idx; });
+          var pick = after.length ? after[0] : hit[0];
+          R.idx = R.els.indexOf(pick); R.paint(); if (hit.length === 1) R.go(pick, e);
+        }
+      }
+    }
+  });
+
+  /* ---------- Master form (Ledger / Group): Enter = agla field, last par Accept ?, Ctrl+A = seedha Accept ----------
+     opts: { lookups: {key: [{id,label,right}]}, save: function(data) -> fetch Promise (JSON {success,error,message,redirect}), titles: {key: "List of Groups"} }
+     HTML: <input data-f="name" [data-lookup="key"] [data-id="3"] [data-num] [data-req] [data-label="Name"]> */
+  T.form = function (opts) {
+    var fields = $$("[data-f]").filter(function (el) { return !el.readOnly && !el.disabled; });
+    var dirty = false, busy = false;
+    fields.forEach(function (el, i) {
+      el.addEventListener("input", function () { dirty = true; if (el.hasAttribute("data-lookup")) delete el.dataset.id; });
+      if (el.hasAttribute("data-lookup")) {
+        var key = el.getAttribute("data-lookup");
+        T.bindLookup(el, (opts.titles || {})[key] || "Select", function () { return opts.lookups[key] || []; }, function (it) {
+          el.value = it.label; el.dataset.id = it.id; dirty = true;
+          if (opts.onPick) opts.onPick(el.getAttribute("data-f"), it);
+          next(i);
+        });
+      }
+      if (el.hasAttribute("data-num")) {
+        el.addEventListener("blur", function () { var v = parseFloat(el.value); if (!isNaN(v)) el.value = v.toFixed(2); });
+      }
+      el.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" && !el.hasAttribute("data-lookup")) { e.preventDefault(); e.stopPropagation(); next(i); }   // stopPropagation: warna wahi Enter naye khule dialog ko turant "Yes" kar deta
+        else if (e.key === "Escape" && !(LK.open && LK.input === el)) { e.preventDefault(); e.stopPropagation(); quit(); }
+      });
+      el.addEventListener("focus", function () { if (el.select) el.select(); });
+    });
+    function next(i) { if (i + 1 < fields.length) fields[i + 1].focus(); else accept(); }
+    function quit() {
+      if (dirty) T.accept("Quit without saving?", function () { location.href = cfg.back; }); else location.href = cfg.back;
+    }
+    function collect() {
+      var data = {};
+      for (var i = 0; i < fields.length; i++) {
+        var el = fields[i], name = el.getAttribute("data-f"), label = el.getAttribute("data-label") || name;
+        var value = el.hasAttribute("data-lookup") ? (el.dataset.id === undefined ? "" : el.dataset.id) : el.value.trim();
+        if (el.hasAttribute("data-req") && value === "") {
+          T.message("Required", (el.hasAttribute("data-lookup") ? "Choose " + label + " from the list." : label + " is required."));
+          el.focus(); return null;
+        }
+        data[name] = value;
+      }
+      return data;
+    }
+    function accept() {
+      if (busy) return;
+      var data = collect(); if (!data) return;
+      T.accept("Accept ?", function () {
+        busy = true;
+        var body = new URLSearchParams(data);
+        opts.save(body).then(function (r) { return r.json().catch(function () { return { success: false, error: "Unexpected response from the server." }; }); })
+          .then(function (res) {
+            busy = false;
+            if (res.success) { dirty = false; location.href = res.redirect + (res.redirect.indexOf("?") > -1 ? "&" : "?") + "msg=" + encodeURIComponent(res.message); }
+            else T.message("Error", res.error || "Could not save.");
+          }).catch(function () { busy = false; T.message("Error", "Could not reach the server."); });
+      });
+    }
+    T.keys["ctrl+a"] = accept;
+    T.keys["escape"] = quit;      // cursor kisi field me na ho tab bhi Esc pehle "Quit without saving?" pooche
+    if (fields.length) fields[0].focus();
+    return { accept: accept, quit: quit };
+  };
+
+  // Save ke baad aane wale ?msg=... ko toast me dikhao
+  T.showMsg = function () {
+    var m = new URLSearchParams(location.search).get("msg");
+    if (m) { T.toast(m); history.replaceState(null, "", location.pathname); }
+  };
+
+  T.init = function (c) {
+    cfg = Object.assign(cfg, c || {});
+    var g = $("#t-goto"); if (g) g.addEventListener("click", T.openGoTo);
+    T.showMsg();
+    $$("[data-fkey]").forEach(function (el) { /* side panel ke links normal <a> hain */ });
+  };
+})();

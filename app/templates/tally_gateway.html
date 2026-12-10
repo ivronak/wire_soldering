@@ -1,0 +1,68 @@
+{% extends "tally_base.html" %}
+{% block title %}Gateway{% endblock %}
+{% block win_title %}Gateway of Tally{% endblock %}
+{% block win_close %}{{ url_for('dashboard.dashboard_page') }}{% endblock %}
+
+{% block body %}
+{# Gateway: left me Current Period / Date / Company, beech me menu. Items sirf wahi jinki permission hai (can_do) #}
+<div class="gw">
+  <div class="left">
+    <div><div class="lt">Current Period</div><div class="lb"><b>{{ period }}</b></div></div>
+    <div><div class="lt">Current Date</div><div class="lb"><b>{{ today.strftime('%A') }}, {{ today.day }} {{ today.strftime('%b, %Y') }}</b></div></div>
+    <div><div class="lt">Name of Company</div><div class="lb"><b>{{ company }}</b></div></div>
+  </div>
+  <div class="menu">
+    <div class="mt">Gateway of Tally</div>
+    {% for m in menu %}
+      {% if m[0] == 'h' %}<div class="mh">{{ m[1] }}</div>
+      {% elif m[0] == 'gap' %}<div class="gap"></div>
+      {% elif can_do(m[1], 'GET') %}
+        <a href="{{ url_for(m[1], **m[2]) }}" data-key="{{ m[0][0] }}"><span class="u">{{ m[0][0] }}</span>{{ m[0][1:] }}{% if m[1] == 'tally.returns_list' and waiting_returns %} <b>({{ waiting_returns }})</b>{% endif %}</a>
+      {% endif %}
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
+
+{% block bar %}
+  <span><b>Q</b>: Quit</span><span><b>Alt+G</b>: Go To</span><span><b>Enter</b>: Select</span><span><b>F4-F9</b>: Vouchers</span>
+{% endblock %}
+
+{% block side %}
+  {# Voucher shortcuts (F4-F7): sirf jinke liye user ko Vouchers ka Edit hai #}
+  {% if can_do('tally.voucher_menu', 'GET') %}
+    {% for key, vtype in fkeys.items() %}
+      <a href="{{ url_for('tally.voucher_new', vslug=vtype|lower) }}"><b>{{ key }}</b>: {{ vtype }}</a>
+    {% endfor %}
+  {% endif %}
+  {% if can_do('tally.sales_new', 'GET') %}
+    <a href="{{ url_for('tally.sales_new') }}"><b>F8</b>: Sales</a>
+  {% elif can_do('tally.r_daybook', 'GET') %}
+    <a href="{{ url_for('tally.r_daybook', type='Sales') }}"><b>F8</b>: Sales</a>
+  {% endif %}
+  {% if can_do('tally.credit_new', 'GET') %}
+    <a href="{{ url_for('tally.credit_new') }}"><b>Alt+F6</b>: Credit Note</a>
+  {% endif %}
+  {% if can_do('tally.purchase_new', 'GET') %}
+    <a href="{{ url_for('tally.purchase_new') }}"><b>F9</b>: Purchase</a>
+  {% elif can_do('tally.r_daybook', 'GET') %}
+    <a href="{{ url_for('tally.r_daybook', type='Purchase') }}"><b>F9</b>: Purchase</a>
+  {% endif %}
+  {% if can_do('tally.debit_new', 'GET') %}
+    <a href="{{ url_for('tally.debit_new') }}"><b>Alt+F5</b>: Debit Note</a>
+  {% endif %}
+  <div class="gap"></div>
+  <a href="{{ url_for('dashboard.dashboard_page') }}"><b>Q</b>: Quit</a>
+{% endblock %}
+
+{% block page_js %}
+<script>
+  // Gateway: Up / Down / Enter, pehla akshar dabane se item par. Q = ERP par wapas.
+  Tally.rows(".menu a", { hotkeys: true });
+  document.addEventListener("keydown", function (e) {
+    if (e.key.toLowerCase() === "q" && !e.ctrlKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test((e.target || {}).tagName || "")) {
+      location.href = "{{ url_for('dashboard.dashboard_page') }}";
+    }
+  });
+</script>
+{% endblock %}

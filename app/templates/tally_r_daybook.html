@@ -1,0 +1,31 @@
+{% extends "tally_report_base.html" %}
+{% block subtitle %}{% if vtype %} <span class="rep-sub">- {{ vtype }} vouchers</span>{% endif %}{% endblock %}
+{% block report %}
+<table class="rep">
+  <thead><tr><th style="width:90px">Date</th><th>Particulars</th><th style="width:110px">Vch Type</th><th style="width:150px">Vch No.</th><th class="n" style="width:130px">Debit</th><th class="n" style="width:130px">Credit</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    {% set v = r.voucher %}
+    <tr class="{{ 'row' if vurl(v) else '' }}" {% if vurl(v) %}data-href="{{ vurl(v) }}"{% endif %} style="{{ 'font-style:italic;opacity:.7' if v.status == 'Reversed' else '' }}">
+      <td>{{ fmt(v.voucher_date) }}</td><td><b>{{ r.particulars }}</b>{% if r.more %} <span class="rep-sub">...</span>{% endif %}{% if v.status == 'Reversed' %} <span class="rep-sub">(cancelled)</span>{% endif %}</td>
+      <td>{{ v.voucher_type }}</td><td>{{ v.voucher_no }}</td><td class="n">{{ inr(r.dr, true) }}</td><td class="n">{{ inr(r.cr, true) }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="6" class="rep-sub" style="padding:14px 6px">No vouchers in this period.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% if total > rows|length %}<div class="rep-sub" style="margin-top:6px">Showing the first {{ rows|length }} of {{ total }} vouchers. Narrow the period with F2.</div>{% endif %}
+{% endblock %}
+{% block extra_bar %}<span><b>Alt+T</b>: Voucher type</span>{% endblock %}
+{% block extra_js %}
+<script>
+  var TYPES = {{ vtypes|tojson }}, CUR = {{ (vtype or '')|tojson }};
+  Tally.keys["alt+t"] = function () {
+    var items = [{ label: "All voucher types", data: "" }].concat(TYPES.map(function (t) { return { label: t, data: t }; }));
+    Tally.openPicker("Voucher type", items, function (it) {
+      var u = new URL(location.href); if (it.data) u.searchParams.set("type", it.data); else u.searchParams.delete("type"); location.href = u.toString();
+    });
+  };
+</script>
+{% endblock %}

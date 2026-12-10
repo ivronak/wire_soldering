@@ -1,0 +1,25 @@
+{% extends "tally_base.html" %}
+{# Chart of Accounts: group (bold) -> uske ledgers + closing balance. Enter = us group / ledger ka Display #}
+{% block title %}Chart of Accounts{% endblock %}
+{% block win_title %}List of Accounts{% endblock %}
+{% block win_close %}{{ back }}{% endblock %}
+
+{% block body %}
+<div class="rep-title">CHART OF ACCOUNTS</div>
+<table class="rep">
+  <thead><tr><th>Particulars</th><th class="n">Closing balance</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    {% if r.kind == 'group' %}
+      <tr class="row" data-href="{{ r.url }}"><td style="padding-left: {{ 6 + r.depth * 18 }}px"><b>{{ r.group.name }}</b>{% if r.group.is_system %} <span style="color:var(--ink-muted);font-size:11.5px">(predefined)</span>{% endif %}</td><td class="n"></td></tr>
+    {% else %}
+      <tr class="row" data-href="{{ r.url }}"><td style="padding-left: {{ 6 + r.depth * 18 }}px">{{ r.ledger.name }}{% if not r.ledger.is_active %} <span style="color:var(--ink-muted);font-size:11.5px">(inactive)</span>{% endif %}</td><td class="n">{{ r.balance }}</td></tr>
+    {% endif %}
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}
+
+{% block bar %}<span><b>Esc</b>: Back</span><span><b>Alt+G</b>: Go To</span><span><b>Up / Down</b>: Move</span><span><b>Enter</b>: Display</span>{% endblock %}
+
+{% block page_js %}<script>Tally.rows("table.rep tr.row");</script>{% endblock %}

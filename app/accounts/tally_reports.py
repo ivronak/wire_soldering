@@ -1,0 +1,347 @@
+# Accounts T5: Tally-style reports ka hisaab — Group Summary, Ledger Vouchers, horizontal P&L aur Balance Sheet, Day Book rows.
+# Sab sirf voucher_entries se (Ledger.current_balance bhi yahin se). Amount PAISE (integer) me; sign = Dr - Cr (Dr plus).
+# Stock: abhi books perpetual hain (purchase = Dr Stock-in-hand, bikri par COGS). Isliye P&L me Opening / Closing stock ki line nahi; Tally-style stock T6 me (memory.md).
+from datetime import timedelta
+
+from sqlalchemy import func
+
+from app.accounts import reports as rpt
+from app.accounts.manual import is_cash_bank
+from app.accounts.posting import paise
+from app.extensions import db
+from app.models import ChartOfAccountsGroup, Ledger, Voucher, VoucherEntry, entry_cents
+
+DIRECT_EXPENSE_ROOTS = ("Purchase Accounts", "Direct Expenses")
+INDIRECT_INCOME_ROOTS = ("Indirect Incomes",)
+
+
+# ---------------- Group tree ----------------
+
+class Tree:
+    """Groups + ledgers ek baar load: parent / children / root-naam / group ke saare ledgers."""
+
+    def __init__(self):
+        self.groups = {g.id: g for g in ChartOfAccountsGroup.query.all()}
+        self.children = {}
+        for g in self.groups.values():
+            self.children.setdefault(g.parent_id, []).append(g)
+        for kids in self.children.values():
+            kids.sort(key=lambda g: g.name.lower())
+        self.ledgers = Ledger.query.order_by(Ledger.name).all()
+        self.by_group = {}
+        for ledger in self.ledgers:
+            self.by_group.setdefault(ledger.group_id, []).append(ledger)
+
+    def root(self, group):
+        while group.parent_id is not None:
+            group = self.groups[group.parent_id]
+        return group
+
+    def subtree_ids(self, group_id):
+        out, queue = [], [group_id]
+        while queue:
+            current = queue.pop()
+            out.append(current)
+            queue.extend(k.id for k in self.children.get(current, []))
+        return out
+
+    def subtree_ledgers(self, group_id):
+        ids = set(self.subtree_ids(group_id))
+        return [l for l in self.ledgers if l.group_id in ids]
+
+
+def dr_cr_movements(date_from, date_to):
+    """{ledger_id: [dr_paise, cr_paise]} un entries ka jo [date_from, date_to] me hain (None = khula)."""
+    query = (db.session.query(VoucherEntry.ledger_id, VoucherEntry.side, func.sum(entry_cents())).join(Voucher, Voucher.id == VoucherEntry.voucher_id))
+    if date_from is not None:
+        query = query.filter(Voucher.voucher_date >= date_from)
+    if date_to is not None:
+        query = query.filter(Voucher.voucher_date <= date_to)
+    out = {}
+    for ledger_id, side, total in query.group_by(VoucherEntry.ledger_id, VoucherEntry.side).all():
+        pair = out.setdefault(ledger_id, [0, 0])
+        pair[0 if side == "Dr" else 1] += int(total or 0)
+    return out
+
+
+def _figures(date_from, date_to):
+    """{ledger_id: dict(open, dr, cr, close)} (paise, Dr - Cr). open = date_from se pehle ka sab kuch, dr / cr = period ka, close = open + dr - cr."""
+    before = dr_cr_movements(None, date_from - timedelta(days=1)) if date_from is not None else {}
+    period = dr_cr_movements(date_from, date_to)
+    out = {}
+    for ledger_id in set(before) | set(period):
+        b, p = before.get(ledger_id, [0, 0]), period.get(ledger_id, [0, 0])
+        opening = b[0] - b[1]
+        out[ledger_id] = {"open": opening, "dr": p[0], "cr": p[1], "close": opening + p[0] - p[1]}
+    return out
+
+
+def _sum(figs, ledgers):
+    total = {"open": 0, "dr": 0, "cr": 0, "close": 0}
+    for ledger in ledgers:
+        f = figs.get(ledger.id)
+        if f:
+            for key in total:
+                total[key] += f[key]
+    return total
+
+
+def _nonzero(f):
+    return bool(f["open"] or f["dr"] or f["cr"] or f["close"])
+
+
+# ---------------- Trial Balance (primary groups, closing as on date) ----------------
+
+def trial_balance_rows(date_to):
+    tree = Tree()
+    figs = _figures(None, date_to)
+    rows, total_dr, total_cr = [], 0, 0
+    for group in tree.children.get(None, []):
+        net = _sum(figs, tree.subtree_ledgers(group.id))["close"]
+        if net == 0:
+            continue
+        rows.append({"group": group, "dr": max(net, 0), "cr": max(-net, 0)})
+        total_dr += max(net, 0)
+        total_cr += max(-net, 0)
+    return rows, total_dr, total_cr
+
+
+# ---------------- Group Summary ----------------
+
+def group_summary(group, date_from, date_to):
+    """Group ke sub-groups (rolled up) + seedhe ledgers. Har row: open / dr / cr / close. Zero rows chhupti hain. Return (rows, total)."""
+    tree = Tree()
+    figs = _figures(date_from, date_to)
+    rows = []
+    for sub in tree.children.get(group.id, []):
+        f = _sum(figs, tree.subtree_ledgers(sub.id))
+        if _nonzero(f):
+            rows.append(dict(f, kind="group", obj=sub))
+    for ledger in tree.by_group.get(group.id, []):
+        f = figs.get(ledger.id)
+        if f and _nonzero(f):
+            rows.append(dict(f, kind="ledger", obj=ledger))
+    total = {k: sum(r[k] for r in rows) for k in ("open", "dr", "cr", "close")}
+    return rows, total
+
+
+# ---------------- Ledger Vouchers ----------------
+
+def ledger_vouchers(ledger, date_from, date_to):
+    """Return (opening, rows, dr_total, cr_total, closing) paise me. Row: voucher, dr, cr, particulars (doosri taraf ka ledger ya '(as per details)')."""
+    opening = 0
+    base = db.session.query(VoucherEntry).join(Voucher, Voucher.id == VoucherEntry.voucher_id).filter(VoucherEntry.ledger_id == ledger.id)
+    for e in base.filter(Voucher.voucher_date < date_from).all():
+        opening += paise(e.amount) if e.side == "Dr" else -paise(e.amount)
+    entries = base.filter(Voucher.voucher_date >= date_from, Voucher.voucher_date <= date_to).order_by(Voucher.voucher_date, Voucher.id, VoucherEntry.id).all()
+    rows, dr_total, cr_total = [], 0, 0
+    for e in entries:
+        cents = paise(e.amount)
+        others = []
+        for o in e.voucher.entries:
+            if o.ledger_id != ledger.id and o.ledger.name not in others:
+                others.append(o.ledger.name)
+        rows.append({"voucher": e.voucher, "dr": cents if e.side == "Dr" else 0, "cr": cents if e.side == "Cr" else 0,
+                     "particulars": others[0] if len(others) == 1 else ("(as per details)" if others else "")})
+        dr_total += cents if e.side == "Dr" else 0
+        cr_total += cents if e.side == "Cr" else 0
+    return opening, rows, dr_total, cr_total, opening + dr_total - cr_total
+
+
+# ---------------- Day Book ----------------
+
+PARTY_AMOUNT_TYPES = ("Sales", "Credit note", "Purchase", "Debit note")
+
+
+def day_book_rows(date_from, date_to, vtype=None, limit=1000):
+    query = Voucher.query.filter(Voucher.voucher_date >= date_from, Voucher.voucher_date <= date_to)
+    if vtype:
+        query = query.filter(Voucher.voucher_type == vtype)
+    total = query.count()
+    rows = []
+    for v in query.order_by(Voucher.voucher_date, Voucher.id).limit(limit).all():
+        # Particulars: cash / bank ke alawa pehli line (Payment / Receipt me party); sab cash / bank ho to pehli Dr line
+        main = next((e for e in v.entries if not is_cash_bank(e.ledger)), None) or next((e for e in v.entries if e.side == "Dr"), None) or (v.entries[0] if v.entries else None)
+        # Sales / Purchase / note me Tally party ki raqam dikhata hai. Voucher ka poora total galat dikhega: Sales voucher me maal ki laagat (COGS)
+        # wali lines bhi hoti hain, isliye total bill se bada nikalta hai. Baaki vouchers me poora total hi sahi hai.
+        if main is not None and v.voucher_type in PARTY_AMOUNT_TYPES:
+            cents = paise(main.amount)
+        else:
+            cents = paise(v.total_amount)
+        rows.append({"voucher": v, "particulars": main.ledger.name if main else "", "more": len({e.ledger_id for e in v.entries}) > 2,
+                     "dr": cents if main is not None and main.side == "Dr" else 0, "cr": cents if main is not None and main.side == "Cr" else 0})
+    return rows, total
+
+
+# ---------------- Profit & Loss (horizontal) ----------------
+
+def _side_rows(tree, figs, root_names_filter, sign):
+    """Un primary groups ki rows jinka root-naam filter me aata hai: [(group_row, [ledger_rows])]; amount sign (+1 Dr natural, -1 Cr natural) se plus."""
+    out = []
+    for root in tree.children.get(None, []):
+        if not root_names_filter(root):
+            continue
+        ledger_rows = []
+        for ledger in tree.subtree_ledgers(root.id):
+            f = figs.get(ledger.id)
+            amount = sign * (f["dr"] - f["cr"]) if f else 0
+            if amount:
+                ledger_rows.append({"ledger": ledger, "amount": amount})
+        total = sum(r["amount"] for r in ledger_rows)
+        if ledger_rows:
+            out.append({"group": root, "amount": total, "ledgers": ledger_rows})
+    return out
+
+
+def profit_loss(date_from, date_to):
+    """Tally jaisa do-taraf P&L. Return dict: left1 / right1 (Trading), left2 / right2 (P&L), totals, gross, net. Sab paise me."""
+    tree = Tree()
+    figs = _figures(date_from, date_to)
+    expense_direct = _side_rows(tree, figs, lambda g: g.classification == "EXPENSE" and g.name in DIRECT_EXPENSE_ROOTS, 1)
+    income_direct = _side_rows(tree, figs, lambda g: g.classification == "INCOME" and g.name not in INDIRECT_INCOME_ROOTS, -1)
+    expense_ind = _side_rows(tree, figs, lambda g: g.classification == "EXPENSE" and g.name not in DIRECT_EXPENSE_ROOTS, 1)
+    income_ind = _side_rows(tree, figs, lambda g: g.classification == "INCOME" and g.name in INDIRECT_INCOME_ROOTS, -1)
+    t = lambda rows: sum(r["amount"] for r in rows)
+    gross = t(income_direct) - t(expense_direct)                    # + = Gross Profit, - = Gross Loss
+    net = gross + t(income_ind) - t(expense_ind)
+    left1, right1 = list(expense_direct), list(income_direct)
+    if gross >= 0:
+        left1.append({"special": "Gross Profit c/o", "amount": gross})
+    else:
+        right1.append({"special": "Gross Loss c/o", "amount": -gross})
+    left2, right2 = list(expense_ind), list(income_ind)
+    if gross >= 0:
+        right2.insert(0, {"special": "Gross Profit b/f", "amount": gross})
+    else:
+        left2.insert(0, {"special": "Gross Loss b/f", "amount": -gross})
+    if net >= 0:
+        left2.append({"special": "Nett Profit", "amount": net})
+    else:
+        right2.append({"special": "Nett Loss", "amount": -net})
+    pl_total = sum(r["amount"] for r in left2)
+    return {"left1": left1, "right1": right1, "total1": max(sum(r["amount"] for r in left1), sum(r["amount"] for r in right1)),
+            "left2": left2, "right2": right2, "total2": max(pl_total, sum(r["amount"] for r in right2)), "gross": gross, "net": net}
+
+
+# ---------------- Balance Sheet (horizontal) ----------------
+
+def balance_sheet(date_to):
+    """Left: Capital + Liabilities + Profit & Loss A/c; right: Assets. Primary groups, har ke neeche sub-groups (italic). Difference hamesha 0."""
+    tree = Tree()
+    figs = _figures(None, date_to)
+    liabilities, assets = [], []
+    for root in tree.children.get(None, []):
+        if root.classification not in ("ASSET", "LIABILITY", "EQUITY"):
+            continue
+        net = _sum(figs, tree.subtree_ledgers(root.id))["close"]
+        if net == 0:
+            continue
+        subs = []
+        for sub in tree.children.get(root.id, []):
+            s = _sum(figs, tree.subtree_ledgers(sub.id))["close"]
+            if s:
+                subs.append({"group": sub, "amount": s if root.classification == "ASSET" else -s})
+        # Jo ledger seedha primary group me hai (kisi sub-group me nahi), uski bhi apni line chahiye, warna neeche ki lines ka jod upar wale se nahi milta
+        direct = []
+        for ledger in tree.by_group.get(root.id, []):
+            f = figs.get(ledger.id)
+            if f and f["close"]:
+                direct.append({"ledger": ledger, "amount": f["close"] if root.classification == "ASSET" else -f["close"]})
+        entry = {"group": root, "amount": net if root.classification == "ASSET" else -net, "subs": subs, "ledgers": direct}
+        (assets if root.classification == "ASSET" else liabilities).append(entry)
+    net_profit = rpt.profit_loss(None, date_to)["net"]      # ab tak ka poora profit, paise me (nahi to Assets = Liabilities nahi milta)
+    left_total = sum(r["amount"] for r in liabilities) + net_profit
+    right_total = sum(r["amount"] for r in assets)
+    return {"liabilities": liabilities, "assets": assets, "profit": net_profit, "left_total": left_total, "right_total": right_total,
+            "difference": right_total - left_total}
+
+
+# ---------------- Formatting ----------------
+
+def inr(cents, blank_zero=False):
+    """Paise -> '1,23,456.78' (Indian grouping, Tally jaisa)."""
+    if cents == 0 and blank_zero:
+        return ""
+    sign = "-" if cents < 0 else ""
+    cents = abs(int(cents))
+    whole, frac = divmod(cents, 100)
+    s = str(whole)
+    if len(s) > 3:
+        head, tail = s[:-3], s[-3:]
+        parts = []
+        while len(head) > 2:
+            parts.insert(0, head[-2:])
+            head = head[:-2]
+        if head:
+            parts.insert(0, head)
+        s = ",".join(parts) + "," + tail
+    return "%s%s.%02d" % (sign, s, frac)
+
+
+def dr_cr(cents):
+    # Dr - Cr paise -> "1,000.00 Dr" / "Cr"
+    if cents == 0:
+        return "0.00"
+    return "%s %s" % (inr(abs(cents)), "Dr" if cents > 0 else "Cr")
+
+
+# ---------------- Outstandings (Receivables / Payables) ----------------
+
+def outstanding(kind, as_on):
+    """kind = 'receivable' ya 'payable'. Purane aging hisaab (bill ke due date ke hisaab se buckets) ko Tally ki Outstandings screen ke liye deta hai.
+    Return (rows, totals). Row: id, name, net (paise nahi, rupee), current / b1..b4, advance, other, lines."""
+    if kind == "receivable":
+        from app.aging.aging import build_aging
+        return build_aging(as_on)
+    from app.payables.aging import build_payables
+    return build_payables(as_on)
+
+
+# ---------------- Voucher ke item (Sales / Purchase / Credit / Debit note) ----------------
+
+def voucher_items(voucher):
+    """Auto voucher ke peeche ka document: item-wise lines Tally ke 'Accounting Invoice' jaisi. Return None agar document nahi (ya item nahi).
+    Dict: title, doc_no, party, columns (header list), rows (list of list), notes (list of (label, amount)), doc_url."""
+    from flask import url_for
+    from app.models import PurchaseInvoice, PurchaseReturn, SalesInvoice, SalesReturn
+    src, sid = voucher.source_type, voucher.source_id
+    if not sid:
+        return None
+    pct = lambda v: ("%g%%" % v) if v else ""
+    if src == "sales_invoice":
+        doc = db.session.get(SalesInvoice, sid)
+        if doc is None:
+            return None
+        rows = [[ln.product.name, "%g" % ln.qty, "%.2f" % ln.rate, pct(ln.discount_percent), pct(ln.tax_rate.rate_percent if ln.tax_rate else 0), "%.2f" % ln.net_value] for ln in doc.lines]
+        notes = [(c.charge.name, -c.amount if c.effect == "minus" else c.amount) for c in doc.charge_lines]
+        notes += [("Tax", doc.tax_total)]
+        return {"title": "Sales invoice", "doc_no": doc.invoice_no, "party": doc.quotation.customer.name, "rows": rows, "notes": notes,
+                "columns": ["Item", "Qty", "Rate", "Disc", "GST", "Amount"], "doc_url": url_for("sales_invoices.invoices_print", invoice_id=doc.id), "total": doc.total_amount}
+    if src == "sales_return":
+        doc = db.session.get(SalesReturn, sid)
+        if doc is None:
+            return None
+        rows = [[ln.invoice_line.product.name, "%g" % ln.qty, "%.2f" % ln.invoice_line.rate, pct(ln.invoice_line.discount_percent),
+                 pct(ln.invoice_line.tax_rate.rate_percent if ln.invoice_line.tax_rate else 0),
+                 "%.2f" % round(ln.qty * ln.invoice_line.net_unit_price, 2)] for ln in doc.lines]
+        return {"title": "Credit note", "doc_no": doc.return_no, "party": doc.invoice.quotation.customer.name, "rows": rows, "notes": [("Tax", doc.tax_total)],
+                "columns": ["Item", "Qty", "Rate", "Disc", "GST", "Amount"], "doc_url": url_for("sales_returns.returns_print", return_id=doc.id), "total": doc.total_amount,
+                "reason": doc.reason}
+    if src == "purchase_invoice":
+        doc = db.session.get(PurchaseInvoice, sid)
+        if doc is None:
+            return None
+        rows = [[ln.raw_material.name, "%g %s" % (ln.qty, ln.unit.name if ln.unit else ""), "%.2f" % ln.rate, pct(ln.discount_percent), pct(ln.tax_percent), "%.2f" % ln.taxable_amount] for ln in doc.lines]
+        return {"title": "Purchase bill", "doc_no": doc.pi_no, "party": doc.vendor.name, "ref": doc.vendor_invoice_no, "rows": rows,
+                "notes": [("Charges", doc.charges_total), ("Tax", doc.tax_total)], "columns": ["Item", "Qty", "Rate", "Disc", "GST", "Amount"],
+                "doc_url": None, "total": doc.total_amount}
+    if src == "purchase_return":
+        doc = db.session.get(PurchaseReturn, sid)
+        if doc is None:
+            return None
+        rows = [[ln.invoice_line.raw_material.name, "%g" % ln.qty, "%.2f" % ln.invoice_line.rate, pct(ln.invoice_line.discount_percent), pct(ln.invoice_line.tax_percent),
+                 "%.2f" % round(ln.qty * ln.invoice_line.rate * (1 - ln.invoice_line.discount_percent / 100), 2)] for ln in doc.lines]
+        return {"title": "Debit note", "doc_no": doc.pr_no, "party": doc.invoice.vendor.name, "rows": rows, "notes": [("Charges", doc.charges_total), ("Tax", doc.tax_total)],
+                "columns": ["Item", "Qty", "Rate", "Disc", "GST", "Amount"], "doc_url": None, "total": doc.total_amount,
+                "reason": doc.reason}
+    return None

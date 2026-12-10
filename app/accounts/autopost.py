@@ -6,7 +6,7 @@ from datetime import date
 
 from app.accounts.posting import VoucherError, post_voucher, reverse_voucher, system_ledger
 from app.extensions import db
-from app.models import ChartOfAccountsGroup, FGMovement, Ledger, Voucher
+from app.models import ChartOfAccountsGroup, DeliveryChallan, FGMovement, Ledger, OpeningStock, StockAdjustment, StockMovement, Voucher
 from app.tax import split_tax
 
 SRC_INVOICE = "sales_invoice"
@@ -14,6 +14,9 @@ SRC_RECEIPT = "sales_receipt"
 SRC_RETURN = "sales_return"
 SRC_PURCHASE = "purchase_invoice"
 SRC_PURCHASE_RETURN = "purchase_return"
+SRC_OPENING_STOCK = "opening_stock"
+SRC_PACKING = "dispatch_packing"
+SRC_ADJUSTMENT = "stock_adjustment"
 
 
 def _add(lines, ledger, side, amount):
@@ -43,7 +46,7 @@ def ledger_for_mode(mode):
         group = ChartOfAccountsGroup.query.filter_by(name="Bank Accounts").first()
         if group is None:
             raise VoucherError("The 'Bank Accounts' group is missing from the chart of accounts.")
-        ledger = Ledger(name=mode.name, group_id=group.id, opening_balance=0, opening_balance_type="Dr", current_balance=0)
+        ledger = Ledger(name=mode.name, group_id=group.id, opening_balance=0, opening_balance_type="Dr")
         db.session.add(ledger)
         db.session.flush()
     mode.ledger_id = ledger.id
@@ -63,6 +66,17 @@ def reverse_for(source_type, source_id, reason, created_by_id=None, voucher_date
     if voucher is None:
         return None
     return reverse_voucher(voucher, reason, voucher_date=voucher_date or date.today(), created_by_id=created_by_id)
+
+
+def reverse_or_adjust(source_type, source_id, reason, ledger, party_effect, created_by_id=None):
+    """Document cancel: uska voucher ulta karo. Agar voucher hai hi nahi (document accounts banne se PEHLE ka tha; uska asar sirf party ke Opening
+    voucher me bandha hai) to party ledger par ulta asar ek chhote Opening-type voucher se daalo, taaki balance sahi rahe.
+    party_effect = party ledger par jo asar pehle tha (Cr plus / Dr minus); ulta wahi hum yahan lagate hain."""
+    reversal = reverse_for(source_type, source_id, reason, created_by_id=created_by_id)
+    if reversal is None and ledger is not None and party_effect:
+        from app.accounts.opening import post_opening
+        post_opening(ledger, -party_effect, created_by_id=created_by_id, narration="Cancelled (document had no voucher): %s" % reason)
+    return reversal
 
 
 def post_receipt(receipt, created_by_id=None):
@@ -168,6 +182,65 @@ def post_purchase_return(ret, created_by_id=None):
 
 
 SRC_VENDOR_PAYMENT = "vendor_payment"
+
+
+# ---------------- Stock ke documents jinka paisa accounts me bhi jaana chahiye ----------------
+
+def _stock_rows(ref_type, ref_id):
+    # Us document ki asli (reversal nahi) stock rows. Voucher ki raqam inhi se, taaki accounts aur inventory kabhi alag na bolein.
+    return (StockMovement.query.filter_by(ref_type=ref_type, ref_id=ref_id)
+            .filter(StockMovement.reverses_movement_id.is_(None)).order_by(StockMovement.id).all())
+
+
+def post_opening_stock(sheet, created_by_id=None):
+    """Opening stock Posted: Dr Stock-in-hand, Cr Opening Balance Adjustment (maal pehle se tha, kisi se abhi khareeda nahi)."""
+    value = round(sum(row.value for row in _stock_rows("OPENING", sheet.id)), 2)
+    lines = []
+    _add(lines, system_ledger("stock_in_hand"), "Dr", value)
+    _add(lines, system_ledger("opening_balance"), "Cr", value)
+    return _post("Opening", sheet.as_of_date, lines, narration="Opening stock %s" % sheet.opening_no,
+                 source_type=SRC_OPENING_STOCK, source_id=sheet.id, created_by_id=created_by_id)
+
+
+def post_packing(challan, created_by_id=None):
+    """Dispatch me lage box: Dr Packing Material Expense (kharcha), Cr Stock-in-hand (box stock se gaye)."""
+    rows = _stock_rows("DCBOX", challan.id)
+    if not rows:
+        return None
+    value = round(-sum(row.value for row in rows), 2)       # bahar gaye maal ki value minus me hoti hai
+    lines = []
+    _add(lines, system_ledger("packing_expense"), "Dr", value)
+    _add(lines, system_ledger("stock_in_hand"), "Cr", value)
+    return _post("Journal", rows[0].movement_date, lines, narration="Packing boxes used on %s" % challan.challan_no,
+                 source_type=SRC_PACKING, source_id=challan.id, created_by_id=created_by_id)
+
+
+def post_stock_adjustment(adjustment, created_by_id=None):
+    """Adjustment approve: maal kam nikla to Dr Stock Adjustment (nuksaan), Cr Stock-in-hand. Zyada nikla to loss minus hota hai aur _add
+    dono side apne aap palat deta hai. Posted adjustment cancel nahi hota (ulta adjustment banta hai), isliye yahan reversal ki zaroorat nahi."""
+    loss = round(-sum(row.value for row in _stock_rows("ADJUST", adjustment.id)), 2)
+    lines = []
+    _add(lines, system_ledger("stock_adjustment"), "Dr", loss)
+    _add(lines, system_ledger("stock_in_hand"), "Cr", loss)
+    reason = adjustment.reason.name if adjustment.reason else ""
+    return _post("Journal", adjustment.adj_date, lines, narration="Stock adjustment %s - %s" % (adjustment.adj_no, reason),
+                 source_type=SRC_ADJUSTMENT, source_id=adjustment.id, created_by_id=created_by_id)
+
+
+def backfill_stock_vouchers(created_by_id=None):
+    """Pehle ke Posted opening stock, Dispatched challan (box wale) aur Posted stock adjustment jinka voucher nahi bana.
+    Dobara chalane par kuch nahi banta."""
+    made = []
+    for sheet in OpeningStock.query.filter_by(status="Posted", is_deleted=False).order_by(OpeningStock.id).all():
+        if _live_voucher(SRC_OPENING_STOCK, sheet.id) is None:
+            made.append(post_opening_stock(sheet, created_by_id))
+    for challan in DeliveryChallan.query.filter_by(status="Dispatched", is_deleted=False).order_by(DeliveryChallan.id).all():
+        if _live_voucher(SRC_PACKING, challan.id) is None:
+            made.append(post_packing(challan, created_by_id))
+    for adjustment in StockAdjustment.query.filter_by(status="Posted", is_deleted=False).order_by(StockAdjustment.id).all():
+        if _live_voucher(SRC_ADJUSTMENT, adjustment.id) is None:
+            made.append(post_stock_adjustment(adjustment, created_by_id))
+    return [v for v in made if v is not None]
 
 
 def post_vendor_payment(payment, created_by_id=None):

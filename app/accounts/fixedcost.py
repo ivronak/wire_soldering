@@ -5,7 +5,7 @@
 # COGS ko haath nahi: bikri ke waqt COGS pehle se batch cost (material + fixed) se banta hai.
 from datetime import date
 
-from app.accounts.posting import post_voucher, system_ledger
+from app.accounts.posting import paise, post_voucher, system_ledger
 from app.extensions import db
 from app.models import ProductionOutput, Voucher, VoucherEntry
 
@@ -17,7 +17,7 @@ def posted_so_far(output_id):
     payable = system_ledger("fixed_cost_payable")
     rows = (db.session.query(VoucherEntry.side, VoucherEntry.amount).join(Voucher, Voucher.id == VoucherEntry.voucher_id)
             .filter(Voucher.source_type == SRC_FIXED_COST, Voucher.source_id == output_id, VoucherEntry.ledger_id == payable.id).all())
-    return round(sum((amount if side == "Cr" else -amount) for side, amount in rows), 2)
+    return sum((paise(amount) if side == "Cr" else -paise(amount)) for side, amount in rows) / 100
 
 
 def sync_output(output, created_by_id=None):

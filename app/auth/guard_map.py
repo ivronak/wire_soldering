@@ -16,14 +16,14 @@ Rule = namedtuple("Rule", ["kind", "keys", "level", "json"])
 
 # blueprint -> page key (blueprint = module jaisa simple case)
 BLUEPRINT_PAGE = {
-    "accounts": "chart_of_accounts", "vendor_payments": "vendor_payments", "payables": "payables", "vouchers": "vouchers", "ledger_statement": "ledger_statement", "reports": "accounts_reports", "aging": "receivables", "charges": "charges", "costing": "costing", "customer_statement": "statement",
+    "accounts": "chart_of_accounts", "vendor_payments": "vendor_payments", "payables": "payables", "vouchers": "vouchers", "ledger_statement": "ledger_statement", "reports": "accounts_reports", "tally": "tally", "aging": "receivables", "charges": "charges", "costing": "costing", "customer_statement": "statement",
     "customers": "customers", "dashboard": "dashboard", "dispatch": "dispatch", "grns": "grns", "inventory": "stock",
     "inward_qc": "inward_qc", "machines": "machines", "material_issues": "material_issues", "material_plan": "material_plan",
     "opening_stock": "opening_stock", "payment_modes": "payment_modes", "payment_terms": "payment_terms",
     "product_categories": "product_categories", "production_lines": "production_lines", "production_orders": "production_orders",
     "production_output": "production_output", "production_planning": "production_planning", "products": "products",
     "purchase_invoices": "purchase_invoices", "purchase_orders": "purchase_orders", "purchase_returns": "purchase_returns",
-    "quotations": "quotations", "racks": "racks", "raw_materials": "raw_materials", "receipts": "receipts", "review_stock": "review_stock",
+    "quotations": "quotations", "return_requests": "return_requests", "racks": "racks", "raw_materials": "raw_materials", "receipts": "receipts", "review_stock": "review_stock",
     "rm_categories": "rm_categories", "routing": "routing", "sales_invoices": "invoices", "sales_profit": "profit",
     "sales_returns": "sales_returns", "scrap": "scrap", "states": "states", "stock_adjustments": "stock_adjustments",
     "stock_transfers": "stock_transfers", "tax_rates": "tax_rates", "units": "units", "variance": "variance", "performance_sheet": "performance_sheet",
@@ -46,6 +46,11 @@ JSON_ENDPOINTS = {
     # Ye 4 sirf page ke JS (fetch) se chalte hain aur JSON lautate hain (audit 23 Nov): login / permission na ho to JSON 401 / 403
     "raw_materials.raw_materials_qc_parameters_add", "raw_materials.raw_materials_qc_parameters_edit",
     "raw_materials.raw_materials_qc_parameters_delete", "warehouses.warehouses_branches_add",
+    # Tally masters ka save: Tally Accept JSON me jawab lete hain
+    "tally.voucher_create", "tally.voucher_alter_save", "tally.voucher_cancel", "tally.voucher_bills",
+    "tally.sales_preview", "tally.sales_create", "tally.sales_approve", "tally.sales_cancel", "tally.credit_preview", "tally.credit_create", "tally.credit_cancel", "tally.returns_reject",
+    "tally.purchase_preview", "tally.purchase_create", "tally.purchase_cancel", "tally.debit_preview", "tally.debit_create", "tally.debit_cancel",
+    "tally.ledger_create", "tally.ledger_update", "tally.ledger_toggle", "tally.group_create", "tally.group_update",
 }
 
 # Page key jo blueprint ke default se alag hai (endpoint -> keys, level). level None = method se (GET=View, POST=Edit)
@@ -68,6 +73,30 @@ OVERRIDES = {
     "dispatch.dispatch_go": (("dispatch",), E),
     # Routing ki scrap photo routing page ki hai, scrap page ki nahi
     "routing.routing_scrap_photo": (("routing",), None),
+    # Tally masters (T3): dekhna = Chart of accounts View; Create / Alter form kholna (GET) bhi Edit
+    "tally.chart": (("chart_of_accounts",), None), "tally.display_menu": (("chart_of_accounts",), None), "tally.pick_display": (("chart_of_accounts",), None),
+    "tally.ledger_view": (("chart_of_accounts",), None), "tally.group_view": (("chart_of_accounts",), None), "tally.voucher_types": (("chart_of_accounts",), None),
+    "tally.create_menu": (("chart_of_accounts",), E), "tally.alter_menu": (("chart_of_accounts",), E), "tally.pick_alter": (("chart_of_accounts",), E),
+    "tally.ledger_new": (("chart_of_accounts",), E), "tally.ledger_create": (("chart_of_accounts",), E), "tally.ledger_alter": (("chart_of_accounts",), E),
+    "tally.ledger_update": (("chart_of_accounts",), E), "tally.ledger_toggle": (("chart_of_accounts",), E),
+    "tally.group_new": (("chart_of_accounts",), E), "tally.group_create": (("chart_of_accounts",), E), "tally.group_alter": (("chart_of_accounts",), E),
+    "tally.group_update": (("chart_of_accounts",), E),
+    # Tally voucher entry (T4): form kholna (GET) bhi naya / badalne ka kaam -> Vouchers ka Edit
+    "tally.voucher_menu": (("vouchers",), E), "tally.voucher_new": (("vouchers",), E), "tally.voucher_alter": (("vouchers",), E),
+    "tally.voucher_create": (("vouchers",), E), "tally.voucher_bills": (("vouchers",), E),
+    # T6: Sales voucher (Invoices ka Edit) aur Credit note (Sales returns ka Edit)
+    "tally.sales_new": (("invoices",), E), "tally.sales_preview": (("invoices",), E), "tally.sales_create": (("invoices",), E), "tally.sales_approve": (("invoices",), E),
+    "tally.sales_cancel": (("invoices",), E), "tally.sales_waiting": (("invoices",), None),
+    "tally.purchase_new": (("purchase_invoices",), E), "tally.purchase_preview": (("purchase_invoices",), E), "tally.purchase_create": (("purchase_invoices",), E), "tally.purchase_cancel": (("purchase_invoices",), E),
+    "tally.debit_new": (("purchase_returns",), E), "tally.debit_preview": (("purchase_returns",), E), "tally.debit_create": (("purchase_returns",), E), "tally.debit_cancel": (("purchase_returns",), E),
+    # Store ki return requests: jiske paas credit ya debit note ka haq ho (route ke andar kind ke hisaab se dobara check)
+    "tally.returns_list": (("sales_returns", "purchase_returns"), None), "tally.returns_reject": (("sales_returns", "purchase_returns"), E),
+    "tally.credit_new": (("sales_returns",), E), "tally.credit_preview": (("sales_returns",), E), "tally.credit_create": (("sales_returns",), E), "tally.credit_cancel": (("sales_returns",), E), "tally.voucher_alter_save": (("vouchers",), E), "tally.voucher_cancel": (("vouchers",), E),
+    # Tally reports (T5): Accounts reports View
+    "tally.r_daybook": (("accounts_reports",), None), "tally.r_trial_balance": (("accounts_reports",), None), "tally.r_group": (("accounts_reports",), None),
+    "tally.r_ledger": (("accounts_reports",), None), "tally.r_ledger_pick": (("accounts_reports",), None), "tally.r_cashbook": (("accounts_reports",), None),
+    "tally.r_receivables": (("receivables",), None), "tally.r_receivable_party": (("receivables",), None),
+    "tally.r_payables": (("payables",), None), "tally.r_payable_party": (("payables",), None), "tally.voucher_view": (("vouchers",), None), "tally.r_profit_loss": (("accounts_reports",), None), "tally.r_balance_sheet": (("accounts_reports",), None),
     # Branch add warehouse form ke andar se
     "warehouses.warehouses_branches_add": (("warehouses",), E),
 }
@@ -82,7 +111,6 @@ MULTI = {
     "production_orders.production_orders_cancel": (("production_orders", "production_planning"), E),
     "production_orders.production_orders_reschedule": (("production_planning",), E),
     "material_issues.material_writeoff_add": (("material_issues", "production_output"), E),
-    "purchase_returns.purchase_returns_add": (("purchase_returns", "purchase_invoices"), E),
 }
 
 PARTY_ENDPOINTS = {

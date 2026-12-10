@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Day Book - Accounts mockup</title><link rel="stylesheet" href="tally.css"></head>
+<body>
+<script src="tally.js"></script>
+<script>
+  /* Day Book: Date / Particulars / Vch Type / Vch No. / Debit / Credit. Row par Enter = voucher Alter screen (edit log ke saath).
+     Cancelled voucher "(cancelled)" ke saath dikhta hai — delete nahi hota. Asli Tally screenshot (day-book-new) se. */
+  var rows = T.vouchers.map(function (v) {
+    var d = new Date(v[0]);
+    return '<tr class="row' + (v[6] ? " cancelled" : "") + '" data-href="' + T.voucherHref(v) + '"><td>' + T.dateStr(d) + "</td><td><b>" + T.esc(v[1]) + (v[6] ? " (cancelled)" : "") + "</b></td><td>" + v[2] + "</td><td>" + T.esc(v[3]) +
+      '</td><td class="n">' + (v[6] ? "" : (v[4] ? T.inr(v[4]) : "")) + '</td><td class="n">' + (v[6] ? "" : (v[5] ? T.inr(v[5]) : "")) + "</td></tr>";
+  }).join("");
+  var tdr = 0, tcr = 0; T.vouchers.forEach(function (v) { if (!v[6]) { tdr += v[4]; tcr += v[5]; } });
+  var html = '<div class="rep-head"><div><div class="rep-title">Day Book</div></div><div class="period"><b>' + T.period + '</b></div></div>' +
+    '<table class="rep"><thead><tr><th style="width:80px">Date</th><th>Particulars</th><th style="width:90px">Vch Type</th><th style="width:120px">Vch No.</th><th class="n" style="width:130px">Debit Amount</th><th class="n" style="width:130px">Credit Amount</th></tr></thead><tbody>' + rows +
+    '<tr class="tot"><td></td><td>Total</td><td></td><td></td><td class="n">' + T.inr(tdr) + '</td><td class="n">' + T.inr(tcr) + "</td></tr></tbody></table>";
+  T.backTo = "index.html";
+  T.mount({
+    title: "Day Book", bg: "white", html: html, side: T.sideVoucherButtons().concat(["gap", ["Alt+F2", "Period", function () { T.toast("Period change works as in Tally"); }], ["Ctrl+F", "Search voucher", function () { T.toast("Search by party / voucher no. (next step)"); }]]),
+    bar: [["Q", "Quit", function () { T.back("index.html"); }], ["Enter", "Alter voucher"], ["Alt+D", "Cancel voucher", function () { T.toast("Cancel keeps the voucher as '(cancelled)' — no hard delete"); }], ["Alt+I", "Insert voucher", function () { location.href = "voucher.html?type=Payment"; }], ["Alt+2", "Duplicate"], ["Alt+F5", "Edit log", function () { T.message("Edit log", "Voucher Payment No. 14: created 9-Dec-26 10:42 by Accounts. Last altered 9-Dec-26 11:05 (Amount changed 1,00,000 to 1,20,000)."); }]]
+  });
+  T.reportRows(T.$$("tr.row"));
+</script>
+</body></html>

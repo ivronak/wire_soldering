@@ -1,0 +1,17 @@
+{% extends "tally_report_base.html" %}
+{% block subtitle %} <span class="rep-sub">- {{ row.name }}</span>{% endblock %}
+{% block report %}
+{% macro c(v) %}{{ inr((v * 100)|round|int, true) }}{% endmacro %}
+<table class="rep">
+  <thead><tr><th style="width:90px">Date</th><th>Ref No.</th><th style="width:100px">Due on</th><th class="n" style="width:130px">Pending</th><th class="n" style="width:110px">Overdue (days)</th></tr></thead>
+  <tbody>
+  {% for ln in row.lines %}
+    <tr><td>{{ fmt(ln.date) }}</td><td><b>{{ ln.no }}</b>{% if ln.vendor_no %} <span class="rep-sub">({{ ln.vendor_no }})</span>{% endif %}</td><td>{{ fmt(ln.due) if ln.due else '' }}</td>
+      <td class="n">{{ c(ln.outstanding) }}</td><td class="n">{{ ln.late if ln.late > 0 else '' }}</td></tr>
+  {% endfor %}
+  {% if row.advance %}<tr><td></td><td><i>On account (advance)</i></td><td></td><td class="n">-{{ c(row.advance) }}</td><td></td></tr>{% endif %}
+  {% if row.other %}<tr><td></td><td><i>Opening / other balance</i></td><td></td><td class="n">{{ c(row.other) }}</td><td></td></tr>{% endif %}
+  <tr class="tot"><td></td><td>Total Pending</td><td></td><td class="n">{{ inr((row.net * 100)|round|int) }}</td><td></td></tr>
+  </tbody>
+</table>
+{% endblock %}

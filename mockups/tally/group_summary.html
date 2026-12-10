@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Group Summary - Accounts mockup</title><link rel="stylesheet" href="tally.css"></head>
+<body>
+<script src="tally.js"></script>
+<script>
+  /* Group Summary: ek group ke andar ke ledgers + closing balance. Ledger par Enter = Ledger Vouchers.
+     g=All par poora Chart of Accounts (saare groups). */
+  var g = T.param("g") || "All", body = "", dr = 0, cr = 0;
+  function line(l) {
+    var d = l.s === "Dr"; if (d) dr += l.bal; else cr += l.bal;
+    return '<tr class="row led" data-href="ledger.html?l=' + encodeURIComponent(l.n) + '"><td>' + T.esc(l.n) + '</td><td class="n">' + (d ? T.inr(l.bal) : "") + '</td><td class="n">' + (!d ? T.inr(l.bal) : "") + "</td></tr>";
+  }
+  if (g === "All") {
+    Object.keys(T.groupParent).forEach(function (gr) {
+      body += '<tr class="grp row" data-href="group_summary.html?g=' + encodeURIComponent(gr) + '"><td>' + T.esc(gr) + "</td><td></td><td></td></tr>";
+    });
+  } else {
+    T.ledgers.filter(function (l) { return l.g === g; }).forEach(function (l) { body += line(l); });
+  }
+  var title = g === "All" ? "Chart of Accounts" : "Group Summary";
+  var html = '<div class="rep-head"><div><div class="rep-title">' + title + '</div><div>' + (g === "All" ? "" : T.esc(g)) + '</div></div><div class="period"><b>' + T.company + "</b>" + T.period + "</div></div>" +
+    '<table class="rep"><thead><tr><th>Particulars</th><th class="n" style="width:160px">Debit</th><th class="n" style="width:160px">Credit</th></tr></thead><tbody>' + body +
+    (g === "All" ? "" : '<tr class="tot"><td>Grand Total</td><td class="n">' + (dr ? T.inr(dr) : "") + '</td><td class="n">' + (cr ? T.inr(cr) : "") + "</td></tr>") + "</tbody></table>";
+  T.backTo = g === "All" ? "index.html" : "trial_balance.html";
+  T.mount({
+    title: title, bg: "white", html: html, side: T.sideVoucherButtons(),
+    bar: [["Q", "Quit", function () { T.back(T.backTo); }], ["Enter", "Drill down"], ["Alt+C", "Create ledger", function () { T.toast("Ledger master is part of the Masters step"); }]]
+  });
+  T.reportRows(T.$$("tr.row"));
+</script>
+</body></html>

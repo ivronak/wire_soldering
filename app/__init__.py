@@ -35,6 +35,13 @@ from app.payables.routes import payables_bp
 from app.accounts.vouchers import vouchers_bp
 from app.accounts.statement import ledger_statement_bp
 from app.accounts.report_routes import reports_bp
+from app.tally.routes import tally_bp
+import app.tally.masters       # noqa: F401  (Tally masters ke routes tally_bp par jud jate hain)
+import app.tally.vouchers      # noqa: F401  (Tally voucher entry ke routes)
+import app.tally.reports       # noqa: F401  (Tally reports ke routes)
+import app.tally.sales         # noqa: F401  (Tally Sales voucher / Credit note)
+import app.tally.purchase      # noqa: F401  (Tally Purchase voucher / Debit note)
+import app.tally.returns       # noqa: F401  (Store ki return requests, accountant ke liye)
 from app.sales_returns.routes import sales_returns_bp
 from app.customer_statement.routes import customer_statement_bp
 from app.sales_profit.routes import sales_profit_bp
@@ -56,6 +63,7 @@ from app.opening_stock.routes import opening_stock_bp
 from app.quotations.routes import quotations_bp
 from app.dispatch.routes import dispatch_bp
 from app.sales_invoices.routes import sales_invoices_bp
+from app.return_requests.routes import return_requests_bp
 from app.inventory.alerts import alert_count
 from app.extensions import db, migrate
 from app.timeutil import format_ist
@@ -131,6 +139,7 @@ def create_app():
     app.register_blueprint(vouchers_bp)
     app.register_blueprint(ledger_statement_bp)
     app.register_blueprint(reports_bp)
+    app.register_blueprint(tally_bp)
     app.register_blueprint(sales_returns_bp)
     app.register_blueprint(customer_statement_bp)
     app.register_blueprint(sales_profit_bp)
@@ -152,6 +161,7 @@ def create_app():
     app.register_blueprint(quotations_bp)
     app.register_blueprint(dispatch_bp)
     app.register_blueprint(sales_invoices_bp)
+    app.register_blueprint(return_requests_bp)
 
     # Login / guard / CSRF / admin screens (Phase 0) — sab blueprints register hone ke baad
     init_auth(app)
@@ -167,7 +177,7 @@ def create_app():
         return {"stock_alert_count": alert_count()}
 
     from app.accounts.cli import register_cli as register_accounts_cli
-    register_accounts_cli(app)       # flask accounts-backfill / accounts-tally
+    register_accounts_cli(app)       # flask accounts-backfill
 
     # "flask inventory-backfill": inventory banne se pehle ke GRN / QC / Return ki stock rows banata hai (dobara chalao to double nahi hoga)
     @app.cli.command("inventory-backfill")

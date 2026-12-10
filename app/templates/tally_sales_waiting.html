@@ -1,0 +1,42 @@
+{% extends "tally_base.html" %}
+{# Owner approval: rate cost se kam wale invoice. Enter = approve (kaaran likhna zaroori). #}
+{% block title %}Sales waiting approval{% endblock %}
+{% block win_title %}Sales Invoices Waiting for Approval{% endblock %}
+{% block win_close %}{{ config.back }}{% endblock %}
+
+{% block body %}
+<div class="rep-head"><div><div class="rep-title">WAITING FOR OWNER APPROVAL</div></div></div>
+<table class="rep">
+  <thead><tr><th style="width:90px">Date</th><th>Party</th><th style="width:150px">Invoice No.</th><th class="n" style="width:130px">Total</th><th class="n" style="width:130px">Loss</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr class="row" data-id="{{ r.id }}" data-no="{{ r.invoice_no }}"><td>{{ r.invoice_date.strftime('%d-%b-%y') }}</td><td><b>{{ r.quotation.customer.name }}</b></td><td>{{ r.invoice_no }}</td>
+      <td class="n">{{ '{:,.2f}'.format(r.total_amount) }}</td><td class="n red">{{ '{:,.2f}'.format(r.loss_amount) }}</td></tr>
+  {% else %}
+    <tr><td colspan="5" class="rep-sub" style="padding:14px 6px">Nothing is waiting for approval.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+<div class="rep-sub" style="margin-top:6px">These invoices sell below cost, so no voucher exists yet. Approving posts the sales voucher.</div>
+{% endblock %}
+
+{% block bar %}<span><b>Esc</b>: Back</span><span><b>Enter</b>: Approve</span><span><b>Alt+G</b>: Go To</span>{% endblock %}
+
+{% block page_js %}
+<script>
+  var APPROVE = {{ approve_url|tojson }};
+  var rows = Array.prototype.slice.call(document.querySelectorAll("tr.row"));
+  rows.forEach(function (tr) { tr.setAttribute("data-href", "#"); });
+  Tally.rows("tr.row");
+  // Tally.keys wala Enter tabhi chalta hai jab koi dialog / Go To list khuli na ho (warna reason wale box ka Enter box ko dobara khol deta tha)
+  Tally.keys["enter"] = function () {
+    var sel = document.querySelector("tr.row.sel"); if (!sel) return;
+    Tally.prompt("Approve " + sel.dataset.no, "Why is this loss accepted?", function (note) {
+      fetch(APPROVE.replace("/0/", "/" + sel.dataset.id + "/"), { method: "POST", body: new URLSearchParams({ note: note }) })
+        .then(function (r) { return r.json(); }).then(function (res) {
+          if (res.success) location.href = res.redirect + "?msg=" + encodeURIComponent(res.message); else Tally.message("Error", res.error);
+        });
+    });
+  };
+</script>
+{% endblock %}

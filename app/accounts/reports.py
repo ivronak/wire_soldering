@@ -5,7 +5,7 @@
 from sqlalchemy import func
 
 from app.extensions import db
-from app.models import ChartOfAccountsGroup, FGMovement, Ledger, StockMovement, Voucher, VoucherEntry
+from app.models import ChartOfAccountsGroup, FGMovement, Ledger, StockMovement, Voucher, VoucherEntry, entry_cents
 
 PARTY_GROUPS = ("Sundry Debtors", "Sundry Creditors")
 DIRECT_GROUPS = ("Purchase Accounts", "Direct Expenses")       # P&L me gross profit tak
@@ -17,7 +17,7 @@ def _cents(value):
 
 def movements(date_from=None, date_to=None):
     """{ledger_id: dr_minus_cr_paise} un voucher entries ka jo [date_from, date_to] me hain (date None = bandh nahi)."""
-    query = (db.session.query(VoucherEntry.ledger_id, VoucherEntry.side, func.sum(VoucherEntry.amount))
+    query = (db.session.query(VoucherEntry.ledger_id, VoucherEntry.side, func.sum(entry_cents()))
              .join(Voucher, Voucher.id == VoucherEntry.voucher_id))
     if date_from is not None:
         query = query.filter(Voucher.voucher_date >= date_from)
@@ -25,7 +25,7 @@ def movements(date_from=None, date_to=None):
         query = query.filter(Voucher.voucher_date <= date_to)
     out = {}
     for ledger_id, side, total in query.group_by(VoucherEntry.ledger_id, VoucherEntry.side).all():
-        out[ledger_id] = out.get(ledger_id, 0) + (_cents(total) if side == "Dr" else -_cents(total))
+        out[ledger_id] = out.get(ledger_id, 0) + (int(total or 0) if side == "Dr" else -int(total or 0))
     return out
 
 

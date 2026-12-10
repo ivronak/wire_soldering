@@ -9,7 +9,7 @@
 #   * Cancel tabhi jab wapas aaya maal stock me abhi hai (dobara dispatch na ho gaya ho). Stock ki rows kabhi delete nahi — ulti row.
 from datetime import datetime
 
-from app.accounts.autopost import SRC_RETURN, post_sales_return, reverse_for
+from app.accounts.autopost import SRC_RETURN, post_sales_return, reverse_or_adjust
 from app.dispatch.stock import batch_warehouse
 from app.extensions import db
 from app.auth import service as auth_service
@@ -131,8 +131,6 @@ def create_return(invoice, return_date, reason, wanted):
     ret.subtotal = round(result["items_total"] - result["discount_total"], 2)
     ret.tax_total = result["tax_total"]
     ret.total_amount = result["grand_total"]
-    ledger = invoice.quotation.customer.ledger
-    ledger.current_balance = round(ledger.current_balance + ret.total_amount, 2)      # Cr: lena kam
     db.session.flush()
     post_sales_return(ret, created_by_id=auth_service.actor_id())      # Accounts A3: voucher (credit note + COGS ulta)
     return ret
@@ -152,9 +150,7 @@ def cancel_return(ret, reason):
         db.session.add(FGMovement(batch_id=move.batch_id, warehouse_id=move.warehouse_id, movement_date=move.movement_date, movement_type="SALES_RETURN",
                                   qty=q4(-move.qty), value=q2(-move.value), ref_type="SR", ref_id=ret.id, ref_no=ret.return_no,
                                   reverses_movement_id=move.id, note="Reversal: credit note cancelled"))
-    ledger = ret.invoice.quotation.customer.ledger
-    ledger.current_balance = round(ledger.current_balance - ret.total_amount, 2)
-    reverse_for(SRC_RETURN, ret.id, reason, created_by_id=auth_service.actor_id())      # Accounts A3: voucher ulta
+    reverse_or_adjust(SRC_RETURN, ret.id, reason, ret.invoice.quotation.customer.ledger, ret.total_amount, created_by_id=auth_service.actor_id())      # voucher ulta
     ret.status = "Cancelled"
     ret.cancel_reason = reason
     ret.cancelled_at = datetime.utcnow()
