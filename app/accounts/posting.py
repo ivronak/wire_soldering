@@ -171,7 +171,7 @@ def delete_voucher(voucher, by_id=None):
         for target in targets:
             before = snapshot(target)
             before["bill_refs"] = [{"ledger_id": r.ledger_id, "sales_invoice_id": r.sales_invoice_id, "purchase_invoice_id": r.purchase_invoice_id,
-                                    "amount": float(r.amount)} for r in target.bill_refs]
+                                    "type": r.ref_type, "name": r.ref_name, "amount": float(r.amount)} for r in target.bill_refs]
             log_voucher(target, "Deleted", by_id=by_id, note="Deleted %s" % target.voucher_no, before=before)
             for row in list(target.bill_refs) + list(target.entries):
                 session.delete(row)                       # bill-wise hatne se invoice / bill phir se "baaki" ho jaata hai

@@ -1,6 +1,10 @@
 # Accounts T1c: Tally ka bill-wise details — Receipt voucher (customer ka Cr) aur Payment voucher (vendor ka Dr) ka paisa invoice / bill ke saamne.
 # Table voucher_bill_refs. Jo amount refs me nahi gaya wo "On account" (advance) hai — alag se store nahi, voucher entry se nikaalte hain.
 # Sirf Posted (Reversed nahi) voucher ke refs gine jaate hain; invoice.paid / bill.paid (models.py) aur advance (collect.py) yahin ke hisaab se badhte hain.
+from datetime import date
+
+from sqlalchemy import func
+
 from app.accounts.posting import VoucherError, paise
 from app.extensions import db
 from app.models import Customer, Vendor, Voucher, VoucherBillRef, VoucherEntry, PurchaseInvoice, SalesInvoice
@@ -84,13 +88,23 @@ def advance_total(kind, party):
          .filter(VoucherEntry.ledger_id == party.ledger_id, VoucherEntry.side == side, Voucher.voucher_type == vtype,
                  Voucher.source_type == "manual", Voucher.status == "Posted", Voucher.reverses_voucher_id.is_(None)))
     for entry in q.all():
-        refs = sum(paise(r.amount) for r in entry.voucher.bill_refs if r.ledger_id == party.ledger_id)
+        # Sirf bill par laga paisa ghatta hai; "Advance" / "New Ref" abhi kisi bill par nahi laga, wo advance hi hai
+        refs = sum(paise(r.amount) for r in entry.voucher.bill_refs if r.ledger_id == party.ledger_id and (r.sales_invoice_id or r.purchase_invoice_id))
         total += max(paise(entry.amount) - refs, 0)
     return round(total / 100, 2)
 
 
+def _name_taken(ledger_id, name, voucher):
+    # Ek party ke do New Ref / Advance ka naam same nahi (Tally bhi nahi deta)
+    return (VoucherBillRef.query.join(Voucher, Voucher.id == VoucherBillRef.voucher_id)
+            .filter(VoucherBillRef.ledger_id == ledger_id, func.lower(VoucherBillRef.ref_name) == name.lower(),
+                    Voucher.status == "Posted", VoucherBillRef.voucher_id != voucher.id).first() is not None)
+
+
 def save_refs(voucher, refs):
-    """refs = [{"ledger": id, "doc": invoice_or_bill_id, "amount": float}]. Voucher ke purane refs hata kar naye likhta hai.
+    """refs = [{"ledger": id, "type": "Agst Ref", "doc": invoice_or_bill_id, "amount": float},
+               {"ledger": id, "type": "New Ref" ya "Advance", "name": text, "due": "yyyy-mm-dd" ya "", "amount": float}]
+    "On Account" store nahi hota (voucher amount me se refs ghata kar jo bacha). Voucher ke purane refs hata kar naye likhta hai.
     Galti par VoucherError. Commit caller karta hai. Voucher me party-entry na ho / eligible na ho to error (galat jagah refs nahi)."""
     for old in list(voucher.bill_refs):
         db.session.delete(old)
@@ -101,16 +115,30 @@ def save_refs(voucher, refs):
     per_ledger = {}
     for row in refs:
         try:
-            ledger_id, doc_id, cents = int(row.get("ledger")), int(row.get("doc")), paise(float(row.get("amount")))
-        except (TypeError, ValueError):
+            ref_type = row.get("type") or "Agst Ref"
+            ledger_id, cents = int(row.get("ledger")), paise(float(row.get("amount")))
+            doc_id = int(row.get("doc")) if ref_type == "Agst Ref" else None
+            due = date.fromisoformat(row["due"]) if ref_type == "New Ref" and row.get("due") else None
+        except (TypeError, ValueError, AttributeError):
             raise VoucherError("The bill-wise details could not be read.")
+        if ref_type not in ("Agst Ref", "New Ref", "Advance", "On Account"):
+            raise VoucherError("Unknown type of reference: %s" % ref_type)
         if cents < 0:
             raise VoucherError("A bill amount cannot be negative.")
-        if cents == 0:
+        if cents == 0 or ref_type == "On Account":
             continue
-        per_ledger.setdefault(ledger_id, {})
-        per_ledger[ledger_id][doc_id] = per_ledger[ledger_id].get(doc_id, 0) + cents
-    for ledger_id, docs in per_ledger.items():
+        group = per_ledger.setdefault(ledger_id, {"docs": {}, "named": []})
+        if ref_type == "Agst Ref":
+            group["docs"][doc_id] = group["docs"].get(doc_id, 0) + cents
+            continue
+        name = " ".join(str(row.get("name") or "").split())[:40]
+        if not name:
+            raise VoucherError("Write a name for the %s." % ref_type)
+        if any(other.lower() == name.lower() for _type, other, _due, _cents in group["named"]):
+            raise VoucherError('The reference name "%s" is used twice.' % name)
+        group["named"].append((ref_type, name, due, cents))
+    for ledger_id, group in per_ledger.items():
+        docs, named = group["docs"], group["named"]
         entries = [e for e in voucher.entries if e.ledger_id == ledger_id]
         ledger = entries[0].ledger if entries else None
         found = party_of(ledger) if ledger is not None else None
@@ -118,8 +146,13 @@ def save_refs(voucher, refs):
             raise VoucherError("Bill-wise details are only for a customer in a Receipt or a vendor in a Payment.")
         kind, party = found
         entry_cents = sum(paise(e.amount) for e in entries)
-        if sum(docs.values()) > entry_cents:
-            raise VoucherError("The bill amounts for %s (%.2f) are more than the voucher amount (%.2f)." % (ledger.name, sum(docs.values()) / 100, entry_cents / 100))
+        used = sum(docs.values()) + sum(cents for _type, _name, _due, cents in named)
+        if used > entry_cents:
+            raise VoucherError("The bill amounts for %s (%.2f) are more than the voucher amount (%.2f)." % (ledger.name, used / 100, entry_cents / 100))
+        for ref_type, name, due, cents in named:
+            if _name_taken(ledger_id, name, voucher):
+                raise VoucherError('%s already has a reference named "%s".' % (ledger.name, name))
+            db.session.add(VoucherBillRef(voucher_id=voucher.id, ledger_id=ledger_id, amount=cents / 100, ref_type=ref_type, ref_name=name, due_date=due))
         for doc_id, cents in docs.items():
             if kind == "customer":
                 invoice = db.session.get(SalesInvoice, doc_id)
@@ -142,5 +175,6 @@ def save_refs(voucher, refs):
 
 
 def refs_for_form(voucher):
-    # Alter screen ke liye: [{ledger, doc, amount}]
-    return [{"ledger": r.ledger_id, "doc": r.sales_invoice_id or r.purchase_invoice_id, "amount": "%.2f" % r.amount} for r in voucher.bill_refs]
+    # Alter screen ke liye
+    return [{"ledger": r.ledger_id, "type": r.ref_type, "doc": r.sales_invoice_id or r.purchase_invoice_id, "name": r.ref_name or "",
+             "due": r.due_date.isoformat() if r.due_date else "", "amount": "%.2f" % r.amount} for r in voucher.bill_refs]

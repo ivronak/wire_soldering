@@ -1738,6 +1738,10 @@ class VoucherBillRef(db.Model):
     purchase_invoice_id = db.Column(db.Integer, db.ForeignKey("purchase_invoices.id"), nullable=True, index=True)
     purchase_invoice = db.relationship("PurchaseInvoice", foreign_keys=[purchase_invoice_id], backref="bill_refs")
     amount = db.Column(db.Numeric(14, 2, asdecimal=False), nullable=False)
+    # Tally ka "Type of Ref": "Agst Ref" (upar wale invoice / bill ke saamne), "New Ref" ya "Advance" (sirf apna naam, kisi bill se juda nahi)
+    ref_type = db.Column(db.String(10), nullable=False, default="Agst Ref", server_default="Agst Ref")
+    ref_name = db.Column(db.String(40), nullable=True)
+    due_date = db.Column(db.Date, nullable=True)                                # sirf New Ref
 
 
 def posted_ref_total(refs):

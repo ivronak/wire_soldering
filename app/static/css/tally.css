@@ -140,6 +140,9 @@ html.tally-page, body.tally-body { height: 100%; margin: 0; overflow: hidden; ba
 /* Bill-wise details dialog (T1c) */
 .tally .dlg .db table.bills { width: 100%; min-width: 520px; }
 .tally .dlg .db table.bills input.t-in { width: 110px; margin-top: 0; text-align: right; }
+.tally .dlg .db table.bills input.nm, .tally .dlg .db table.bills input.du { width: 130px; text-align: left; }
+.tally .dlg .db table.bills select.t-in { margin-top: 0; min-width: 110px; }
+.tally .dlg { max-height: 92%; overflow: auto; }
 /* Voucher ke andar Alt+C: ledger creation upar iframe me; uske andar top bar aur side panel nahi */
 .t-popup { position: fixed; inset: 0; z-index: 100; background: rgba(11,18,32,.35); padding: 18px; box-sizing: border-box; }
 .t-popup iframe { width: 100%; height: 100%; border: 0; background: #fff; box-shadow: 0 4px 24px rgba(11,18,32,.4); }

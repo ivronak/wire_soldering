@@ -43,7 +43,7 @@
     <thead><tr><th>Bill-wise details</th><th>Party</th><th class="n" style="width:140px">Amount</th></tr></thead>
     <tbody>
     {% for r in v.bill_refs %}
-      <tr><td>Agst Ref &nbsp; <b>{{ r.sales_invoice.invoice_no if r.sales_invoice else r.purchase_invoice.pi_no }}</b></td><td>{{ r.ledger.name }}</td><td class="n">{{ inr(r.amount) }}</td></tr>
+      <tr><td>{{ r.ref_type }} &nbsp; <b>{{ r.sales_invoice.invoice_no if r.sales_invoice else (r.purchase_invoice.pi_no if r.purchase_invoice else r.ref_name) }}</b>{% if r.due_date %} &nbsp; <span class="rep-sub">due {{ r.due_date.strftime('%d-%b-%Y') }}</span>{% endif %}</td><td>{{ r.ledger.name }}</td><td class="n">{{ inr(r.amount) }}</td></tr>
     {% endfor %}
     </tbody>
   </table>

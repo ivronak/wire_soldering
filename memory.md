@@ -327,6 +327,11 @@ Stock adjustment approve = maal kam to Dr "Stock Adjustment" (naya system ledger
 **Aage:** Client ki recording + unke spare laptop ka TallyPrime Silver (client ne add / edit / delete sab ki izaazat di) dekh kar feature list (hai / nahi hai) banani hai, user approve kare, phir ek-ek module.
 **List ban gayi:** `tally_client_requirements_2026_12_10.md`. Naam: **Pradeep bhai = client**, Ketanbhai = unke accountant, Ronak sir = hamare team lead. Client ke usool: vendor / customer Tally se bhi (balki wahin se) add hon, PO / Quotation Tally me sirf dekhne ke liye, GST (GSTR-1, 3B, 2B) sabse zaroori.
 
+### Decision: Bill-wise me Tally ke chaaro "Type of Ref"
+**Date:** 2026-12-11
+**Kya:** Receipt (customer) / Payment (vendor) me Agst Ref, New Ref, Advance, On Account. Agst Ref hi bill ka baaki ghatata hai. New Ref / Advance sirf naam (ek party me naam dobara nahi) ke saath save hote hain aur hisaab me "advance" hi gine jaate hain. On Account database me store nahi hota (voucher amount minus refs).
+**Kyun:** Client ke asli TallyPrime me yahi popup hai. Purana advance logic (`billrefs.advance_total`) waisa hi sahi rehta hai.
+
 ### Decision: Voucher Delete Tally jaisa (Alt+D)
 **Date:** 2026-12-11
 **Kya:** Haath ke voucher (Payment / Receipt / Journal / Contra) Delete ho sakte hain: har list, report aur balance se gayab (Cancel kiya hua ho to uska reversal bhi saath). Asli me row nahi mit-ti: voucher `status='Deleted'`, number dobara istemal nahi hota, purani lines `voucher_edit_log` (action "Deleted") me bachti hain. Bill / invoice wale auto voucher yahan se delete nahi hote.

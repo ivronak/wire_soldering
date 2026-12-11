@@ -110,7 +110,9 @@
   }
 
   /* ---------- Bill-wise Details (Receipt: customer, Payment: vendor) ----------
-     Party ki amount ke baad baaki bills ki list: har bill ke saamne kitna lagana hai. Jo bacha wo "On Account" (advance). Enter = agla, aakhri par OK, Esc = chhodo. */
+     Tally jaisa: har line me Type of Ref (Agst Ref / New Ref / Advance / On Account), Name, Due date, Amount; neeche Pending Bills.
+     Enter = agla khaana. Amount par Enter ke baad paisa bacha ho to nayi line, warna OK. Ctrl+A = OK, Esc = chhodo. Jo yahan nahi bhara wo On Account. */
+  var REF_TYPES = ["Agst Ref", "New Ref", "Advance", "On Account"];
   function needsBills(r) {
     if (!r.l || !r.l.party || !V.urls.bills) return false;
     var side = single ? V.particularsSide : r.side;
@@ -120,55 +122,126 @@
     if (!needsBills(r)) { done(); return; }
     var url = V.urls.bills + "?ledger=" + r.l.id + (V.alter ? "&voucher=" + V.alter : "");
     fetch(url).then(function (x) { return x.json(); }).then(function (res) {
-      var bills = (res && res.bills) || [];
-      if (!bills.length) { r.refs = []; T.toast("No pending bills. The amount stays On Account."); done(); return; }
-      showBills(r, bills, done);
+      showBills(r, (res && res.bills) || [], done);
     }).catch(function () { T.message("Error", "Could not load the pending bills."); });
   }
+  // Due date khaana: "30" = voucher date se 30 din, "15-1" = tareekh, khaali = koi due date nahi. Samajh na aaye to null.
+  function parseDue(text) {
+    text = text.trim();
+    if (!text) return "";
+    if (/^\d{1,3}$/.test(text)) { var d = isoToDate(dateIso); d.setDate(d.getDate() + +text); return dateToIso(d); }
+    return parseDate(text);
+  }
   function showBills(r, bills, done) {
-    var amount = cents(r.amt), have = {};
-    (r.refs || []).forEach(function (x) { have[x.doc] = x.cents; });
-    var haveSum = Object.keys(have).reduce(function (s, k) { return s + have[k]; }, 0);
-    if (!haveSum || haveSum > amount) {            // pehli baar (ya amount ghat gayi): purane bill se bharna shuru
-      have = {}; var left = amount;
-      bills.forEach(function (b) { var take = Math.min(Math.round(b.pending * 100), left); if (take > 0) { have[b.id] = take; left -= take; } });
+    var amount = cents(r.amt), BILL = {}, lines = [];
+    bills.forEach(function (b) { BILL[b.id] = b; });
+    function pend(b) { return Math.round(b.pending * 100); }
+    var pendingTable = !bills.length ? '<div class="v-sub" style="margin-top:10px">No pending bills.</div>'
+      : '<div style="margin:10px 0 2px"><b>Pending Bills</b></div><table class="rep bills"><thead><tr><th>Name</th><th>Bill date</th><th>Due on</th><th class="n">Balance</th></tr></thead><tbody>' +
+        bills.map(function (b) {
+          return "<tr><td>" + T.esc(b.no) + (b.ref ? ' <span class="v-sub">(' + T.esc(b.ref) + ")</span>" : "") + "</td><td>" + T.showDate(b.date) + "</td><td>" + T.showDate(b.due) + '</td><td class="n">' + inr(pend(b)) + "</td></tr>";
+        }).join("") + "</tbody></table>";
+    var body = '<div style="text-align:left"><div style="margin-bottom:6px">Bill-wise Details for <b>' + T.esc(r.l.label) + "</b>, Up to <b>" + inr(amount) + " " + (single ? V.particularsSide : r.side) + "</b></div>" +
+      '<table class="rep bills"><thead><tr><th>Type of Ref</th><th>Name</th><th>Due date / days</th><th class="n">Amount</th></tr></thead><tbody id="ref-rows"></tbody></table>' +
+      '<div style="margin-top:8px">On Account: <b id="bill-onacc"></b> <span id="bill-err" class="red" style="margin-left:12px"></span></div>' + pendingTable +
+      '<div class="v-sub" style="margin-top:8px">Enter: next &nbsp; Ctrl+A: OK &nbsp; Esc: skip &nbsp; Anything not entered stays On Account</div></div>';
+
+    function total(except) { return lines.reduce(function (s, x) { return s + (x === except ? 0 : cents(x.amt.value)); }, 0); }
+    // Is bill par doosri lines me kitna lag chuka hai
+    function taken(id, except) {
+      return lines.reduce(function (s, x) { return s + (x !== except && x.type.value === "Agst Ref" && x.bill.value === String(id) ? cents(x.amt.value) : 0); }, 0);
     }
-    var body = '<div style="text-align:left"><div style="margin-bottom:6px">Bill-wise Details for <b>' + T.esc(r.l.label) + '</b> &nbsp; Amount: <b>' + inr(amount) + '</b></div>' +
-      '<table class="rep bills"><thead><tr><th>Ref No.</th><th>Date</th><th>Due on</th><th class="n">Pending</th><th class="n">Amount</th></tr></thead><tbody>' +
-      bills.map(function (b) {
-        return '<tr><td><b>' + T.esc(b.no) + '</b>' + (b.ref ? ' <span class="v-sub">(' + T.esc(b.ref) + ')</span>' : '') + '</td><td>' + T.showDate(b.date) + '</td><td>' + T.showDate(b.due) + '</td><td class="n">' + inr(Math.round(b.pending * 100)) +
-          '</td><td class="n"><input class="t-in num bill-in" data-doc="' + b.id + '" data-max="' + Math.round(b.pending * 100) + '" value="' + (have[b.id] ? (have[b.id] / 100).toFixed(2) : "") + '"></td></tr>';
-      }).join("") + '</tbody></table><div style="margin-top:8px">On Account: <b id="bill-onacc"></b> <span id="bill-err" class="red" style="margin-left:12px"></span></div>' +
-      '<div class="v-sub" style="margin-top:6px">Enter: next / OK &nbsp; Esc: skip &nbsp; Left blank = On Account</div></div>';
-    function inputs() { return Array.prototype.slice.call(document.querySelectorAll(".bill-in")); }
-    function sum() { return inputs().reduce(function (s, i) { return s + cents(i.value); }, 0); }
-    function refresh() { $("#bill-onacc").textContent = inr(Math.max(amount - sum(), 0)); }
-    function ok() {
-      var err = "", list = [];
-      inputs().forEach(function (i) {
-        var c = cents(i.value); if (!c) return;
-        if (c > +i.dataset.max) err = "An amount is more than the pending balance of its bill.";
-        list.push({ doc: +i.dataset.doc, cents: c });
+    function nextBill() { return bills.filter(function (b) { return taken(b.id) === 0; })[0]; }
+    function refresh() { $("#bill-onacc").textContent = inr(Math.max(amount - total(), 0)); $("#bill-err").textContent = ""; }
+    // Type ke hisaab se kaunse khaane dikhen
+    function shape(x) {
+      var t = x.type.value, agst = t === "Agst Ref", named = t === "New Ref" || t === "Advance";
+      x.bill.style.display = agst ? "" : "none";
+      x.name.style.display = named ? "" : "none";
+      x.due.style.display = (agst || t === "New Ref") ? "" : "none";
+      x.due.readOnly = agst;
+      if (agst) { var b = BILL[x.bill.value]; x.due.value = b ? T.showDate(b.due) : ""; }
+    }
+    // Line ka default amount: jitna bacha hai (Agst Ref me bill ke baaki se zyada nahi)
+    function suggest(x) {
+      var left = Math.max(amount - total(x), 0), b = BILL[x.bill.value];
+      if (x.type.value === "Agst Ref" && b) left = Math.min(left, Math.max(pend(b) - taken(b.id, x), 0));
+      x.amt.value = left ? (left / 100).toFixed(2) : "";
+    }
+    function addLine(init) {
+      var tr = document.createElement("tr");
+      tr.innerHTML = '<td><select class="t-in rt">' + REF_TYPES.map(function (t) { return "<option>" + t + "</option>"; }).join("") + "</select></td>" +
+        '<td><select class="t-in bl">' + bills.map(function (b) { return '<option value="' + b.id + '">' + T.esc(b.no) + "</option>"; }).join("") + '</select><input class="t-in nm" maxlength="40" autocomplete="off"></td>' +
+        '<td><input class="t-in du" autocomplete="off"></td><td class="n"><input class="t-in num amt" autocomplete="off"></td>';
+      $("#ref-rows").appendChild(tr);
+      var x = { type: $(".rt", tr), bill: $(".bl", tr), name: $(".nm", tr), due: $(".du", tr), amt: $(".amt", tr) };
+      lines.push(x);
+      x.type.value = init.type;
+      if (init.doc) x.bill.value = String(init.doc);
+      x.name.value = init.name || "";
+      x.due.value = init.due ? T.showDate(init.due) : "";
+      shape(x);
+      if (init.cents) x.amt.value = (init.cents / 100).toFixed(2); else suggest(x);
+      x.type.addEventListener("change", function () { if (x.type.value !== "Agst Ref") x.due.value = ""; shape(x); suggest(x); refresh(); });
+      x.bill.addEventListener("change", function () { shape(x); suggest(x); refresh(); });
+      x.amt.addEventListener("input", function () { var clean = x.amt.value.replace(/[^0-9.]/g, ""); if (clean !== x.amt.value) x.amt.value = clean; refresh(); });
+      x.amt.addEventListener("focus", function () { x.amt.select(); });
+      [x.type, x.bill, x.name, x.due, x.amt].forEach(function (el) {
+        el.addEventListener("keydown", function (e) {
+          e.stopPropagation();                         // dialog ke global keys (Enter / Esc) se pehle hum sambhalte hain
+          if (e.key === "Escape") { e.preventDefault(); skip(); }
+          else if (e.ctrlKey && e.key.toLowerCase() === "a") { e.preventDefault(); ok(); }
+          else if (e.key === "Enter") { e.preventDefault(); forward(x, el); }
+        });
       });
-      if (!err && sum() > amount) err = "The bills total " + inr(sum()) + ", which is more than the amount " + inr(amount) + ".";
+      refresh();
+      return x;
+    }
+    function forward(x, el) {
+      var order = [x.type, x.bill, x.name, x.due, x.amt];
+      var next = order.slice(order.indexOf(el) + 1).filter(function (n) { return n.style.display !== "none" && !n.readOnly; })[0];
+      if (next) { next.focus(); return; }
+      var i = lines.indexOf(x);
+      if (i + 1 < lines.length) { lines[i + 1].type.focus(); return; }
+      if (cents(x.amt.value) > 0 && total() < amount) {
+        var b = nextBill();
+        addLine(b ? { type: "Agst Ref", doc: b.id } : { type: "On Account" }).type.focus();
+        return;
+      }
+      ok();
+    }
+    function ok() {
+      var list = [], err = "", perBill = {};
+      lines.forEach(function (x) {
+        var c = cents(x.amt.value), t = x.type.value;
+        if (!c || t === "On Account") return;
+        if (t === "Agst Ref") {
+          var b = BILL[x.bill.value];
+          if (!b) { err = "There is no pending bill to adjust against."; return; }
+          perBill[b.id] = (perBill[b.id] || 0) + c;
+          if (perBill[b.id] > pend(b)) err = b.no + " has only " + inr(pend(b)) + " pending.";
+          list.push({ type: t, doc: b.id, cents: c });
+        } else {
+          var name = x.name.value.trim(), due = t === "New Ref" ? parseDue(x.due.value) : "";
+          if (!name) err = "Write a name for the " + t + ".";
+          else if (due === null) err = "The due date of " + name + " is not valid.";
+          list.push({ type: t, name: name, due: due, cents: c });
+        }
+      });
+      if (!err && total() > amount) err = "The lines total " + inr(total()) + ", which is more than the amount " + inr(amount) + ".";
       if (err) { $("#bill-err").textContent = err; return; }
       r.refs = list; dirty = true; T.dialog.close(); done();
     }
-    function skip() { T.dialog.close(); done(); }
+    function skip() {
+      if ((r.refs || []).reduce(function (s, x) { return s + x.cents; }, 0) > amount) r.refs = [];      // amount ghat gayi: purane refs ab fit nahi
+      T.dialog.close(); done();
+    }
+
     T.dialog.open("Bill-wise Details", body, [ok, skip]);
-    var ins = inputs();
-    ins.forEach(function (inp, i) {
-      inp.addEventListener("keydown", function (e) {
-        e.stopPropagation();                         // dialog ke global keys (Enter / Esc) se pehle hum sambhalte hain
-        if (e.key === "Enter") { e.preventDefault(); if (i + 1 < ins.length) { ins[i + 1].focus(); ins[i + 1].select(); } else ok(); }
-        else if (e.key === "Escape") { e.preventDefault(); skip(); }
-        else if (e.key === "ArrowDown" && i + 1 < ins.length) { e.preventDefault(); ins[i + 1].focus(); }
-        else if (e.key === "ArrowUp" && i > 0) { e.preventDefault(); ins[i - 1].focus(); }
-      });
-      inp.addEventListener("input", function () { var clean = inp.value.replace(/[^0-9.]/g, ""); if (clean !== inp.value) inp.value = clean; $("#bill-err").textContent = ""; refresh(); });
-      inp.addEventListener("focus", function () { inp.select(); });
-    });
-    refresh(); ins[0].focus();
+    var old = r.refs || [];
+    if (old.length && old.reduce(function (s, x) { return s + x.cents; }, 0) <= amount) old.forEach(addLine);
+    else addLine(bills.length ? { type: "Agst Ref", doc: bills[0].id } : { type: "On Account" });
+    lines[0].type.focus();
   }
 
   function sumSide(side) {
@@ -209,7 +282,7 @@
     var lines = buildLines(); if (!lines) return;
     T.accept("Accept ?", function () {
       var refs = [];
-      rows.forEach(function (r) { if (r.l && needsBills(r)) (r.refs || []).forEach(function (x) { refs.push({ ledger: r.l.id, doc: x.doc, amount: (x.cents / 100).toFixed(2) }); }); });
+      rows.forEach(function (r) { if (r.l && needsBills(r)) (r.refs || []).forEach(function (x) { refs.push({ ledger: r.l.id, type: x.type, doc: x.doc, name: x.name, due: x.due, amount: (x.cents / 100).toFixed(2) }); }); });
       post(V.urls.save, new URLSearchParams({ date: dateIso, narration: $("#narr").value, lines: JSON.stringify(lines), refs: JSON.stringify(refs), mode: V.mode }));
     });
   }
@@ -256,7 +329,7 @@
     V.lines.forEach(function (ln) {
       var refs = [];
       if (!refsTaken[ln.ledger]) {           // ek ledger ke refs pehli hi row par
-        refs = (V.refs || []).filter(function (x) { return x.ledger === ln.ledger; }).map(function (x) { return { doc: x.doc, cents: cents(x.amount) }; });
+        refs = (V.refs || []).filter(function (x) { return x.ledger === ln.ledger; }).map(function (x) { return { type: x.type, doc: x.doc, name: x.name, due: x.due, cents: cents(x.amount) }; });
         if (refs.length) refsTaken[ln.ledger] = true;
       }
       addRow({ l: BY_ID[ln.ledger] || { id: ln.ledger, label: "(inactive ledger)", bal: "" }, amt: ln.amount, side: ln.side, refs: refs }, true);

@@ -16,7 +16,9 @@ Yeh file **live progress tracker** hai. Har module/step complete hote hi yahan u
 > - **Step 2 chalu** (Hardik: limit kam hai, ek baar me ek hi kaam). **2.3 POORA:** Duplicate Alt+2, Cancel Alt+X, Delete Alt+D (Day Book + Alter screen). Delete = Tally jaisa har jagah se gayab, par andar voucher row `status='Deleted'` + lines `voucher_edit_log` me (Hardik: "jaisa Tally me"). Nayi migration nahi. Test 9/9 + 15/15 + browser. Commit baaki.
 > - **2.4 POORA:** voucher ke ledger khaane me **Alt+C** = Ledger Creation upar popup (iframe, `?popup=1`), banate hi usi khaane me bhar jata hai; Esc se bina banaye wapas. Browser me jaancha. (Sales / Purchase bill screen me Alt+C abhi nahi.)
 > - **2.2 POORA:** voucher type ka rang (Contra peela, Payment lal, Receipt hara, Journal jamuni; ye rang hamne chune), Journal / double mode me **By / To**, side panel me F2 Date + F8 Sales + F9 Purchase, amount 10 -> 10.00. Browser me jaancha. (Sales / Purchase bill screen par rang abhi nahi.)
-> - Step 2 ke baaki: 2.1 bill-wise popup (sabse bada), 2.5-2.8. Commit baaki.
+> - **Commit `a8b90d5`** me Step 1 + 2.2, 2.3, 2.4 (push / deploy nahi).
+> - **2.1 POORA (commit baaki):** bill-wise popup Tally jaisa: Type of Ref (Agst Ref / New Ref / Advance / On Account), Name, Due date ya din, Amount, neeche Pending Bills. Naye columns `voucher_bill_refs.ref_type / ref_name / due_date`, migration `b3e8c1d5a9f2` local DB par lag chuki (backup `instance/erp.db.bak_before_billref_*`). Test 18/18 + browser. **Abhi nahi:** purane Advance ko baad wale bill par lagane ka alag tareeka (tab tak us voucher ko Alter karke Agst Ref chuno).
+> - Step 2 ke baaki: 2.5-2.8.
 
 > **2026-12-11 - Asli TallyPrime ki study POORI** (client laptop, doosri Claude session se): notes `tally_study_notes.md`, maang ki list me section 4B. **Agla:** Step 1 = Tally se party ledger (Sundry Creditors / Debtors me create, field kram notes ke section 5 jaisa, bank detail, bill-by-bill, GSTIN / mobile duplicate check, Branch / Divisions group). Code abhi nahi badla.
 
