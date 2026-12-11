@@ -17,11 +17,25 @@
 
     <section class="supplier">
       <span class="lbl">Bill to</span>
-      <strong>{{ q.customer.name }}</strong>
-      {% if q.customer.address %}<p>{{ q.customer.address }}</p>{% endif %}
-      <p>{{ q.customer.state.name if q.customer.state else '' }}{% if q.customer.gstin %} &nbsp;·&nbsp; GSTIN {{ q.customer.gstin }}{% endif %}</p>
+      {# Tally ke "Party Details" popup se bana bill ho to wahi (us din ki copy), warna customer master #}
+      {% set p = inv.party_details %}
+      {% set bill_address = p.address if p else q.customer.address %}
+      {% set bill_state = p.state if p else (q.customer.state.name if q.customer.state else '') %}
+      {% set bill_gstin = p.gstin if p else q.customer.gstin %}
+      <strong>{{ p.mailing_name if p else q.customer.name }}</strong>
+      {% if bill_address %}<p>{{ bill_address }}</p>{% endif %}
+      <p>{{ bill_state }}{% if bill_gstin %} &nbsp;·&nbsp; GSTIN {{ bill_gstin }}{% endif %}</p>
       <p>Delivery challan{{ 's' if inv.challans|length > 1 else '' }}: {% for c in inv.challans %}{{ c.challan_no }} ({{ c.challan_date.strftime('%d %b %Y') }}){% if not loop.last %}, {% endif %}{% endfor %}</p>
     </section>
+
+    {% set d = inv.dispatch_details or {} %}
+    {% set sent = [('Dispatch doc no.', d.get('doc_no')), ('Dispatched through', d.get('through')), ('Destination', d.get('destination')), ('Carrier / agent', d.get('carrier')),
+                   ('LR-RR no.', d.get('lr_no')), ('LR-RR date', d.get('lr_date')), ('Vehicle no.', d.get('vehicle'))] | selectattr('1') | list %}
+    {% if sent %}
+    <section class="meta">
+      {% for label, value in sent %}<div><span class="lbl">{{ label }}</span><span class="val">{{ value }}</span></div>{% endfor %}
+    </section>
+    {% endif %}
 
     <div class="sec">Items</div>
     <table class="lines">

@@ -10,7 +10,7 @@ from flask import jsonify, render_template, request, url_for
 from app.accounts.statement import dr_cr_text
 from app.auth import service as auth_service
 from app.extensions import db
-from app.models import Charge, Customer, Quotation, SalesInvoice, SalesReturn
+from app.models import Charge, Customer, DeliveryChallan, Quotation, SalesInvoice, SalesReturn
 from app.production_orders.scheduler import today_ist
 from app.return_requests import service as return_service
 from app.sales_invoices.billing import BillingError, approve_loss, cancel_invoice, challan_totals, create_invoice, unbilled_challans
@@ -49,10 +49,48 @@ def _party_data():
     parties = {}
     for row, quote in zip(rows, drawer):
         customer = row["q"].customer
-        party = parties.setdefault(customer.id, {"id": customer.id, "label": customer.name, "quotations": [],
+        party = parties.setdefault(customer.id, {"id": customer.id, "label": customer.name, "quotations": [], "buyer": _buyer_details(customer),
                                                  "bal": dr_cr_text(-(customer.ledger.current_balance if customer.ledger else 0))})
+        for item in quote["challans"]:                       # Dispatch Details popup challan se pehle se bhara aata hai
+            challan = db.session.get(DeliveryChallan, item["id"])
+            item.update(transporter=challan.transporter or "", vehicle=challan.vehicle_no or "", lr_no=challan.lr_no or "")
         party["quotations"].append(quote)
     return sorted(parties.values(), key=lambda p: p["label"].lower())
+
+
+def _buyer_details(customer):
+    # Party Details popup: Tally ledger me jo likha hai, warna customer master se
+    ledger = customer.ledger
+    state = customer.state.name if customer.state else ""
+    return {"buyer": customer.name,
+            "mailing_name": (ledger.mailing_name if ledger else None) or customer.name,
+            "address": customer.address or "",
+            "state": state,
+            "country": (ledger.country if ledger else None) or "India",
+            "reg_type": (ledger.gst_reg_type if ledger else None) or ("Regular" if customer.gstin else "Unregistered/Consumer"),
+            "gstin": customer.gstin or "",
+            "place_of_supply": (ledger.place_of_supply if ledger else None) or state}
+
+
+DISPATCH_FIELDS = ("doc_no", "through", "destination", "carrier", "lr_no", "lr_date", "vehicle")
+
+
+def _typed(source, key, limit):
+    return " ".join(str(source.get(key) or "").split())[:limit]
+
+
+def _read_details(body, quotation, challans):
+    """Dono popup ka data. Party me sirf Mailing name aur Address badal sakte hain; GSTIN / State master se hi aate hain,
+    kyunki unse CGST + SGST ya IGST tay hota hai."""
+    typed = body.get("dispatch") if isinstance(body.get("dispatch"), dict) else {}
+    dispatch = {key: _typed(typed, key, 100) for key in DISPATCH_FIELDS if _typed(typed, key, 100)}
+    dispatch["delivery_notes"] = ", ".join(c.challan_no for c in challans)
+    buyer = _buyer_details(quotation.customer)
+    typed = body.get("buyer") if isinstance(body.get("buyer"), dict) else {}
+    for key in ("mailing_name", "address"):
+        if _typed(typed, key, 255):
+            buyer[key] = _typed(typed, key, 255)
+    return dispatch, buyer
 
 
 @tally_bp.route("/tally/sales/new")
@@ -145,6 +183,7 @@ def sales_create():
         if invoice_date > today_ist():
             raise BillingError("The voucher date cannot be in the future.")
         invoice = create_invoice(quotation, challans, invoice_date, rates, discounts, remarks=(body.get("narration") or "").strip()[:255] or None, charges=charges)
+        invoice.dispatch_details, invoice.party_details = _read_details(body, quotation, challans)
         db.session.commit()
     except BillingError as error:
         db.session.rollback()

@@ -18,7 +18,9 @@ Yeh file **live progress tracker** hai. Har module/step complete hote hi yahan u
 > - **2.2 POORA:** voucher type ka rang (Contra peela, Payment lal, Receipt hara, Journal jamuni; ye rang hamne chune), Journal / double mode me **By / To**, side panel me F2 Date + F8 Sales + F9 Purchase, amount 10 -> 10.00. Browser me jaancha. (Sales / Purchase bill screen par rang abhi nahi.)
 > - **Commit `a8b90d5`** me Step 1 + 2.2, 2.3, 2.4 (push / deploy nahi).
 > - **2.1 POORA (commit baaki):** bill-wise popup Tally jaisa: Type of Ref (Agst Ref / New Ref / Advance / On Account), Name, Due date ya din, Amount, neeche Pending Bills. Naye columns `voucher_bill_refs.ref_type / ref_name / due_date`, migration `b3e8c1d5a9f2` local DB par lag chuki (backup `instance/erp.db.bak_before_billref_*`). Test 18/18 + browser. **Abhi nahi:** purane Advance ko baad wale bill par lagane ka alag tareeka (tab tak us voucher ko Alter karke Agst Ref chuno).
-> - Step 2 ke baaki: 2.5-2.8.
+> - 2.1 commit `4a15daa`.
+> - **2.5 POORA (commit baaki):** Tally Sales voucher (F8) me order chunte hi **Dispatch Details** (challan se gaadi / LR / transporter pehle se) phir **Party Details** popup; side panel se dobara khulte hain. Bill ke print par chhapta hai. Columns `sales_invoices.dispatch_details / party_details`, migration `c5a1d7e9f3b4` local DB par lag chuki. Party me sirf Mailing name + Address badalte hain (GSTIN / State master se). Test 10/10 + browser.
+> - Step 2 ke baaki: 2.6 kai Sales voucher type, 2.7 rate-wise GST ledger, 2.8 Stock Journal / wastage.
 
 > **2026-12-11 - Asli TallyPrime ki study POORI** (client laptop, doosri Claude session se): notes `tally_study_notes.md`, maang ki list me section 4B. **Agla:** Step 1 = Tally se party ledger (Sundry Creditors / Debtors me create, field kram notes ke section 5 jaisa, bank detail, bill-by-bill, GSTIN / mobile duplicate check, Branch / Divisions group). Code abhi nahi badla.
 

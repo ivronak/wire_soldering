@@ -23,6 +23,55 @@
     showDate();
   }
 
+  /* ---------- Dispatch Details + Party Details (Tally ke popup) ---------- */
+  var dispatch = null, buyer = null;          // null = user ne kuch nahi badla, default chalega
+  // Chune hue delivery notes me se ek field, bina dohraye
+  function fromNotes(key) {
+    var out = [];
+    quote.challans.forEach(function (c) { if (picked[c.id] && c[key] && out.indexOf(c[key]) < 0) out.push(c[key]); });
+    return out.join(", ");
+  }
+  function dispatchValues() {
+    return dispatch || { doc_no: "", through: fromNotes("transporter"), destination: "", carrier: "", lr_no: fromNotes("lr_no"), lr_date: "", vehicle: fromNotes("vehicle") };
+  }
+  function buyerValues() { return buyer || Object.assign({}, party.buyer); }
+
+  // fields = [key, label, readonly?]. Enter = agla khaana, aakhri par OK. Ctrl+A = OK. Esc = bina badle aage.
+  function detailsDialog(title, fields, values, onChange, next) {
+    var body = '<div style="text-align:left;display:grid;grid-template-columns:170px 300px;gap:3px 8px;align-items:center">' +
+      fields.map(function (f) { return "<span>" + f[1] + '</span><input class="t-in det" style="width:100%;margin:0" data-k="' + f[0] + '" autocomplete="off"' + (f[2] ? ' readonly tabindex="-1"' : ' maxlength="100"') + ">"; }).join("") +
+      '</div><div class="v-sub" style="margin-top:8px;text-align:left">Enter: next &nbsp; Ctrl+A: OK &nbsp; Esc: skip</div>';
+    function done() { T.dialog.close(); setTimeout(next, 0); }
+    function ok() {
+      var out = Object.assign({}, values), changed = false;
+      inputs.forEach(function (i) { if (!i.readOnly) { out[i.dataset.k] = i.value.trim(); if (out[i.dataset.k] !== (values[i.dataset.k] || "")) changed = true; } });
+      if (changed) { onChange(out); dirty = true; }
+      done();
+    }
+    T.dialog.open(title, body, [ok, done]);
+    var inputs = Array.prototype.slice.call(document.querySelectorAll(".det"));
+    var open = inputs.filter(function (i) { return !i.readOnly; });
+    inputs.forEach(function (i) {
+      i.value = values[i.dataset.k] || "";
+      i.addEventListener("keydown", function (e) {
+        e.stopPropagation();
+        if (e.key === "Escape") { e.preventDefault(); done(); }
+        else if (e.ctrlKey && e.key.toLowerCase() === "a") { e.preventDefault(); ok(); }
+        else if (e.key === "Enter") { e.preventDefault(); var n = open[open.indexOf(i) + 1]; if (n) { n.focus(); n.select(); } else ok(); }
+      });
+    });
+    open[0].focus(); open[0].select();
+  }
+  function showDispatch(next) {
+    var values = Object.assign({ notes: quote.challans.filter(function (c) { return picked[c.id]; }).map(function (c) { return c.no; }).join(", ") }, dispatchValues());
+    detailsDialog("Dispatch Details", [["notes", "Delivery Note No(s)", true], ["doc_no", "Dispatch Doc No."], ["through", "Dispatched through"], ["destination", "Destination"],
+      ["carrier", "Carrier Name / Agent"], ["lr_no", "LR-RR No."], ["lr_date", "LR-RR Date"], ["vehicle", "Motor Vehicle No."]], values, function (v) { delete v.notes; dispatch = v; }, next);
+  }
+  function showBuyer(next) {
+    detailsDialog("Party Details", [["buyer", "Buyer (Bill to)", true], ["mailing_name", "Mailing Name"], ["address", "Address"], ["state", "State", true], ["country", "Country", true],
+      ["reg_type", "GST Registration Type", true], ["gstin", "GSTIN/UIN", true], ["place_of_supply", "Place of Supply", true]], buyerValues(), function (v) { buyer = v; }, next);
+  }
+
   /* ---------- Party / Order ---------- */
   function setParty(p) {
     party = p; $("#s-party").value = p.label; $("#s-bal").innerHTML = 'Current balance : <span class="red">' + p.bal + "</span>"; dirty = true;
@@ -33,8 +82,10 @@
   function setOrder(q) {
     quote = q; $("#s-order").value = q.no; $("#s-po").textContent = q.po ? "Customer PO: " + q.po : ""; dirty = true;
     picked = {}; q.challans.forEach(function (c) { picked[c.id] = true; });
+    dispatch = null; buyer = null;
     renderDns(); renderItems();
-    if (q.challans.length > 1) { var cb = $("#s-dns input"); if (cb) cb.focus(); } else focusItem(0, "rate");
+    function carryOn() { if (q.challans.length > 1) { var cb = $("#s-dns input"); if (cb) cb.focus(); } else focusItem(0, "rate"); }
+    setTimeout(function () { showDispatch(function () { showBuyer(carryOn); }); }, 0);       // Tally jaisa: party / order ke baad dono popup
   }
   function renderDns() {
     $("#s-dns").innerHTML = quote.challans.map(function (c) {
@@ -122,6 +173,7 @@
     items.forEach(function (it) { rates[it.line.line_id] = it.rate; discs[it.line.line_id] = it.disc; });
     return {
       quotation: quote.id, challans: Object.keys(picked).filter(function (k) { return picked[k]; }), rates: rates, discounts: discs, date: dateIso, narration: $("#s-narr").value,
+      dispatch: dispatchValues(), buyer: buyerValues(),
       charges: charges.filter(function (c) { return c.charge && parseFloat(c.amount) > 0; }).map(function (c) { return { charge: c.charge.id, effect: c.effect, amount: c.amount }; })
     };
   }
@@ -178,7 +230,16 @@
   }, true);
   T.keys["ctrl+a"] = accept; T.keys["f2"] = function () { dateEl.focus(); };
   T.keys["escape"] = quit;      // list band karne ke baad wala Esc bhi bhara hua data bina pooche na phenke
-  var sa = $("#side-accept"); if (sa) sa.addEventListener("click", function (e) { e.preventDefault(); accept(); });
+  // Daayi taraf se popup dobara kholo
+  [["#side-dispatch", showDispatch], ["#side-party", showBuyer]].forEach(function (pair) {
+    var link = $(pair[0]);
+    if (link) link.addEventListener("click", function (e) {
+      e.preventDefault();
+      if (!quote) { T.message("Error", "Choose the party and the order first."); return; }
+      pair[1](function () { $("#s-narr").focus(); });
+    });
+  });
+  var sa = $("#side-accept");if (sa) sa.addEventListener("click", function (e) { e.preventDefault(); accept(); });
   partyEl.focus();
   if (S.preselect) {                              // Dispatch / Quotation se aaye: party + order pehle se
     var pp = S.parties.filter(function (p) { return p.id === S.preselect.party; })[0];
