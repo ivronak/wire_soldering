@@ -47,10 +47,10 @@ JSON_ENDPOINTS = {
     "raw_materials.raw_materials_qc_parameters_add", "raw_materials.raw_materials_qc_parameters_edit",
     "raw_materials.raw_materials_qc_parameters_delete", "warehouses.warehouses_branches_add",
     # Tally masters ka save: Tally Accept JSON me jawab lete hain
-    "tally.voucher_create", "tally.voucher_alter_save", "tally.voucher_cancel", "tally.voucher_bills",
+    "tally.voucher_create", "tally.voucher_alter_save", "tally.voucher_cancel", "tally.voucher_delete", "tally.voucher_bills",
     "tally.sales_preview", "tally.sales_create", "tally.sales_approve", "tally.sales_cancel", "tally.credit_preview", "tally.credit_create", "tally.credit_cancel", "tally.returns_reject",
     "tally.purchase_preview", "tally.purchase_create", "tally.purchase_cancel", "tally.debit_preview", "tally.debit_create", "tally.debit_cancel",
-    "tally.ledger_create", "tally.ledger_update", "tally.ledger_toggle", "tally.group_create", "tally.group_update",
+    "tally.ledger_create", "tally.ledger_update", "tally.ledger_toggle", "tally.group_create", "tally.group_update", "tally.group_delete",
 }
 
 # Page key jo blueprint ke default se alag hai (endpoint -> keys, level). level None = method se (GET=View, POST=Edit)
@@ -80,7 +80,7 @@ OVERRIDES = {
     "tally.ledger_new": (("chart_of_accounts",), E), "tally.ledger_create": (("chart_of_accounts",), E), "tally.ledger_alter": (("chart_of_accounts",), E),
     "tally.ledger_update": (("chart_of_accounts",), E), "tally.ledger_toggle": (("chart_of_accounts",), E),
     "tally.group_new": (("chart_of_accounts",), E), "tally.group_create": (("chart_of_accounts",), E), "tally.group_alter": (("chart_of_accounts",), E),
-    "tally.group_update": (("chart_of_accounts",), E),
+    "tally.group_update": (("chart_of_accounts",), E), "tally.group_delete": (("chart_of_accounts",), E),
     # Tally voucher entry (T4): form kholna (GET) bhi naya / badalne ka kaam -> Vouchers ka Edit
     "tally.voucher_menu": (("vouchers",), E), "tally.voucher_new": (("vouchers",), E), "tally.voucher_alter": (("vouchers",), E),
     "tally.voucher_create": (("vouchers",), E), "tally.voucher_bills": (("vouchers",), E),
@@ -91,7 +91,7 @@ OVERRIDES = {
     "tally.debit_new": (("purchase_returns",), E), "tally.debit_preview": (("purchase_returns",), E), "tally.debit_create": (("purchase_returns",), E), "tally.debit_cancel": (("purchase_returns",), E),
     # Store ki return requests: jiske paas credit ya debit note ka haq ho (route ke andar kind ke hisaab se dobara check)
     "tally.returns_list": (("sales_returns", "purchase_returns"), None), "tally.returns_reject": (("sales_returns", "purchase_returns"), E),
-    "tally.credit_new": (("sales_returns",), E), "tally.credit_preview": (("sales_returns",), E), "tally.credit_create": (("sales_returns",), E), "tally.credit_cancel": (("sales_returns",), E), "tally.voucher_alter_save": (("vouchers",), E), "tally.voucher_cancel": (("vouchers",), E),
+    "tally.credit_new": (("sales_returns",), E), "tally.credit_preview": (("sales_returns",), E), "tally.credit_create": (("sales_returns",), E), "tally.credit_cancel": (("sales_returns",), E), "tally.voucher_alter_save": (("vouchers",), E), "tally.voucher_cancel": (("vouchers",), E), "tally.voucher_delete": (("vouchers",), E),
     # Tally reports (T5): Accounts reports View
     "tally.r_daybook": (("accounts_reports",), None), "tally.r_trial_balance": (("accounts_reports",), None), "tally.r_group": (("accounts_reports",), None),
     "tally.r_ledger": (("accounts_reports",), None), "tally.r_ledger_pick": (("accounts_reports",), None), "tally.r_cashbook": (("accounts_reports",), None),

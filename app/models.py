@@ -338,6 +338,8 @@ class ChartOfAccountsGroup(CreatedAtMixin, db.Model):
     parent_id = db.Column(db.Integer, db.ForeignKey("chart_of_accounts_groups.id"), nullable=True)
     parent = db.relationship("ChartOfAccountsGroup", remote_side=[id], foreign_keys=[parent_id])
     is_system = db.Column(db.Boolean, default=False, server_default=db.false(), nullable=False)
+    # Tally ka "Delete": row database me rehti hai, bas har list se chhup jaati hai (hard delete nahi)
+    is_deleted = db.Column(db.Boolean, default=False, server_default=db.false(), nullable=False)
 
 class Ledger(CreatedAtMixin, db.Model):
     __tablename__ = "ledgers"
@@ -356,6 +358,15 @@ class Ledger(CreatedAtMixin, db.Model):
     system_key = db.Column(db.String(40), unique=True, nullable=True)
     is_system = db.Column(db.Boolean, default=False, server_default=db.false(), nullable=False)
     is_active = db.Column(db.Boolean, default=True, server_default=db.true(), nullable=False)
+    # Tally ke ledger screen wali party detail. Address, PAN, bank, mobile pehle se vendors / customers table me hain.
+    mailing_name = db.Column(db.String(100), nullable=True)
+    country = db.Column(db.String(60), nullable=True)
+    pincode = db.Column(db.String(10), nullable=True)
+    phone = db.Column(db.String(20), nullable=True)
+    gst_reg_type = db.Column(db.String(30), nullable=True)
+    place_of_supply = db.Column(db.String(100), nullable=True)
+    bill_by_bill = db.Column(db.Boolean, default=True, server_default=db.true(), nullable=False)      # No = Receipt / Payment me bill-wise popup nahi
+    credit_days = db.Column(db.Integer, nullable=True)                                                  # bill ki default udhaari ke din
 
     @property
     def current_balance(self):
@@ -1181,10 +1192,12 @@ class PurchaseInvoice(CreatedAtMixin, db.Model):
 
     @property
     def due_on(self):
-        # Vendor ke payment terms ke days se (terms na ho to bill ki date par hi due)
+        # Vendor ke payment terms ke days se; terms na ho to Tally ledger ka "Default credit period"; wo bhi na ho to bill ki date par hi due
         terms = self.vendor.payment_terms if self.vendor else None
-        days = terms.days if terms is not None and terms.days is not None else 0
-        return self.invoice_date + timedelta(days=days)
+        days = terms.days if terms is not None and terms.days is not None else None
+        if days is None and self.vendor is not None and self.vendor.ledger is not None:
+            days = self.vendor.ledger.credit_days
+        return self.invoice_date + timedelta(days=days or 0)
 
     def days_overdue(self, as_on):
         return (as_on - self.due_on).days

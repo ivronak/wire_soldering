@@ -154,7 +154,7 @@ PARTY_AMOUNT_TYPES = ("Sales", "Credit note", "Purchase", "Debit note")
 
 
 def day_book_rows(date_from, date_to, vtype=None, limit=1000):
-    query = Voucher.query.filter(Voucher.voucher_date >= date_from, Voucher.voucher_date <= date_to)
+    query = Voucher.query.filter(Voucher.voucher_date >= date_from, Voucher.voucher_date <= date_to, Voucher.status != "Deleted")
     if vtype:
         query = query.filter(Voucher.voucher_type == vtype)
     total = query.count()

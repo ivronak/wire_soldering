@@ -5,19 +5,19 @@
 import json
 from datetime import date, datetime
 
-from flask import jsonify, render_template, request, url_for
+from flask import abort, jsonify, render_template, request, url_for
 from sqlalchemy import func
 
 from app.accounts import billrefs, reports as rpt
 from app.accounts.fy import current_fy, fy_label
-from app.accounts.manual import MANUAL_SOURCE, alter_manual, is_cash_bank, pickable_ledgers, post_manual, reverse_manual
+from app.accounts.manual import MANUAL_SOURCE, alter_manual, delete_manual, is_cash_bank, pickable_ledgers, post_manual, reverse_manual
 from app.accounts.posting import VoucherError
 from app.accounts.statement import dr_cr_text
 from app.auth import service as auth_service
 from app.extensions import db
 from app.models import Ledger, Voucher
 from app.production_orders.scheduler import today_ist
-from app.tally.routes import shell_config, tally_bp
+from app.tally.routes import allowed, shell_config, tally_bp
 
 TYPES = {"contra": "Contra", "payment": "Payment", "receipt": "Receipt", "journal": "Journal"}
 FKEY_OF = {"Contra": "F4", "Payment": "F5", "Receipt": "F6", "Journal": "F7"}
@@ -37,7 +37,7 @@ def _ledger_items():
     for ledger in pickable_ledgers():
         net = moves.get(ledger.id, 0) / 100
         items.append({"id": ledger.id, "label": ledger.name, "group": ledger.group.name, "cashbank": is_cash_bank(ledger), "bal": dr_cr_text(net) if net else "0.00",
-                      "party": parties.get(ledger.id)})
+                      "party": parties.get(ledger.id) if ledger.bill_by_bill else None})      # bill-by-bill "No" = popup nahi
     return items
 
 
@@ -62,18 +62,29 @@ def _shape(voucher):
     return "double", None
 
 
-def _form(vtype, voucher=None, mode=None):
+def _filled(vtype, voucher):
+    # Kisi voucher ki lines screen me bharne layak shakal me (Alter aur Duplicate dono)
+    mode, account_id = _shape(voucher)
+    account_side = "Cr" if PARTICULARS_SIDE.get(vtype) == "Dr" else "Dr"
+    return mode, {"narration": voucher.narration or "", "account": account_id,
+                  "lines": [{"ledger": e.ledger_id, "side": e.side, "amount": "%.2f" % e.amount} for e in voucher.entries
+                            if mode == "double" or not (e.ledger_id == account_id and e.side == account_side)]}
+
+
+def _form(vtype, voucher=None, mode=None, copy=None):
+    """voucher = Alter. copy = Duplicate (Alt+2): wahi lines, aaj ki date, naya number; bill-wise refs copy nahi hote."""
     items = _ledger_items()
-    data = {"type": vtype, "alter": voucher.id if voucher else None, "ledgers": items, "today": today_ist().isoformat(),
+    data = {"type": vtype, "alter": voucher.id if voucher else None, "copy": copy.id if copy else None, "ledgers": items, "today": today_ist().isoformat(),
             "particularsSide": PARTICULARS_SIDE.get(vtype), "number": voucher.seq if voucher else _next_number(vtype)}
     if voucher is not None:
-        mode, account_id = _shape(voucher)
-        account_side = "Cr" if PARTICULARS_SIDE.get(vtype) == "Dr" else "Dr"
-        data.update({"date": voucher.voucher_date.isoformat(), "narration": voucher.narration or "", "account": account_id,
-                     "lines": [{"ledger": e.ledger_id, "side": e.side, "amount": "%.2f" % e.amount} for e in voucher.entries
-                               if mode == "double" or not (e.ledger_id == account_id and e.side == account_side)]})
+        mode, filled = _filled(vtype, voucher)
+        data.update(filled, date=voucher.voucher_date.isoformat())
         data["voucherNo"] = voucher.voucher_no
         data["refs"] = billrefs.refs_for_form(voucher)
+        back = url_for("tally.r_daybook")
+    elif copy is not None:
+        mode, filled = _filled(vtype, copy)
+        data.update(filled, date=today_ist().isoformat())
         back = url_for("tally.r_daybook")
     else:
         mode = "double" if vtype == "Journal" else (mode if mode in ("single", "double") else "single")
@@ -82,7 +93,10 @@ def _form(vtype, voucher=None, mode=None):
     data["mode"] = mode
     data["urls"] = {"bills": url_for("tally.voucher_bills"), "save": url_for("tally.voucher_alter_save", voucher_id=voucher.id) if voucher else url_for("tally.voucher_create", vslug=vtype.lower()),
                     "cancel": url_for("tally.voucher_cancel", voucher_id=voucher.id) if voucher else None,
-                    "toggle": None if (voucher or vtype == "Journal") else url_for("tally.voucher_new", vslug=vtype.lower(), mode="single" if mode == "double" else "double")}
+                    "duplicate": url_for("tally.voucher_new", vslug=vtype.lower(), copy=voucher.id) if voucher else None,
+                    "delete": url_for("tally.voucher_delete", voucher_id=voucher.id) if voucher else None,
+                    "newLedger": url_for("tally.ledger_new", popup=1) if allowed("tally.ledger_create", "POST") else None,
+                    "toggle": None if (voucher or copy or vtype == "Journal") else url_for("tally.voucher_new", vslug=vtype.lower(), mode="single" if mode == "double" else "double")}
     return render_template("tally_voucher.html", v=data, vtype=vtype, alter=voucher is not None, config=shell_config(back=back))
 
 
@@ -97,12 +111,18 @@ def voucher_new(vslug):
     vtype = TYPES.get(vslug)
     if vtype is None:
         return voucher_menu()
-    return _form(vtype, mode=request.args.get("mode"))
+    copy = db.session.get(Voucher, request.args.get("copy", type=int) or 0)
+    # Sirf hath ka banaya, usi type ka voucher duplicate hota hai (bill / invoice wale apne document se bante hain)
+    if copy is not None and (copy.source_type != MANUAL_SOURCE or copy.voucher_type != vtype or copy.reverses_voucher_id or copy.status == "Deleted"):
+        copy = None
+    return _form(vtype, mode=request.args.get("mode"), copy=copy)
 
 
 @tally_bp.route("/tally/voucher/<int:voucher_id>/alter")
 def voucher_alter(voucher_id):
     voucher = db.get_or_404(Voucher, voucher_id)
+    if voucher.status == "Deleted":
+        abort(404)
     if voucher.source_type != MANUAL_SOURCE or voucher.voucher_type not in TYPES.values():
         return render_template("tally_menu.html", title="Voucher cannot be altered here", items=[("Back to Day Book", url_for("tally.r_daybook"))],
                                back=url_for("tally.r_daybook"), config=shell_config(back=url_for("tally.r_daybook"))), 400
@@ -190,3 +210,17 @@ def voucher_cancel(voucher_id):
         db.session.rollback()
         return _json_error(str(error))
     return jsonify(success=True, message="Voucher %s cancelled (reversal %s)." % (voucher.voucher_no, reversal.voucher_no), redirect=url_for("tally.r_daybook"))
+
+
+@tally_bp.route("/tally/voucher/<int:voucher_id>/delete", methods=["POST"])
+def voucher_delete(voucher_id):
+    # Tally ka Delete (Alt+D): voucher har jagah se hat jaata hai; database me record rehta hai
+    voucher = db.get_or_404(Voucher, voucher_id)
+    try:
+        delete_manual(voucher, by_id=auth_service.actor_id())
+        auth_service.audit("voucher.delete", "voucher", voucher.id, {"no": voucher.voucher_no})
+        db.session.commit()
+    except VoucherError as error:
+        db.session.rollback()
+        return _json_error(str(error))
+    return jsonify(success=True, message="Voucher %s deleted." % voucher.voucher_no, redirect=url_for("tally.r_daybook"))

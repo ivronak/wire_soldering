@@ -320,6 +320,24 @@ Stock adjustment approve = maal kam to Dr "Stock Adjustment" (naya system ledger
 **Kyun:** Accountant ko ek hi entry se saare papers; har gaadi ke saath TC nahi jaati isliye per-document tick.
 **Dhyan:** Invoice yahan se banane ke liye `invoices` page ka Edit chahiye (guard_map override), sirf Dispatch ka Edit kaafi nahi. Invoice me rate / discount badalna ho to Invoices screen use karo.
 
+### Decision: Tally ka poora kaam web me hi, asli Tally se jodna NAHI
+**Date:** 2026-12-10
+**Kya:** Client demo ke baad: abhi ka web Tally unke hisaab se 60-70% hai, unhe poora chahiye. Accountant sab kuch web ke Tally se hi kare (ledger / group, vendor poori detail ke saath wahin se add, taxation, bill-wise, Tally jaise format, GSTR-1, GSTR-3B aur baaki). ERP aur Tally screens me cheezein do jagah dikhen to chalega. AI ne asli TallyPrime se integration suggest kiya tha, user ne mana kiya.
+**Kyun:** Client ki maang.
+**Aage:** Client ki recording + unke spare laptop ka TallyPrime Silver (client ne add / edit / delete sab ki izaazat di) dekh kar feature list (hai / nahi hai) banani hai, user approve kare, phir ek-ek module.
+**List ban gayi:** `tally_client_requirements_2026_12_10.md`. Naam: **Pradeep bhai = client**, Ketanbhai = unke accountant, Ronak sir = hamare team lead. Client ke usool: vendor / customer Tally se bhi (balki wahin se) add hon, PO / Quotation Tally me sirf dekhne ke liye, GST (GSTR-1, 3B, 2B) sabse zaroori.
+
+### Decision: Voucher Delete Tally jaisa (Alt+D)
+**Date:** 2026-12-11
+**Kya:** Haath ke voucher (Payment / Receipt / Journal / Contra) Delete ho sakte hain: har list, report aur balance se gayab (Cancel kiya hua ho to uska reversal bhi saath). Asli me row nahi mit-ti: voucher `status='Deleted'`, number dobara istemal nahi hota, purani lines `voucher_edit_log` (action "Deleted") me bachti hain. Bill / invoice wale auto voucher yahan se delete nahi hote.
+**Kyun:** Hardik: "jaisa Tally me hota hai waisa rakhna". "No hard delete" niyam bhi bana rehta hai.
+
+### Decision: Party (vendor / customer) Tally se bhi banta hai, ek hi list
+**Date:** 2026-12-11
+**Kya:** Tally ke Ledger Creation se Sundry Creditors / Debtors (ya unke sub-group) me ledger banane par ERP ki Vendor / Customer row bhi banti hai; ERP ke Vendors / Customers form bhi chalte hain (button band nahi kiya; client chahe to baad me). Nayi Tally detail (mailing name, pincode, credit period, bill-by-bill...) `ledgers` table par, baaki pehle jaisi vendors / customers table par. Same naam, GSTIN ya mobile dobara nahi (GSTIN / mobile vendor aur customer ke beech chal sakta hai). Delete = chhupana (soft), hard delete nahi.
+**Kyun:** Client chahta hai accountant sab Tally se kare; do alag list banane se data bikharta.
+**Dhyan:** Tally se party banane / badalne ke liye `chart_of_accounts` Edit ke saath `vendors` / `customers` Edit bhi chahiye (sirf screen ke raaste permission na badhe). "Place of supply" abhi sirf save hota hai, GST ka hisaab party ke State se hi hota hai.
+
 ### Decision: Point 14 - Sales + Accounts exact Tally replica (shuruaat)
 **Date:** 2026-12-09
 **Kya:** Client ka sakht kehna: unka employee Tally ka aadi hoga, isliye Accounting aur Sales ka UI, UX, format, functionality, flow sab exact Tally jaisa (custom format nahi). Abhi ka Sales + Accounts code branch `old-sales-accounts-module` me backup (commit ede6eac, push ho gaya). Pehle audit (`tally_audit_2026_12_09.md`), phir flow discuss, phir steps (T0-T7), har step asli Tally se verify karke.

@@ -18,7 +18,7 @@ html.tally-page, body.tally-body { height: 100%; margin: 0; overflow: hidden; ba
 .tally .t-body { display: flex; height: calc(100vh - 38px); }
 .tally .t-main { flex: 1; min-width: 0; padding: 10px 10px 10px 14px; display: flex; flex-direction: column; }
 .tally .t-side { width: 176px; padding: 10px 8px; display: flex; flex-direction: column; gap: 2px; background: var(--surface-2, #F8FAFD); border-left: 1px solid var(--t-line); overflow: auto; }
-.tally .t-side a, .tally .t-side button { all: unset; cursor: pointer; display: block; width: 100%; padding: 5px 8px; font-size: 12.5px; border-bottom: 1px solid var(--t-soft); color: var(--ink, #0B1220); }
+.tally .t-side a, .tally .t-side button { all: unset; box-sizing: border-box; cursor: pointer; display: block; width: 100%;padding: 5px 8px; font-size: 12.5px; border-bottom: 1px solid var(--t-soft); color: var(--ink, #0B1220); }
 .tally .t-side a:hover, .tally .t-side button:hover { background: var(--accent-soft, #EDF3FF); }
 .tally .t-side b { font-weight: 700; color: var(--accent-text, #0A3CA6); }
 .tally .t-side .gap { height: 14px; }
@@ -140,3 +140,7 @@ html.tally-page, body.tally-body { height: 100%; margin: 0; overflow: hidden; ba
 /* Bill-wise details dialog (T1c) */
 .tally .dlg .db table.bills { width: 100%; min-width: 520px; }
 .tally .dlg .db table.bills input.t-in { width: 110px; margin-top: 0; text-align: right; }
+/* Voucher ke andar Alt+C: ledger creation upar iframe me; uske andar top bar aur side panel nahi */
+.t-popup { position: fixed; inset: 0; z-index: 100; background: rgba(11,18,32,.35); padding: 18px; box-sizing: border-box; }
+.t-popup iframe { width: 100%; height: 100%; border: 0; background: #fff; box-shadow: 0 4px 24px rgba(11,18,32,.4); }
+body.popup .t-top, body.popup .t-side { display: none; }

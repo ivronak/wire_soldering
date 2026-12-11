@@ -4,6 +4,16 @@
 {% block win_title %}Accounting Voucher {{ 'Alteration' if alter else 'Creation' }}{% endblock %}
 {% block win_close %}{{ config.back }}{% endblock %}
 
+{# Tally jaisa: har voucher type ka apna rang (badge gehra, screen halki) taaki galat type me entry na ho #}
+{% block page_css %}
+{% set tint = {'Contra': ('#8A5A00', '#FFF8E1'), 'Payment': ('#A8381C', '#FDEEE9'), 'Receipt': ('#17693A', '#EAF6EE'), 'Journal': ('#4A3C99', '#F1EFFB')}[vtype] %}
+<style>
+  .tally .t-content { background: {{ tint[1] }}; }
+  .tally .v-type { background: {{ tint[0] }}; }
+  .tally .v-foot textarea { background: #fff; }
+</style>
+{% endblock %}
+
 {% block body %}
 <div class="v-head">
   <div><span class="v-type">{{ vtype }}</span><span class="v-no" id="v-no"></span></div>
@@ -19,13 +29,20 @@
 
 {% block bar %}
   <span><b>Esc</b>: Quit</span><span><b>Ctrl+A</b>: Accept</span><span><b>F2</b>: Date</span>
-  {% if alter %}<span><b>Alt+X</b>: Cancel voucher</span>{% elif v.urls.toggle %}<span><b>Ctrl+H</b>: Change mode</span>{% endif %}
+  {% if v.urls.newLedger %}<span><b>Alt+C</b>: New ledger</span>{% endif %}
+  {% if alter %}<span><b>Alt+X</b>: Cancel voucher</span><span><b>Alt+2</b>: Duplicate</span><span><b>Alt+D</b>: Delete</span>{% elif v.urls.toggle %}<span><b>Ctrl+H</b>: Change mode</span>{% endif %}
   <span><b>Alt+G</b>: Go To</span>
 {% endblock %}
 
 {% block side %}
+  <a href="#" id="side-date"><b>F2</b>: Date</a>
+  <div class="gap"></div>
   {% for key, name in {'F4': 'Contra', 'F5': 'Payment', 'F6': 'Receipt', 'F7': 'Journal'}.items() %}
-    <a href="{{ url_for('tally.voucher_new', vslug=name|lower) }}"{% if name == vtype %} style="font-weight:700"{% endif %}><b>{{ key }}</b>: {{ name }}</a>
+    <a href="{{ url_for('tally.voucher_new', vslug=name|lower) }}"{% if name == vtype %} style="font-weight:700;background:var(--accent-soft,#EDF3FF)"{% endif %}><b>{{ key }}</b>: {{ name }}</a>
+  {% endfor %}
+  {# config['keys'] likhna zaroori hai: config.keys Python ka dict method ban jata hai #}
+  {% for key, name in {'F8': 'Sales', 'F9': 'Purchase'}.items() %}
+    {% if config['keys'].get(key) %}<a href="{{ config['keys'][key] }}"><b>{{ key }}</b>: {{ name }}</a>{% endif %}
   {% endfor %}
   <div class="gap"></div>
   {% if v.urls.toggle %}<a href="{{ v.urls.toggle }}"><b>Ctrl+H</b>: Change mode</a>{% endif %}

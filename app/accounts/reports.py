@@ -4,10 +4,10 @@
 # Sab ka mool niyam: har voucher balanced hai, isliye Trial Balance me Dr = Cr aur Balance Sheet me Assets = Liabilities + Equity + Profit hamesha milta hai.
 from sqlalchemy import func
 
+from app.accounts.party import is_party_group
 from app.extensions import db
 from app.models import ChartOfAccountsGroup, FGMovement, Ledger, StockMovement, Voucher, VoucherEntry, entry_cents
 
-PARTY_GROUPS = ("Sundry Debtors", "Sundry Creditors")
 DIRECT_GROUPS = ("Purchase Accounts", "Direct Expenses")       # P&L me gross profit tak
 
 
@@ -53,7 +53,7 @@ def trial_balance(as_on):
         dr = sum(v for _l, v in rows if v > 0)
         cr = -sum(v for _l, v in rows if v < 0)
         # Party group me ledger bahut ho sakte hain — sirf group ka jod dikhate hain
-        is_party = group.name in PARTY_GROUPS
+        is_party = is_party_group(group)
         net = dr - cr
         if is_party:
             groups.append({"group": group, "party": True, "count": len(rows), "ledgers": [], "dr": max(net, 0), "cr": max(-net, 0)})
@@ -108,9 +108,9 @@ def balance_sheet(as_on):
             continue
         net = sum(v for _l, v in rows)             # Dr - Cr
         if group.classification == "ASSET":
-            assets.append({"group": group, "amount": net, "count": len(rows), "ledgers": [] if group.name in PARTY_GROUPS else [(l, v) for l, v in rows]})
+            assets.append({"group": group, "amount": net, "count": len(rows), "ledgers": [] if is_party_group(group) else [(l, v) for l, v in rows]})
         else:
-            liabilities.append({"group": group, "amount": -net, "count": len(rows), "ledgers": [] if group.name in PARTY_GROUPS else [(l, -v) for l, v in rows]})
+            liabilities.append({"group": group, "amount": -net, "count": len(rows), "ledgers": [] if is_party_group(group) else [(l, -v) for l, v in rows]})
     # Ab tak ka poora profit (sab saal) — warna Assets = Liabilities nahi milta
     pl = profit_loss(None, as_on)
     liab_total = sum(r["amount"] for r in liabilities) + pl["net"]
@@ -120,7 +120,7 @@ def balance_sheet(as_on):
 
 
 def day_book(date_from, date_to, limit=500):
-    query = Voucher.query.filter(Voucher.voucher_date >= date_from, Voucher.voucher_date <= date_to)
+    query = Voucher.query.filter(Voucher.voucher_date >= date_from, Voucher.voucher_date <= date_to, Voucher.status != "Deleted")
     total = query.count()
     return query.order_by(Voucher.voucher_date, Voucher.id).limit(limit).all(), total
 

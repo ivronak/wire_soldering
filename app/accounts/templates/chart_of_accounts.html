@@ -29,7 +29,7 @@
         <tr class="border-t border-slate-200 bg-slate-50">
           <td class="px-4 py-2 font-semibold text-ink" style="padding-left: {{ 16 + r.depth * 22 }}px">
             {{ r.group.name }}
-            {% if r.is_party %}<span class="font-normal text-ink-faint"> · {{ r.ledger_count }} ledger{{ '' if r.ledger_count == 1 else 's' }} (one per {{ 'customer' if r.group.name == 'Sundry Debtors' else 'vendor' }})</span>{% endif %}
+            {% if r.is_party %}<span class="font-normal text-ink-faint"> · {{ r.ledger_count }} ledger{{ '' if r.ledger_count == 1 else 's' }} (one per {{ r.party_kind }})</span>{% endif %}
           </td>
           <td class="px-4 py-2 text-ink-faint">{{ r.group.classification|capitalize }}</td>
           <td class="px-4 py-2"></td>

@@ -1,13 +1,15 @@
 {% extends "tally_base.html" %}
-{# Ledger Creation / Alteration / Display. Create + Alter ek hi form (Enter = agla field, last par Accept ?, Ctrl+A = Accept). Display me sab read-only. #}
+{# Ledger Creation / Alteration / Display. Create + Alter ek hi form (Enter = agla field, last par Accept ?, Ctrl+A = Accept). Display me sab read-only.
+   "Under" me Sundry Creditors / Debtors (ya unka sub-group) chunne par party wale khaane khulte hain, asli TallyPrime ke kram me.
+   .party-only = sirf vendor / customer ke liye; chhupe khaano par Enter apne aap aage nikal jata hai (tally.js). #}
 {% set editable = mode != 'display' and not (locked and not opening_only) %}
 {% block title %}Ledger {{ {'create': 'Creation', 'alter': 'Alteration', 'display': 'Display'}[mode] }}{% endblock %}
 {% block win_title %}Ledger {{ {'create': 'Creation', 'alter': 'Alteration', 'display': 'Display'}[mode] }}{% endblock %}
 {% block win_close %}{{ back }}{% endblock %}
 
-{% macro field(label, name, value='', lookup=None, req=False, num=False, id=None, ro=False) -%}
+{% macro field(label, name, value='', lookup=None, req=False, num=False, id=None, ro=False, max=None) -%}
   <div class="row"><label>{{ label }}</label><span class="col">:</span>
-    <input class="fld{{ ' num' if num else '' }}" type="text" autocomplete="off" value="{{ value }}"
+    <input class="fld{{ ' num' if num else '' }}" type="text" autocomplete="off" value="{{ value if value is not none else '' }}"{% if max %} maxlength="{{ max }}"{% endif %}
       {% if ro %}readonly tabindex="-1"{% else %}data-f="{{ name }}" data-label="{{ label }}"{% if lookup %} data-lookup="{{ lookup }}"{% endif %}{% if req %} data-req{% endif %}{% if num %} data-num{% endif %}{% if id is not none %} data-id="{{ id }}"{% endif %}{% endif %} />
   </div>
 {%- endmacro %}
@@ -16,28 +18,68 @@
 <div class="frm">
   <div class="heading">{{ 'Ledger Creation' if mode == 'create' else ('Ledger Alteration' if mode == 'alter' else 'Ledger Display') }}</div>
   {% set name_ro = not editable or opening_only %}
-  {{ field('Name', 'name', ledger.name if ledger else '', req=True, ro=name_ro) }}
+  {% set show_party = '' if party else ' style="display:none"' %}
+  {% set bill = ledger.bill_by_bill if ledger else True %}
+  {% set has_bank = record and (record.bank_account or record.bank_ifsc or record.bank_name) %}
+  {{ field('Name', 'name', ledger.name if ledger else '', req=True, ro=name_ro, max=100) }}
   {{ field('Under', 'group_id', ledger.group.name if ledger else '', lookup='groups', req=True, id=ledger.group_id if ledger else None, ro=name_ro) }}
+
+  <div class="party-only"{{ show_party|safe }}>
+    {{ field('Maintain balances bill-by-bill', 'bill_by_bill', 'Yes' if bill else 'No', lookup='yesno', id='yes' if bill else 'no', ro=not editable) }}
+    <div class="bill-only"{% if not bill %} style="display:none"{% endif %}>
+      {{ field('Default credit period (days)', 'credit_days', ledger.credit_days if ledger else '', ro=not editable, max=3) }}
+    </div>
+    <div class="sub">Mailing Details</div>
+    {{ field('Mailing name', 'mailing_name', ledger.mailing_name if ledger else '', ro=not editable, max=100) }}
+    {{ field('Address', 'address', record.address if record else '', ro=not editable, max=255) }}
+    {{ field('State', 'state_id', record.state.name if record and record.state else '', lookup='states', req=party is not none, id=record.state_id if record else None, ro=not editable) }}
+    {{ field('Country', 'country', (ledger.country if ledger else None) or 'India', ro=not editable, max=60) }}
+    {{ field('Pincode', 'pincode', ledger.pincode if ledger else '', ro=not editable, max=10) }}
+    <div class="sub">Contact Details</div>
+    {{ field('Contact name', 'contact_person', record.contact_person if record else '', ro=not editable, max=100) }}
+    {{ field('Phone', 'phone', ledger.phone if ledger else '', ro=not editable, max=20) }}
+    {{ field('Mobile', 'mobile', record.mobile if record else '', ro=not editable, max=15) }}
+    {{ field('E-mail', 'email', record.email if record else '', ro=not editable, max=100) }}
+    <div class="sub">Banking Details</div>
+    {{ field('Provide bank details', 'has_bank', 'Yes' if has_bank else 'No', lookup='yesno', id='yes' if has_bank else 'no', ro=not editable) }}
+    <div class="bank-only"{% if not has_bank %} style="display:none"{% endif %}>
+      {{ field('A/c No.', 'bank_account', record.bank_account if record else '', ro=not editable, max=20) }}
+      {{ field('IFS Code', 'bank_ifsc', record.bank_ifsc if record else '', ro=not editable, max=11) }}
+      {{ field('Bank name', 'bank_name', record.bank_name if record else '', ro=not editable, max=100) }}
+    </div>
+  </div>
+
+  <div class="sub">Tax Registration Details</div>
+  <div class="party-only"{{ show_party|safe }}>
+    {% set reg = (ledger.gst_reg_type if ledger else None) or 'Regular' %}
+    {{ field('PAN / IT No.', 'pan', record.pan if record else '', ro=not editable, max=10) }}
+    {{ field('Registration type', 'gst_reg_type', reg, lookup='regtypes', id=reg, ro=not editable) }}
+  </div>
+  {{ field('GSTIN / UIN', 'gstin', (ledger.gstin or '') if ledger else '', ro=name_ro, max=15) }}
+  <div class="party-only"{{ show_party|safe }}>
+    {% set pos = (ledger.place_of_supply if ledger else None) %}
+    {{ field('Place of supply', 'place_of_supply', pos or 'Same as State', lookup='places', id=pos or '', ro=not editable) }}
+  </div>
+
   <div class="sub">Opening Balance</div>
   {% set oamt = '%.2f' % ledger.opening_balance if ledger else '' %}
   {{ field('Opening balance', 'opening_amount', oamt, num=True, ro=not editable) }}
   {{ field('Dr / Cr', 'opening_side', ledger.opening_balance_type if ledger else 'Dr', lookup='sides', req=True, id=(ledger.opening_balance_type if ledger else 'Dr'), ro=not editable) }}
-  <div class="sub">Statutory</div>
-  {{ field('GSTIN', 'gstin', (ledger.gstin or '') if ledger else '', ro=name_ro) }}
+
   {% if mode != 'create' %}
     <div class="sub">Status</div>
     <div class="row"><label>Closing balance</label><span class="col">:</span><span><b>{{ balance }}</b></span></div>
     <div class="row"><label>Active</label><span class="col">:</span><span>{{ 'Yes' if ledger.is_active else 'No (deactivated)' }}{% if ledger.is_system %} <span class="badge">system ledger</span>{% endif %}</span></div>
+    {% if record %}<div class="row"><label>{{ 'Vendor' if party == 'vendor' else 'Customer' }} code</label><span class="col">:</span><span>{{ record.code }}</span></div>{% endif %}
   {% endif %}
-  {% if party %}<div class="note">This is a customer / vendor ledger. It is created and altered from the Customers and Vendors masters, so it is read-only here.</div>
-  {% elif locked and mode == 'alter' and opening_only %}<div class="note">System ledger: the name and group are fixed because auto-posting depends on them. You can only change the opening balance.</div>
+  {% if locked and mode == 'alter' and opening_only %}<div class="note">System ledger: the name and group are fixed because auto-posting depends on them. You can only change the opening balance.</div>
   {% elif locked and mode == 'alter' %}<div class="note">System ledger: it is used by auto-posting and cannot be altered.</div>
   {% elif mode == 'alter' %}<div class="note">Changing the opening balance posts the difference as a new Opening voucher. The old one is never edited.</div>{% endif %}
 </div>
 {% endblock %}
 
 {% block bar %}
-  <span><b>Esc</b>: Back</span><span><b>Alt+G</b>: Go To</span>
+  <span><b>Esc</b>: Back</span>{% if not config.popup %}<span><b>Alt+G</b>: Go To</span>{% endif %}
   {% if editable %}<span><b>Ctrl+A</b>: Accept</span>{% endif %}
   {% if mode == 'alter' and not locked %}<span><b>Alt+D</b>: {{ 'Deactivate' if ledger.is_active else 'Reactivate' }}</span>{% endif %}
   {% if mode == 'display' %}{% if can_do('tally.ledger_alter', 'GET') %}<a href="{{ url_for('tally.ledger_alter', ledger_id=ledger.id) }}"><b>Alt+E</b>: Alter</a>{% endif %}
@@ -50,20 +92,48 @@
   {% if editable %}
   var NATURE_SIDE = { ASSET: "Dr", EXPENSE: "Dr", LIABILITY: "Cr", EQUITY: "Cr", INCOME: "Cr" };
   var GROUPS = {{ groups|tojson }};
+  var STATES = {{ states|tojson }};
+  var PLACES = [{ id: "", label: "Same as State" }].concat(STATES.map(function (s) { return { id: s.label, label: s.label }; }));
+  function box(name) { return document.querySelector('[data-f="' + name + '"]'); }
+  function show(selector, on) { document.querySelectorAll(selector).forEach(function (el) { el.style.display = on ? "" : "none"; }); }
+  // Group party ka ho to party wale khaane dikhao (server bhi yahi niyam lagata hai)
+  function syncParty() {
+    var under = box("group_id");
+    if (!under) return;
+    var found = GROUPS.filter(function (g) { return String(g.id) === under.dataset.id; })[0];
+    var party = !!(found && found.party);
+    show(".party-only", party);
+    var state = box("state_id");
+    if (state) { if (party) state.setAttribute("data-req", ""); else state.removeAttribute("data-req"); }
+  }
   Tally.form({
-    lookups: { groups: GROUPS, sides: [{ id: "Dr", label: "Dr" }, { id: "Cr", label: "Cr" }] },
-    titles: { groups: "List of Groups", sides: "Dr / Cr" },
+    lookups: { groups: GROUPS, states: STATES, places: PLACES, regtypes: {{ reg_types|tojson }},
+               yesno: [{ id: "yes", label: "Yes" }, { id: "no", label: "No" }], sides: [{ id: "Dr", label: "Dr" }, { id: "Cr", label: "Cr" }] },
+    titles: { groups: "List of Groups", states: "List of States", places: "Place of Supply", regtypes: "Registration Type", yesno: "Yes / No", sides: "Dr / Cr" },
     onPick: function (name, it) {
-      // Naya ledger: group ki nature se Dr / Cr ka default (asset / expense = Dr, baaki Cr)
-      if (name === "group_id" && MODE === "create") {
-        var side = document.querySelector('[data-f="opening_side"]');
-        if (side && it.nature) { side.value = NATURE_SIDE[it.nature] || "Dr"; side.dataset.id = side.value; }
+      if (name === "group_id") {
+        syncParty();
+        // Naya ledger: group ki nature se Dr / Cr ka default (asset / expense = Dr, baaki Cr)
+        var side = box("opening_side");
+        if (MODE === "create" && side && it.nature) { side.value = NATURE_SIDE[it.nature] || "Dr"; side.dataset.id = side.value; }
       }
+      if (name === "bill_by_bill") show(".bill-only", it.id === "yes");
+      if (name === "has_bank") show(".bank-only", it.id === "yes");
     },
     save: function (body) {
       return fetch({{ (url_for('tally.ledger_create') if mode == 'create' else url_for('tally.ledger_update', ledger_id=ledger.id))|tojson }}, { method: "POST", body: body });
     }
   });
+  // Tally jaisa: Mailing name apne aap party ke naam se bharta hai (jab tak aap use khud na badlo)
+  (function () {
+    var name = box("name"), mailing = box("mailing_name");
+    if (!name || !mailing) return;
+    var last = name.value;
+    name.addEventListener("blur", function () {
+      if (!mailing.value || mailing.value === last) mailing.value = name.value.trim();
+      last = name.value.trim();
+    });
+  })();
   {% endif %}
   {% if mode == 'alter' and not locked %}
   Tally.keys["alt+d"] = function () {

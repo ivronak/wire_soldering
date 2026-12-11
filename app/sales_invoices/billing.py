@@ -58,10 +58,14 @@ def next_invoice_no(invoice_date):
 
 
 def due_date_for(quotation, invoice_date):
-    # Due date = invoice date + payment terms ke credit days (quotation ke terms, na ho to customer ke). Days set nahi to invoice date par hi due
-    terms = quotation.payment_terms or (quotation.customer.payment_terms if quotation.customer else None)
-    days = terms.days if terms is not None and terms.days is not None else 0
-    return invoice_date + timedelta(days=days)
+    # Due date = invoice date + credit days: quotation ke payment terms, na ho to customer ke, wo bhi na ho to Tally ledger ka "Default credit period".
+    # Kahin set nahi to invoice date par hi due
+    customer = quotation.customer
+    terms = quotation.payment_terms or (customer.payment_terms if customer else None)
+    days = terms.days if terms is not None and terms.days is not None else None
+    if days is None and customer is not None and customer.ledger is not None:
+        days = customer.ledger.credit_days
+    return invoice_date + timedelta(days=days or 0)
 
 
 def _post(invoice):

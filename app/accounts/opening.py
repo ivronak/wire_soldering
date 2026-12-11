@@ -6,8 +6,9 @@
 # Flow doc: accounts_flow_2026_11_25.md §7.
 from datetime import date
 
+from app.accounts.party import party_group_ids
 from app.accounts.posting import paise, post_voucher, system_ledger
-from app.models import ChartOfAccountsGroup, Ledger, VoucherEntry
+from app.models import Ledger, VoucherEntry
 
 SOURCE = "ledger_opening"
 
@@ -27,6 +28,6 @@ def post_opening(ledger, signed_amount, voucher_date=None, created_by_id=None, n
 
 def party_ledgers():
     # Customer / Vendor ke apne ledger = Sundry Debtors / Sundry Creditors group me (A3 ke baad bank ledger bhi system_key ke bina bante hain, wo party nahi)
-    return (Ledger.query.join(ChartOfAccountsGroup, Ledger.group_id == ChartOfAccountsGroup.id)
-            .filter(Ledger.is_system == False, Ledger.system_key.is_(None), ChartOfAccountsGroup.name.in_(("Sundry Debtors", "Sundry Creditors")))   # noqa: E712
+    # Sub-group (jaise Sundry Creditors > Transport) ke ledger bhi party hain
+    return (Ledger.query.filter(Ledger.is_system == False, Ledger.system_key.is_(None), Ledger.group_id.in_(party_group_ids()))   # noqa: E712
             .order_by(Ledger.id).all())

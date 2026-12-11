@@ -1,16 +1,18 @@
 # Accounts T3: Tally-style Masters screens — Create / Alter / Display for Ledger aur Group, Chart of Accounts list, Voucher Types.
 # Logic app/accounts/masters.py me; yahan sirf screens + JSON save. Permission: Display = chart_of_accounts View, Create / Alter = chart_of_accounts Edit (guard_map OVERRIDES).
 # Create / Alter form fetch se JSON POST karta hai (galti par Tally jaisa message box, page reload nahi).
-from flask import jsonify, redirect, render_template, request, url_for
+from flask import abort, jsonify, redirect, render_template, request, url_for
 from sqlalchemy import func
 
 from app.accounts import masters as M
+from app.accounts import party as P
 from app.accounts.fy import current_fy
 from app.accounts.posting import VOUCHER_TYPES
 from app.accounts.statement import dr_cr_text
+from app.auth import registry as R
 from app.auth import service as auth_service
 from app.extensions import db
-from app.models import ChartOfAccountsGroup, Ledger, Voucher
+from app.models import ChartOfAccountsGroup, Ledger, State, Voucher
 from app.tally.routes import shell_config, tally_bp
 
 
@@ -23,7 +25,14 @@ def _balance_text(ledger):
 
 
 def _group_items(groups):
-    return [{"id": g.id, "label": g.name, "right": M.NATURE_LABEL.get(g.classification, ""), "nature": g.classification} for g in groups]
+    return [{"id": g.id, "label": g.name, "right": M.NATURE_LABEL.get(g.classification, ""), "nature": g.classification, "party": P.party_kind(g) or ""} for g in groups]
+
+
+def _party_denied(kind):
+    # Tally se vendor / customer banana / badalna = us master ko badalna, isliye uska Edit haq bhi chahiye (sirf Chart of accounts kaafi nahi)
+    if kind and not auth_service.user_can(auth_service.current(), P.PARTY_PERMISSION[kind], R.LEVEL_EDIT):
+        return _json_error("You need Edit access to %ss to create or change a %s ledger. Ask your admin." % (P.PARTY_LABEL[kind], kind), 403)
+    return None
 
 
 def _menu(title, items, back):
@@ -60,7 +69,7 @@ def _pick(kind, mode):
                   "url": url_for("tally.ledger_alter" if mode == "alter" else "tally.ledger_view", ledger_id=l.id)} for l in rows]
         title = "List of Ledgers"
     else:
-        rows = ChartOfAccountsGroup.query.order_by(ChartOfAccountsGroup.name).all()
+        rows = M.live_groups().order_by(ChartOfAccountsGroup.name).all()
         items = [{"id": g.id, "label": g.name, "right": M.NATURE_LABEL.get(g.classification, ""),
                   "url": url_for("tally.group_alter" if mode == "alter" else "tally.group_view", group_id=g.id)} for g in rows]
         title = "List of Groups"
@@ -89,10 +98,19 @@ def _ledger_form(mode, ledger=None):
     groups = M.ledger_pickable_groups()
     back = {"create": url_for("tally.create_menu"), "alter": url_for("tally.pick_alter", kind="ledger"),
             "display": url_for("tally.pick_display", kind="ledger")}[mode]
-    locked = ledger is not None and (ledger.is_system or M.is_party_ledger(ledger))
-    return render_template("tally_ledger.html", mode=mode, ledger=ledger, groups=_group_items(groups), back=back, config=shell_config(back=back),
+    locked = ledger is not None and ledger.is_system
+    kind, record = P.record_of(ledger) if ledger is not None else (None, None)
+    if ledger is not None:
+        kind = P.party_kind(ledger.group)
+    states = State.query.filter(State.is_deleted == False, State.is_active == True).order_by(State.name).all()      # noqa: E712
+    config = shell_config(back=back)
+    if mode == "create" and request.args.get("popup"):          # voucher ke andar Alt+C: upar ki bar aur F-keys nahi
+        config = dict(config, popup=True, keys={})
+    return render_template("tally_ledger.html", mode=mode, ledger=ledger, groups=_group_items(groups), back=back, config=config,
                            balance=_balance_text(ledger) if ledger is not None else None, locked=locked,
-                           party=ledger is not None and M.is_party_ledger(ledger),
+                           party=kind, record=record,
+                           states=[{"id": s.id, "label": s.name, "right": ""} for s in states],
+                           reg_types=[{"id": t, "label": t, "right": ""} for t in P.GST_REG_TYPES],
                            opening_only=ledger is not None and ledger.is_system and ledger.system_key in M.OPENING_EDITABLE_SYSTEM_KEYS,
                            group_path=M.group_path(ledger.group) if ledger is not None else "")
 
@@ -119,27 +137,43 @@ def _opening_args():
 @tally_bp.route("/tally/ledger/new", methods=["POST"])
 def ledger_create():
     amount, side = _opening_args()
+    group_id = request.form.get("group_id", type=int)
+    group = db.session.get(ChartOfAccountsGroup, group_id) if group_id else None
+    kind = P.party_kind(group)
+    denied = _party_denied(kind)
+    if denied:
+        return denied
     try:
-        ledger = M.create_ledger(request.form.get("name"), request.form.get("group_id", type=int), amount, side, gstin=request.form.get("gstin"),
-                                 created_by_id=auth_service.actor_id())
+        ledger = M.create_ledger(request.form.get("name"), group_id, amount, side, gstin=request.form.get("gstin"),
+                                 created_by_id=auth_service.actor_id(), details=P.read_details(request.form) if kind else None)
         auth_service.audit("ledger.create", "ledger", ledger.id, {"name": ledger.name, "group": ledger.group.name, "opening": "%s %s" % (amount or 0, side)})
         db.session.commit()
-    except M.MasterError as error:
+    except (M.MasterError, P.PartyError) as error:
         db.session.rollback()
         return _json_error(str(error))
-    return jsonify(success=True, message='Ledger "%s" created.' % ledger.name, redirect=url_for("tally.ledger_new"))
+    message = 'Ledger "%s" created.' % ledger.name
+    if kind:
+        message = 'Ledger "%s" created. It is also in the %ss list.' % (ledger.name, P.PARTY_LABEL[kind])
+    from app.tally.vouchers import _ledger_items            # Alt+C popup ko naya ledger usi shakal me chahiye jaisa voucher screen ki list me
+    item = next((i for i in _ledger_items() if i["id"] == ledger.id), None)
+    return jsonify(success=True, message=message, redirect=url_for("tally.ledger_new"), ledger=item)
 
 
 @tally_bp.route("/tally/ledger/<int:ledger_id>/alter", methods=["POST"])
 def ledger_update(ledger_id):
     ledger = db.get_or_404(Ledger, ledger_id)
     amount, side = _opening_args()
+    kind = P.party_kind(ledger.group)
+    denied = _party_denied(kind)
+    if denied:
+        return denied
     try:
         changes = M.alter_ledger(ledger, request.form.get("name") if not ledger.is_system else None, request.form.get("group_id", type=int) if not ledger.is_system else None,
-                                 amount, side, gstin=request.form.get("gstin"), created_by_id=auth_service.actor_id())
+                                 amount, side, gstin=request.form.get("gstin"), created_by_id=auth_service.actor_id(),
+                                 details=P.read_details(request.form) if kind else None)
         auth_service.audit("ledger.alter", "ledger", ledger.id, {"changes": changes})
         db.session.commit()
-    except M.MasterError as error:
+    except (M.MasterError, P.PartyError) as error:
         db.session.rollback()
         return _json_error(str(error))
     return jsonify(success=True, message='Ledger "%s" altered.' % ledger.name, redirect=url_for("tally.pick_alter", kind="ledger"))
@@ -149,6 +183,9 @@ def ledger_update(ledger_id):
 def ledger_toggle(ledger_id):
     # Tally ka "Delete" yahan Deactivate / Reactivate (data kabhi hat-ta nahi)
     ledger = db.get_or_404(Ledger, ledger_id)
+    denied = _party_denied(P.party_kind(ledger.group))
+    if denied:
+        return denied
     try:
         if ledger.is_active:
             M.deactivate_ledger(ledger)
@@ -166,7 +203,9 @@ def ledger_toggle(ledger_id):
 # ---------------- Group ----------------
 
 def _group_form(mode, group=None):
-    parents = ChartOfAccountsGroup.query.order_by(ChartOfAccountsGroup.name).all()
+    if group is not None and group.is_deleted:
+        abort(404)
+    parents = M.live_groups().order_by(ChartOfAccountsGroup.name).all()
     if group is not None:
         blocked = {group.id} | {d.id for d in M.descendants(group)}       # khud ya apne sub-group ke andar nahi
         parents = [p for p in parents if p.id not in blocked]
@@ -220,11 +259,26 @@ def group_update(group_id):
     return jsonify(success=True, message='Group "%s" altered.' % group.name, redirect=url_for("tally.pick_alter", kind="group"))
 
 
+@tally_bp.route("/tally/group/<int:group_id>/delete", methods=["POST"])
+def group_delete(group_id):
+    group = db.get_or_404(ChartOfAccountsGroup, group_id)
+    try:
+        if group.is_deleted:
+            raise M.MasterError("This group is already deleted.")
+        M.delete_group(group)
+        auth_service.audit("group.delete", "group", group.id, {"name": group.name})
+        db.session.commit()
+    except M.MasterError as error:
+        db.session.rollback()
+        return _json_error(str(error))
+    return jsonify(success=True, message='Group "%s" deleted.' % group.name, redirect=url_for("tally.pick_alter", kind="group"))
+
+
 # ---------------- Chart of Accounts + Voucher Types ----------------
 
 @tally_bp.route("/tally/chart")
 def chart():
-    groups = ChartOfAccountsGroup.query.order_by(ChartOfAccountsGroup.id).all()
+    groups = M.live_groups().order_by(ChartOfAccountsGroup.id).all()
     by_parent = {}
     for group in groups:
         by_parent.setdefault(group.parent_id, []).append(group)
@@ -249,7 +303,7 @@ def chart():
 @tally_bp.route("/tally/voucher_types")
 def voucher_types():
     fy = current_fy()
-    counts = dict(db.session.query(Voucher.voucher_type, func.count(Voucher.id)).filter(Voucher.fy == fy).group_by(Voucher.voucher_type).all())
+    counts = dict(db.session.query(Voucher.voucher_type, func.count(Voucher.id)).filter(Voucher.fy == fy, Voucher.status != "Deleted").group_by(Voucher.voucher_type).all())
     last = dict(db.session.query(Voucher.voucher_type, func.max(Voucher.seq)).filter(Voucher.fy == fy).group_by(Voucher.voucher_type).all())
     rows = [{"name": name, "prefix": prefix, "count": counts.get(name, 0), "last": last.get(name) or 0} for name, prefix in VOUCHER_TYPES.items()]
     back = url_for("tally.display_menu")

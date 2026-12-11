@@ -52,22 +52,23 @@
     dirty = true;
   }
 
+  function sideText(side) { return side === "Dr" ? "By" : "To"; }      // Tally: Debit line "By", Credit line "To" (data me Dr / Cr hi rehta hai)
+
   function addRow(init, noFocus) {
     var r = { l: init.l || null, amt: init.amt || "", side: init.side || (single ? V.particularsSide : "Dr"), refs: init.refs || [] };
     var tr = document.createElement("tr"); r.el = tr;
     var name = r.l ? r.l.label.replace(/"/g, "&quot;") : "";
     tr.innerHTML = single
       ? '<td><input class="t-in bold lg" autocomplete="off" size="30" value="' + name + '"><div class="v-sub cb"></div></td><td class="n"><input class="t-in num am" value="' + (r.amt || "") + '"></td>'
-      : '<td><input class="t-in sd" size="3" value="' + r.side + '"></td><td><input class="t-in bold lg" autocomplete="off" size="30" value="' + name + '"><div class="v-sub cb"></div></td>' +
+      : '<td><input class="t-in sd" size="3" value="' + sideText(r.side) + '"></td><td><input class="t-in bold lg" autocomplete="off" size="30" value="' + name + '"><div class="v-sub cb"></div></td>' +
         '<td class="n"><input class="t-in num am dr" value="' + (r.side === "Dr" ? (r.amt || "") : "") + '"></td><td class="n"><input class="t-in num am cr" value="' + (r.side === "Cr" ? (r.amt || "") : "") + '"></td>';
     $("#rows").appendChild(tr); rows.push(r);
     var lg = $(".lg", tr), sd = $(".sd", tr), ams = Array.prototype.slice.call(tr.querySelectorAll(".am"));
     function amountEl() { return single ? ams[0] : (r.side === "Dr" ? ams[0] : ams[1]); }
     function showBal() { $(".cb", tr).innerHTML = r.l ? "Cur Bal: " + r.l.bal : ""; }
     showBal();
-    T.bindLookup(lg, "List of Ledger Accounts", ledgerFilter(r), function (it) {
-      r.l = it.data; lg.value = it.data.label; showBal(); dirty = true; amountEl().focus();
-    });
+    r.pick = function (l) { r.l = l; lg.value = l.label; showBal(); dirty = true; amountEl().focus(); };
+    T.bindLookup(lg, "List of Ledger Accounts", ledgerFilter(r), function (it) { r.pick(it.data); });
     lg.addEventListener("input", function () { r.l = null; r.refs = []; showBal(); dirty = true; });
     lg.addEventListener("keydown", function (e) {
       // Khaali ledger par Enter (pehli row ke baad) = particulars khatam, narration par
@@ -84,6 +85,7 @@
         e.preventDefault(); e.stopPropagation();
         r.amt = am.value; totals();
         if (cents(r.amt) <= 0) { T.message("Error", "Amount cannot be zero."); return; }
+        am.value = r.amt = (cents(r.amt) / 100).toFixed(2);       // Tally jaisa: 10 likho to 10.00 dikhe
         askBills(r, function () {
           var last = rows.indexOf(r) === rows.length - 1;
           if (!last) { $(".lg", rows[rows.indexOf(r) + 1].el).focus(); return; }
@@ -97,8 +99,8 @@
     if (sd) {
       sd.addEventListener("keydown", function (e) {
         var k = e.key.toLowerCase();
-        if (k === "d" || k === "c") {
-          e.preventDefault(); r.side = k === "d" ? "Dr" : "Cr"; sd.value = r.side; ams.forEach(function (a) { a.value = ""; }); r.amt = ""; dirty = true; totals();
+        if (k === "d" || k === "b" || k === "c" || k === "t") {         // B / D = By (Debit), T / C = To (Credit)
+          e.preventDefault(); r.side = (k === "d" || k === "b") ? "Dr" : "Cr"; sd.value = sideText(r.side);ams.forEach(function (a) { a.value = ""; }); r.amt = ""; dirty = true; totals();
         } else if (k === "enter") { e.preventDefault(); e.stopPropagation(); lg.focus(); }
       });
     }
@@ -247,8 +249,8 @@
     accEl.addEventListener("input", function () { account = null; $("#accbal").textContent = ""; dirty = true; });
     accEl.addEventListener("keydown", function (e) { if (e.key === "Escape" && !document.querySelector(".lookup.open")) { e.preventDefault(); e.stopPropagation(); quit(); } });
   }
-  // Alter: purani lines bharo
-  if (V.alter) {
+  // Alter ya Duplicate (Alt+2): purani lines bharo. Duplicate me V.alter khaali hota hai, isliye save naya voucher banata hai.
+  if (V.alter || V.copy) {
     if (single && V.account) setAccount(BY_ID[V.account]);
     var refsTaken = {};
     V.lines.forEach(function (ln) {
@@ -259,7 +261,7 @@
       }
       addRow({ l: BY_ID[ln.ledger] || { id: ln.ledger, label: "(inactive ledger)", bal: "" }, amt: ln.amount, side: ln.side, refs: refs }, true);
     });
-    dirty = false;
+    dirty = !!V.copy;      // duplicate abhi save nahi hua: Esc pehle poochega
     $("#narr").focus();
   } else if (single) {
     $("#acc").focus();
@@ -275,7 +277,44 @@
   T.keys["escape"] = quit;      // list band karne ke baad wala Esc bhi bhara hua data bina pooche na phenke
   T.keys["f2"] = function () { dateEl.focus(); };        // Tally: F2 = date badlo
   if (V.alter) T.keys["alt+x"] = cancelVoucher;
+  if (V.urls.duplicate) T.keys["alt+2"] = function () { location.href = V.urls.duplicate; };
+
+  /* ---------- Alt+C: entry chhode bina naya ledger (Tally jaisa) ----------
+     Ledger Creation screen isi page ke upar (iframe) khulti hai. Ban-te hi tally.js yahan message bhejta hai aur ledger usi khaane me bhar jata hai. */
+  var popup = null;
+  function openNewLedger() {
+    if (popup) return;
+    var el = document.activeElement, isAcc = !!el && el.id === "acc";
+    var row = rows.filter(function (r) { return $(".lg", r.el) === el; })[0];
+    if (!isAcc && !row) { T.message("Create ledger", "Place the cursor on a ledger field, then press Alt+C."); return; }
+    T.lookupClose();
+    var box = document.createElement("div"); box.className = "t-popup";
+    var frame = document.createElement("iframe"); frame.src = V.urls.newLedger; frame.title = "Ledger Creation";
+    frame.onload = function () {
+      frame.contentWindow.focus();
+      var name = frame.contentDocument.querySelector('[data-f="name"]');
+      if (name) name.focus();
+    };
+    box.appendChild(frame); document.body.appendChild(box);
+    popup = { box: box, field: el, row: row, isAcc: isAcc };
+  }
+  window.addEventListener("message", function (e) {
+    if (!popup || e.origin !== location.origin || !e.data || !e.data.tally) return;
+    var p = popup; popup = null; p.box.remove(); window.focus();
+    var l = e.data.ledger;
+    if (e.data.tally !== "ledger" || !l) { p.field.focus(); return; }        // Esc: kuch nahi bana
+    LEDGERS.push(l); BY_ID[l.id] = l;
+    LEDGERS.sort(function (a, b) { return a.label.localeCompare(b.label); });
+    var fits = p.isAcc ? l.cashbank : ledgerFilter(p.row)().some(function (i) { return i.id === l.id; });
+    if (!fits) { p.field.focus(); T.message("Ledger created", "\"" + l.label + "\" was created, but it cannot be used in this field."); return; }
+    if (p.isAcc) { setAccount(l); (rows[0] ? $(".lg", rows[0].el) : $(".lg", addRow({}).el)).focus(); }
+    else { p.row.refs = []; p.row.pick(l); }
+    T.toast(e.data.message);
+  });
+  if (V.urls.newLedger) T.keys["alt+c"] = openNewLedger;
+  if (V.urls["delete"]) T.keys["alt+d"] = function () { T.accept("Delete ?", function () { post(V.urls["delete"], new URLSearchParams()); }); };
   if (V.urls.toggle) T.keys["ctrl+h"] = function () { if (dirty) T.accept("Change mode? Entered data will be lost.", function () { location.href = V.urls.toggle; }); else location.href = V.urls.toggle; };
-  var sa = $("#side-accept"); if (sa) sa.addEventListener("click", function (e) { e.preventDefault(); accept(); });
+  var sdt = $("#side-date"); if (sdt) sdt.addEventListener("click", function (e) { e.preventDefault(); $("#v-date").focus(); $("#v-date").select(); });
+  var sa = $("#side-accept");if (sa) sa.addEventListener("click", function (e) { e.preventDefault(); accept(); });
   var sc = $("#side-cancel"); if (sc) sc.addEventListener("click", function (e) { e.preventDefault(); cancelVoucher(); });
 })();

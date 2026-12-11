@@ -157,6 +157,32 @@ def reverse_voucher(voucher, reason, voucher_date=None, created_by_id=None):
     return reversal
 
 
+def delete_voucher(voucher, by_id=None):
+    """Tally ka Delete: voucher har list aur hisaab se hat jaata hai. Hard delete nahi: voucher row (aur uska number) rehti hai status 'Deleted' ke saath,
+    aur uski lines edit log me JSON snapshot ban ke bachti hain. Cancel kiya hua voucher delete karne par uska ulta (reversal) voucher bhi saath jaata hai,
+    warna hisaab ek taraf se bigad jaata. Commit caller karta hai."""
+    if voucher.status == "Deleted":
+        raise VoucherError("This voucher is already deleted.")
+    session = db.session
+    root = voucher if voucher.reverses_voucher_id is None else session.get(Voucher, voucher.reverses_voucher_id)
+    targets = [root] + Voucher.query.filter(Voucher.reverses_voucher_id == root.id, Voucher.status != "Deleted").all()
+    session.info[ALTER_FLAG] = True
+    try:
+        for target in targets:
+            before = snapshot(target)
+            before["bill_refs"] = [{"ledger_id": r.ledger_id, "sales_invoice_id": r.sales_invoice_id, "purchase_invoice_id": r.purchase_invoice_id,
+                                    "amount": float(r.amount)} for r in target.bill_refs]
+            log_voucher(target, "Deleted", by_id=by_id, note="Deleted %s" % target.voucher_no, before=before)
+            for row in list(target.bill_refs) + list(target.entries):
+                session.delete(row)                       # bill-wise hatne se invoice / bill phir se "baaki" ho jaata hai
+            target.status = "Deleted"
+        session.flush()
+        for target in targets:
+            session.expire(target, ["entries", "bill_refs"])
+    finally:
+        session.info.pop(ALTER_FLAG, None)
+
+
 def ledger_balance(ledger):
     """Ledger ka balance sirf vouchers se, project ke sign rule me (Cr = plus, Dr = minus).
     Opening balance ab apna Opening voucher hai (opening.py), isliye Ledger.opening_balance field yahan alag se NAHI jodte (double count hoga)."""

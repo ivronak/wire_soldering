@@ -1,17 +1,17 @@
 # Accounts A6: hath se banaye voucher (Payment, Receipt, Journal, Contra) + unka reverse.
 # Auto-posting wale voucher (invoice, receipt...) yahan se reverse nahi hote — unka document cancel karo (A3 / A4 / A5).
 # Party ledger ka balance (Ledger.current_balance) ab seedha vouchers se nikalta hai (T1d), isliye yahan alag se kuch sync nahi karna padta.
-from app.accounts.posting import VoucherError, alter_voucher, post_voucher, reverse_voucher
+from app.accounts.party import is_party_group
+from app.accounts.posting import VoucherError, alter_voucher, delete_voucher, post_voucher, reverse_voucher
 from app.models import ChartOfAccountsGroup, Ledger
 
 MANUAL_TYPES = ("Payment", "Receipt", "Journal", "Contra")
 MANUAL_SOURCE = "manual"
-PARTY_GROUPS = ("Sundry Debtors", "Sundry Creditors")
 CASH_BANK_GROUPS = ("Cash-in-hand", "Bank Accounts")
 
 
 def is_party(ledger):
-    return ledger.group is not None and ledger.group.name in PARTY_GROUPS
+    return is_party_group(ledger.group)
 
 
 def is_cash_bank(ledger):
@@ -53,6 +53,12 @@ def reverse_manual(voucher, reason, voucher_date=None, created_by_id=None):
     if voucher.source_type != MANUAL_SOURCE:
         raise VoucherError("Only a manual voucher can be reversed here. Cancel the original document instead.")
     return reverse_voucher(voucher, reason, voucher_date=voucher_date, created_by_id=created_by_id)
+
+
+def delete_manual(voucher, by_id=None):
+    if voucher.source_type != MANUAL_SOURCE:
+        raise VoucherError("Only a manual voucher can be deleted here. Cancel the original document instead.")
+    delete_voucher(voucher, by_id=by_id)
 
 
 def pickable_ledgers():

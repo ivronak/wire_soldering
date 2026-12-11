@@ -159,6 +159,9 @@ def r_cashbook():
 def voucher_view(voucher_id):
     from app.accounts.vouchers import source_text
     v = db.get_or_404(Voucher, voucher_id)
+    if v.status == "Deleted":
+        from flask import abort
+        abort(404)
     today = today_ist()
     cancel_url = None
     if v.status == "Posted" and v.reverses_voucher_id is None:         # sales invoice / credit note ka cancel yahin se (document cancel, voucher ulta apne aap)

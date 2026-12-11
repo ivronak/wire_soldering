@@ -2,7 +2,7 @@
 # Posting logic app/accounts/manual.py + posting.py me. Auto-posting wale voucher yahan sirf dikhte hain.
 from datetime import datetime
 
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 
 from app.accounts.manual import MANUAL_TYPES, pickable_ledgers, post_manual, reverse_manual
 from app.accounts.posting import VOUCHER_TYPES, VoucherError
@@ -45,7 +45,7 @@ def vouchers_list():
     vtype = (request.args.get("type") or "").strip()
     date_from, date_to = _date_arg("from"), _date_arg("to")
     q = (request.args.get("q") or "").strip()
-    query = Voucher.query
+    query = Voucher.query.filter(Voucher.status != "Deleted")       # Tally me delete kiya voucher kahin nahi dikhta
     if vtype in VOUCHER_TYPES:
         query = query.filter(Voucher.voucher_type == vtype)
     if date_from:
@@ -63,6 +63,8 @@ def vouchers_list():
 @vouchers_bp.route("/vouchers/<int:voucher_id>")
 def voucher_view(voucher_id):
     voucher = db.get_or_404(Voucher, voucher_id)
+    if voucher.status == "Deleted":
+        abort(404)
     return render_template("voucher_view.html", active_nav="vouchers", v=voucher, source=source_text(voucher))
 
 

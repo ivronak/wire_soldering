@@ -152,7 +152,12 @@
     if (a2) a2.value = T.showDate(fromIso); b2.value = T.showDate(toIso);
     (a2 || b2).focus(); (a2 || b2).select();
   };
+  // Popup (voucher ke andar Alt+C): screen band karne ke liye upar wale page ko bata do
+  T.leave = function () {
+    if (cfg.popup) window.parent.postMessage({ tally: "close" }, location.origin); else location.href = cfg.back;
+  };
   T.goBack = function () {
+    if (cfg.popup) { T.leave(); return; }
     if (cfg.back === "history") {
       if (history.length > 1 && document.referrer && document.referrer.indexOf(location.host) > -1) history.back(); else location.href = cfg.gateway || "/tally";
     } else if (cfg.back) location.href = cfg.back;
@@ -204,7 +209,7 @@
       return;
     }
     if (LK.open && e.target === LK.input && lookupKey(e)) return;
-    if (e.altKey && (e.key === "g" || e.key === "G")) { e.preventDefault(); T.openGoTo(); return; }
+    if (e.altKey && (e.key === "g" || e.key === "G")) { e.preventDefault(); if (!cfg.popup) T.openGoTo(); return; }
     // Page ke apne shortcuts: T.keys["ctrl+a"] = fn, T.keys["alt+d"] = fn
     var combo = (e.ctrlKey ? "ctrl+" : "") + (e.altKey ? "alt+" : "") + (e.shiftKey ? "shift+" : "") + e.key.toLowerCase();
     if (T.keys[combo]) { e.preventDefault(); T.keys[combo](e); return; }
@@ -258,16 +263,22 @@
       });
       el.addEventListener("focus", function () { if (el.select) el.select(); });
     });
-    function next(i) { if (i + 1 < fields.length) fields[i + 1].focus(); else accept(); }
+    // Chhupa hua khaana (jaise bank detail "No" par) chhod kar agle dikhne wale par jao
+    function hidden(el) { return el.offsetParent === null; }
+    function next(i) {
+      var j = i + 1;
+      while (j < fields.length && hidden(fields[j])) j++;
+      if (j < fields.length) fields[j].focus(); else accept();
+    }
     function quit() {
-      if (dirty) T.accept("Quit without saving?", function () { location.href = cfg.back; }); else location.href = cfg.back;
+      if (dirty) T.accept("Quit without saving?", T.leave); else T.leave();
     }
     function collect() {
       var data = {};
       for (var i = 0; i < fields.length; i++) {
         var el = fields[i], name = el.getAttribute("data-f"), label = el.getAttribute("data-label") || name;
         var value = el.hasAttribute("data-lookup") ? (el.dataset.id === undefined ? "" : el.dataset.id) : el.value.trim();
-        if (el.hasAttribute("data-req") && value === "") {
+        if (el.hasAttribute("data-req") && value === "" && !hidden(el)) {
           T.message("Required", (el.hasAttribute("data-lookup") ? "Choose " + label + " from the list." : label + " is required."));
           el.focus(); return null;
         }
@@ -284,7 +295,8 @@
         opts.save(body).then(function (r) { return r.json().catch(function () { return { success: false, error: "Unexpected response from the server." }; }); })
           .then(function (res) {
             busy = false;
-            if (res.success) { dirty = false; location.href = res.redirect + (res.redirect.indexOf("?") > -1 ? "&" : "?") + "msg=" + encodeURIComponent(res.message); }
+            if (res.success && cfg.popup) { dirty = false; window.parent.postMessage({ tally: "ledger", ledger: res.ledger, message: res.message }, location.origin); }
+            else if (res.success) { dirty = false; location.href = res.redirect + (res.redirect.indexOf("?") > -1 ? "&" : "?") + "msg=" + encodeURIComponent(res.message); }
             else T.message("Error", res.error || "Could not save.");
           }).catch(function () { busy = false; T.message("Error", "Could not reach the server."); });
       });
@@ -304,6 +316,8 @@
   T.init = function (c) {
     cfg = Object.assign(cfg, c || {});
     var g = $("#t-goto"); if (g) g.addEventListener("click", T.openGoTo);
+    var x = $(".t-title .x");
+    if (x && cfg.popup) x.addEventListener("click", function (e) { e.preventDefault(); T.leave(); });
     T.showMsg();
     $$("[data-fkey]").forEach(function (el) { /* side panel ke links normal <a> hain */ });
   };

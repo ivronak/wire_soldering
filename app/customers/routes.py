@@ -3,6 +3,7 @@ from app.models import Customer, Ledger, ChartOfAccountsGroup, State, PaymentTer
 from app.extensions import db
 from app.validators import check_tax_ids
 from app.accounts.opening import post_opening
+from app.accounts.party import duplicate_error, name_taken
 from app.auth import service as auth_service
 
 customers_bp = Blueprint("customers", __name__, template_folder='templates')
@@ -73,6 +74,12 @@ def customers_add():
     tax_error = check_tax_ids(gstin, pan, bank_ifsc)
     if tax_error:
         flash(tax_error, "error")
+        return redirect(url_for('customers.customers_list'))
+
+    # Wahi naam, GSTIN ya mobile dobara nahi (Tally screen wala hi niyam)
+    duplicate = name_taken(name) or duplicate_error("customer", gstin, mobile)
+    if duplicate:
+        flash(duplicate, "error")
         return redirect(url_for('customers.customers_list'))
 
     # Step 1: "Sundry Debtors" group dhoondo — na mile to pehli baar bana do
@@ -171,6 +178,15 @@ def customers_edit(c_id):
         return redirect(url_for('customers.customers_list'))
 
     ledger = c.ledger
+
+    # Duplicate sirf badli hui value par, warna purane data wala customer edit hi na ho
+    duplicate = ((name_taken(name, ledger_id=ledger.id) if name.lower() != c.name.lower() else None)
+                 or duplicate_error("customer", gstin if gstin != (c.gstin or "") else None, mobile if mobile != (c.mobile or "") else None, exclude_id=c.id))
+    if duplicate:
+        flash(duplicate, "error")
+        return redirect(url_for('customers.customers_list'))
+    if ledger.mailing_name == ledger.name:
+        ledger.mailing_name = name
 
     def signed_ammount(bal, bal_type):
         return bal if bal_type == "Cr" else -bal

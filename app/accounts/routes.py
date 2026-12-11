@@ -4,18 +4,16 @@
 from flask import Blueprint, render_template, request
 from sqlalchemy import func
 
+from app.accounts.party import party_kind
 from app.extensions import db
 from app.models import ChartOfAccountsGroup, Ledger
 
 accounts_bp = Blueprint("accounts", __name__, template_folder="templates")
 
-# In groups ke ledger party ke hain (Customer / Vendor banate waqt apne aap bante hain)
-PARTY_GROUPS = ("Sundry Debtors", "Sundry Creditors")
-
 
 def _tree():
     # Groups ko parent -> child tree me; har group ke saath uske ledgers (party group me sirf count)
-    groups = ChartOfAccountsGroup.query.order_by(ChartOfAccountsGroup.id).all()
+    groups = ChartOfAccountsGroup.query.filter(ChartOfAccountsGroup.is_deleted == False).order_by(ChartOfAccountsGroup.id).all()      # noqa: E712
     counts = dict(db.session.query(Ledger.group_id, func.count(Ledger.id)).group_by(Ledger.group_id).all())
     by_parent = {}
     for group in groups:
@@ -24,9 +22,10 @@ def _tree():
     def build(parent_id, depth):
         rows = []
         for group in by_parent.get(parent_id, []):
-            is_party = group.name in PARTY_GROUPS
+            kind = party_kind(group)
+            is_party = kind is not None
             ledgers = [] if is_party else Ledger.query.filter_by(group_id=group.id).order_by(Ledger.name).all()
-            rows.append({"group": group, "depth": depth, "is_party": is_party, "ledger_count": counts.get(group.id, 0), "ledgers": ledgers})
+            rows.append({"group": group, "depth": depth, "is_party": is_party, "party_kind": kind, "ledger_count": counts.get(group.id, 0), "ledgers": ledgers})
             rows.extend(build(group.id, depth + 1))
         return rows
 

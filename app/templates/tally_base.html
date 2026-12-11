@@ -13,7 +13,7 @@
   <script src="{{ url_for('static', filename='js/csrf.js') }}"></script>
   {% block page_css %}{% endblock %}
 </head>
-<body class="tally-body">
+<body class="tally-body{{ ' popup' if config.popup }}">
 <div class="tally">
   {# Upar ki bar: logo, Go To (Alt+G), ERP par wapas. Tally ki "top menu" jaisi #}
   <div class="t-top">
