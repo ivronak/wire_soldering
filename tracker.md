@@ -55,8 +55,9 @@ Yeh file **live progress tracker** hai. Har module/step complete hote hi yahan u
 > - **5.2 POORA:** **Alt+F2** (Gateway ya kisi report par; "Current Period" / neeche wale button par click bhi) = poore Tally view ka period. Saari reports, Gateway ka Current Period aur GST reports usi par khulti hain; F2 pehle jaisa sirf us ek report ka. Session me rehta hai: dobara login par chalu saal. Koi migration nahi.
 > - 5.2 commit `107089f`.
 > - **5.3 POORA:** Gateway se **D → A → L** (Display → Account Books → Ledger). Ledger list me naam ke saamne baaki rakam. Ledger kholne par **F6 = Monthly** (mahine par Enter = us mahine ke vouchers) aur party ledger par **F5 = Bill-wise** ("As on" tareekh tak ke baaki bill, New Ref / Advance, On Account; jod hamesha ledger balance ke barabar). Gateway par ab D = Display, K = Day Book. Koi migration nahi.
-> - **Dhyan:** Receivables / Payables report purana saal chunne par bhi aaj tak ke payment ginti hai — 5.4 me theek karna.
-> - **Aage:** 5.4 Receivable / Payable bill-wise (kitne din late, Tally wale column).
+> - 5.3 commit `a0eeed5`.
+> - **5.4 POORA:** Tally view ke Receivables / Payables ab **Bills Receivable / Payable** (Date, Ref No, Party, Pending, Due on, Overdue days); **F5** = party-wise ageing. Purana saal chunne par baad ke payment ab nahi ginte. Sundry Debtors / Creditors ke saare ledger aate hain (bina Customer / Vendor record wale bhi). ERP ke apne Receivables / Payables page aur Dashboard nahi badle. Koi migration nahi.
+> - **Aage:** 5.5 Stock Summary.
 
 > **2026-12-11 - Asli TallyPrime ki study POORI** (client laptop, doosri Claude session se): notes `tally_study_notes.md`, maang ki list me section 4B. **Agla:** Step 1 = Tally se party ledger (Sundry Creditors / Debtors me create, field kram notes ke section 5 jaisa, bank detail, bill-by-bill, GSTIN / mobile duplicate check, Branch / Divisions group). Code abhi nahi badla.
 

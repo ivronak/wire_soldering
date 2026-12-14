@@ -1,24 +1,56 @@
 {% extends "tally_report_base.html" %}
-{# Outstandings: party-wise baaki + ageing buckets (bill ki due date se). Enter = us party ke bills #}
+{# 5.4: Bills Receivable / Payable (Date, Ref No, Party, Pending, Due on, Overdue days). F5 = party-wise ageing, wahan Enter = us party ke bills #}
 {% block subtitle %} <span class="rep-sub">- {{ 'Sundry Debtors' if kind == 'receivable' else 'Sundry Creditors' }}</span>{% endblock %}
 {% block report %}
 {% set base = 'tally.r_receivables' if kind == 'receivable' else 'tally.r_payables' %}
+{% set other = 'tally.r_payables' if kind == 'receivable' else 'tally.r_receivables' %}
+{% set party_ep = 'tally.r_receivable_party' if kind == 'receivable' else 'tally.r_payable_party' %}
+<div class="rep-tabs">
+  <a href="{{ url_for(base, **qs) }}" class="{{ 'on' if view == 'bills' else 't-other' }}">Bill-wise{{ '' if view == 'bills' else ' (F5)' }}</a>
+  <a href="{{ url_for(base, view='party', **qs) }}" class="{{ 'on' if view == 'party' else 't-other' }}">Party-wise ageing{{ '' if view == 'party' else ' (F5)' }}</a>
+  {% if can_do(other, 'GET') %}<a href="{{ url_for(other, **qs) }}">{{ 'Bills Payable' if kind == 'receivable' else 'Bills Receivable' }}</a>{% endif %}
+</div>
+
+{% if view == 'bills' %}
+<table class="rep">
+  <thead><tr><th style="width:80px">Date</th><th style="width:150px">Ref. No.</th><th>Party's Name</th><th class="n" style="width:130px">Pending Amount</th><th style="width:80px">Due on</th><th class="n" style="width:100px">Overdue Days</th></tr></thead>
+  <tbody>
+  {% for ledger, r in bills %}
+    {% set party_url = url_for(party_ep, ledger_id=ledger.id, **qs) %}
+    <tr class="row" data-href="{{ (vurl(r.voucher) if r.voucher else none) or party_url }}">
+      <td>{{ fmt(r.date) if r.date else '' }}</td><td><b>{{ r.ref }}</b>{% if r.note %} <span class="rep-sub" style="white-space:nowrap">({{ r.note }})</span>{% endif %}</td>
+      <td><a href="{{ party_url }}" style="color:inherit">{{ ledger.name }}</a></td><td class="n">{{ dr_cr(r.pending) }}</td>
+      <td>{{ fmt(r.due) if r.due else '' }}</td><td class="n">{{ r.late or '' }}</td>
+    </tr>
+  {% else %}
+    <tr><td></td><td></td><td><i>Nothing is pending.</i></td><td></td><td></td><td></td></tr>
+  {% endfor %}
+  <tr class="tot"><td></td><td></td><td>Total</td><td class="n">{{ dr_cr(bills_total) }}</td><td></td><td></td></tr>
+  </tbody>
+</table>
+{% else %}
 <table class="rep">
   <thead><tr><th>Particulars</th><th class="n" style="width:130px">Pending</th><th class="n" style="width:110px">Not yet due</th><th class="n" style="width:100px">1-30 days</th><th class="n" style="width:100px">31-60 days</th><th class="n" style="width:100px">61-90 days</th><th class="n" style="width:110px">Over 90 days</th></tr></thead>
   <tbody>
-  {% for r in rows %}
-    <tr class="row" data-href="{{ url_for('tally.r_receivable_party' if kind == 'receivable' else 'tally.r_payable_party', party_id=r.id, **qs) }}">
-      <td><b>{{ r.name }}</b></td>
-      <td class="n"><b>{{ inr((r.net * 100)|round|int, true) }}</b></td>
-      <td class="n">{{ inr((r.current * 100)|round|int, true) }}</td><td class="n">{{ inr((r.b1 * 100)|round|int, true) }}</td><td class="n">{{ inr((r.b2 * 100)|round|int, true) }}</td>
-      <td class="n">{{ inr((r.b3 * 100)|round|int, true) }}</td><td class="n">{{ inr((r.b4 * 100)|round|int, true) }}</td>
+  {% for p in parties %}
+    <tr class="row" data-href="{{ url_for(party_ep, ledger_id=p.ledger.id, **qs) }}">
+      <td><b>{{ p.ledger.name }}</b></td><td class="n"><b>{{ inr(p.net, true) }}</b></td>
+      <td class="n">{{ inr(p.current, true) }}</td><td class="n">{{ inr(p.b1, true) }}</td><td class="n">{{ inr(p.b2, true) }}</td><td class="n">{{ inr(p.b3, true) }}</td><td class="n">{{ inr(p.b4, true) }}</td>
     </tr>
   {% else %}
     <tr><td colspan="7" class="rep-sub" style="padding:14px 6px">Nothing is pending.</td></tr>
   {% endfor %}
-  <tr class="tot"><td>Grand Total</td><td class="n">{{ inr((totals.net * 100)|round|int) }}</td><td class="n">{{ inr((totals.current * 100)|round|int) }}</td><td class="n">{{ inr((totals.b1 * 100)|round|int) }}</td>
-    <td class="n">{{ inr((totals.b2 * 100)|round|int) }}</td><td class="n">{{ inr((totals.b3 * 100)|round|int) }}</td><td class="n">{{ inr((totals.b4 * 100)|round|int) }}</td></tr>
+  <tr class="tot"><td>Grand Total</td><td class="n">{{ inr(totals.net) }}</td><td class="n">{{ inr(totals.current) }}</td><td class="n">{{ inr(totals.b1) }}</td>
+    <td class="n">{{ inr(totals.b2) }}</td><td class="n">{{ inr(totals.b3) }}</td><td class="n">{{ inr(totals.b4) }}</td></tr>
   </tbody>
 </table>
-<div class="rep-sub" style="margin-top:6px">Pending = the party ledger balance. Advances received or paid on account and opening balances are shown inside the party.</div>
+<div class="rep-sub" style="margin-top:6px">Pending = the party ledger balance. Advances and amounts on account are not split into the age columns.</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  // F5 = Bill-wise <-> Party-wise (yahan F5 ka Payment voucher nahi)
+  Tally.keys["f5"] = function () { location.href = document.querySelector(".rep-tabs a.t-other").href; };
+</script>
 {% endblock %}

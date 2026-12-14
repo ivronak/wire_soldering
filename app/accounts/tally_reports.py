@@ -178,12 +178,12 @@ def ledger_monthly(ledger, date_from, date_to):
     return opening, rows, sum(r["dr"] for r in rows), sum(r["cr"] for r in rows), running
 
 
-def _bill_row(bill_date, ref, note, opening, pending, due, as_on, voucher):
+def _bill_row(bill_date, ref, note, opening, pending, due, as_on, voucher, is_bill=False):
     return {"date": bill_date, "ref": ref, "note": note, "opening": opening, "pending": pending, "due": due,
-            "late": max((as_on - due).days, 0) if due else 0, "voucher": voucher}
+            "late": max((as_on - due).days, 0) if due else 0, "voucher": voucher, "is_bill": is_bill}
 
 
-def ledger_bills(ledger, as_on):
+def ledger_bills(ledger, as_on, balances=None):
     """Party ledger ke baaki bills "as_on" tak (Tally ki Ledger Outstandings). Us tareekh ke baad ke bill, payment aur return nahi ginte.
     Return (rows, balance) paise me, Dr plus / Cr minus. Jo balance kisi bill ya naam wale ref par nahi hai wo aakhri "On Account" line hai,
     isliye rows ka jod hamesha ledger ke balance ke barabar rehta hai."""
@@ -204,7 +204,7 @@ def ledger_bills(ledger, as_on):
             pending = paise(inv.total_amount) - received - refs_paid(inv) - returned
             if pending > 0:
                 rows.append(_bill_row(inv.invoice_date, inv.invoice_no, "", paise(inv.total_amount), pending, inv.due_on, as_on,
-                                      voucher_of("sales_invoice", inv.id)))
+                                      voucher_of("sales_invoice", inv.id), is_bill=True))
     for vendor in Vendor.query.filter_by(ledger_id=ledger.id, is_deleted=False).all():
         bills = PurchaseInvoice.query.filter(PurchaseInvoice.vendor_id == vendor.id, PurchaseInvoice.status == "Posted",
                                              PurchaseInvoice.is_deleted == False, PurchaseInvoice.invoice_date <= as_on).all()      # noqa: E712
@@ -214,7 +214,7 @@ def ledger_bills(ledger, as_on):
             pending = paise(bill.total_amount) - paid - refs_paid(bill) - returned
             if pending > 0:      # vendor ka bill hume dena hai: Cr (minus)
                 rows.append(_bill_row(bill.invoice_date, bill.vendor_invoice_no or bill.pi_no, bill.pi_no if bill.vendor_invoice_no else "",
-                                      -paise(bill.total_amount), -pending, bill.due_on, as_on, voucher_of("purchase_invoice", bill.id)))
+                                      -paise(bill.total_amount), -pending, bill.due_on, as_on, voucher_of("purchase_invoice", bill.id), is_bill=True))
     named = (VoucherBillRef.query.join(Voucher, Voucher.id == VoucherBillRef.voucher_id)
              .filter(VoucherBillRef.ledger_id == ledger.id, VoucherBillRef.ref_type.in_(("New Ref", "Advance")),
                      Voucher.status == "Posted", Voucher.voucher_date <= as_on).all())
@@ -224,7 +224,7 @@ def ledger_bills(ledger, as_on):
         rows.append(_bill_row(ref.voucher.voucher_date, ref.ref_name, ref.ref_type, cents, cents, ref.due_date, as_on, ref.voucher))
     rows.sort(key=lambda r: (r["date"], r["ref"]))
 
-    balance = ledger_balances(as_on).get(ledger.id, 0)
+    balance = (ledger_balances(as_on) if balances is None else balances).get(ledger.id, 0)
     rest = balance - sum(r["pending"] for r in rows)
     if rest:
         rows.append(_bill_row(None, "On Account", "", None, rest, None, as_on, None))
@@ -385,13 +385,32 @@ def dr_cr(cents):
 # ---------------- Outstandings (Receivables / Payables) ----------------
 
 def outstanding(kind, as_on):
-    """kind = 'receivable' ya 'payable'. Purane aging hisaab (bill ke due date ke hisaab se buckets) ko Tally ki Outstandings screen ke liye deta hai.
-    Return (rows, totals). Row: id, name, net (paise nahi, rupee), current / b1..b4, advance, other, lines."""
-    if kind == "receivable":
-        from app.aging.aging import build_aging
-        return build_aging(as_on)
-    from app.payables.aging import build_payables
-    return build_payables(as_on)
+    """Bills Receivable / Payable "as_on" tak. kind = 'receivable' | 'payable'.
+    Har party ledger ke ledger_bills() se banta hai, isliye Ledger ka F5 aur ye report ek hi hisaab dete hain, aur purana saal chunne par
+    baad ke payment nahi ginte. (ERP ke apne Receivables / Payables page app/aging aur app/payables alag hain, unhe nahi chheda.)
+    Return (parties, totals). Party: ledger, rows (bill-wise, paise me Dr plus / Cr minus), net aur current / b1..b4 (hume lena / dena = plus)."""
+    from app.accounts.party import party_kind
+    from app.aging.aging import BUCKETS, bucket_of
+
+    wanted, sign = ("customer", 1) if kind == "receivable" else ("vendor", -1)
+    model = Customer if wanted == "customer" else Vendor
+    linked = {ledger_id for ledger_id, in db.session.query(model.ledger_id).filter(model.ledger_id.isnot(None), model.is_deleted == False)}      # noqa: E712
+    balances = ledger_balances(as_on)
+    parties, totals = [], dict.fromkeys(("net",) + BUCKETS, 0)
+    for ledger in Ledger.query.order_by(Ledger.name).all():
+        if ledger.id not in linked and party_kind(ledger.group) != wanted:
+            continue
+        rows, balance = ledger_bills(ledger, as_on, balances)
+        if not rows:
+            continue
+        party = dict(dict.fromkeys(BUCKETS, 0), ledger=ledger, rows=rows, net=sign * balance)
+        for r in rows:
+            if r["is_bill"]:                # ageing sirf bill / invoice ka; advance aur On Account sirf net me
+                party[bucket_of(r["late"])] += sign * r["pending"]
+        for key in totals:
+            totals[key] += party[key]
+        parties.append(party)
+    return parties, totals
 
 
 # ---------------- Voucher ke item (Sales / Purchase / Credit / Debit note) ----------------

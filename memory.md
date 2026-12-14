@@ -308,6 +308,10 @@ Yeh file **kyun** wala context store karti hai — jab bhi koi bada decision liy
 
 ## Key Decisions
 
+### Decision: Tally view ke Outstandings ledger se bante hain (2026-12-14, 5.4)
+- **Kya:** Tally view ke Bills Receivable / Payable `ledger_bills()` (party ledger + bill-wise, "As on" tak) se bante hain, ERP ke `app/aging` / `app/payables` se nahi. Wo ERP pages jaise the waise hain.
+- **Kyun:** Ledger ka F5 aur ye report ek hi hisaab dikhayein, total Sundry Debtors / Creditors ke balance se mile, aur purana saal chunne par sahi rahe.
+
 ### Decision: Ledger bill-wise "As on" tareekh se hisaab (2026-12-14, 5.3)
 - **Kya:** Bill-wise me sirf us tareekh tak ke bill, payment aur return ginte hain. Jo balance kisi bill / ref par nahi hai wo "On Account" line. Gateway hotkey: D = Display, K = Day Book (TallyPrime jaisa).
 - **Kyun:** Purana saal chunne par (Alt+F2) screen us din jaisi dikhe, aur jod hamesha ledger balance se mile. Client Tally ke D-A-L raaste ka aadi hai.

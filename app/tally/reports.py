@@ -127,23 +127,33 @@ def r_balance_sheet():
 
 # ---------------- Outstandings (Receivables / Payables) ----------------
 
-OUT_NAMES = {"receivable": "Receivables", "payable": "Payables"}
+OUT_NAMES = {"receivable": "Receivable", "payable": "Payable"}
 
 
+# 5.4: Tally ki "Bills Receivable / Payable" (bill-wise, default) aur F5 se party-wise ageing
 def _outstanding(kind):
     today, _from, as_on = _period()
-    rows, totals = TR.outstanding(kind, as_on)
-    return render_template("tally_r_out.html", kind=kind, rows=rows, totals=totals, **_ctx("Ledger Outstandings - " + OUT_NAMES[kind], as_on, as_on, today, single=True))
+    parties, totals = TR.outstanding(kind, as_on)
+    view = "party" if request.args.get("view") == "party" else "bills"
+    if view == "party":
+        parties.sort(key=lambda p: (-(p["b1"] + p["b2"] + p["b3"] + p["b4"]), p["ledger"].name.lower()))       # sabse zyada late wala upar
+        title, bills = "Ledger Outstandings - %ss" % OUT_NAMES[kind], []
+    else:
+        title = "Bills " + OUT_NAMES[kind]
+        bills = sorted(((p["ledger"], r) for p in parties for r in p["rows"]),                                  # tareekh se; On Account aakhir me
+                       key=lambda x: (x[1]["date"] is None, x[1]["date"] or date.min, x[0].name.lower(), x[1]["ref"]))
+    return render_template("tally_r_out.html", kind=kind, view=view, parties=parties, bills=bills, totals=totals,
+                           bills_total=sum(r["pending"] for _ledger, r in bills), **_ctx(title, as_on, as_on, today, single=True))
 
 
-def _outstanding_party(kind, party_id):
+def _outstanding_party(kind, ledger_id):
     today, _from, as_on = _period()
-    rows, totals = TR.outstanding(kind, as_on)
-    row = next((r for r in rows if r["id"] == party_id), None)
-    if row is None:
-        from flask import abort
+    parties, _totals = TR.outstanding(kind, as_on)
+    party = next((p for p in parties if p["ledger"].id == ledger_id), None)
+    if party is None:
         abort(404)
-    return render_template("tally_r_out_party.html", kind=kind, row=row, **_ctx("Ledger Outstandings", as_on, as_on, today, single=True))
+    return render_template("tally_r_out_party.html", kind=kind, party=party, balance=sum(r["pending"] for r in party["rows"]),
+                           **_ctx("Ledger Outstandings", as_on, as_on, today, single=True))
 
 
 @tally_bp.route("/tally/r/receivables")
@@ -156,14 +166,14 @@ def r_payables():
     return _outstanding("payable")
 
 
-@tally_bp.route("/tally/r/receivables/<int:party_id>")
-def r_receivable_party(party_id):
-    return _outstanding_party("receivable", party_id)
+@tally_bp.route("/tally/r/receivables/<int:ledger_id>")
+def r_receivable_party(ledger_id):
+    return _outstanding_party("receivable", ledger_id)
 
 
-@tally_bp.route("/tally/r/payables/<int:party_id>")
-def r_payable_party(party_id):
-    return _outstanding_party("payable", party_id)
+@tally_bp.route("/tally/r/payables/<int:ledger_id>")
+def r_payable_party(ledger_id):
+    return _outstanding_party("payable", ledger_id)
 
 
 # ---------------- Ledger / Cash-Bank Book: pehle ledger chuno (Tally ka "Select Ledger"), phir Ledger Vouchers ----------------
