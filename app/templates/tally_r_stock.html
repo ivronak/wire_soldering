@@ -8,7 +8,10 @@
   <a href="{{ url_for('tally.r_stock', view='items', **qs) }}" class="{{ 'on' if view == 'items' else 't-other' }}">Item-wise{{ '' if view == 'items' else ' (F5)' }}</a>
   <a href="{{ url_for('tally.r_stock_monthly', **qs) }}" class="t-monthly">Monthly (F6)</a>
   <a href="#" class="t-group">Choose group (F4)</a>
+  {% if profit_url %}<a href="{{ profit_url }}" class="t-profit">Show profit (F7)</a>{% endif %}
 </div>
+{% elif profit_url %}
+<div class="rep-tabs"><a href="{{ profit_url }}" class="t-profit">Show profit (F7)</a></div>
 {% endif %}
 <table class="rep">
   <thead><tr><th>Particulars</th><th class="n" style="width:150px">Quantity</th><th class="n" style="width:120px">Rate</th><th class="n" style="width:150px">Value</th></tr></thead>
@@ -25,24 +28,8 @@
   </tbody>
 </table>
 {% if books_note %}
-<div class="rep-sub" style="margin-top:6px">Stock-in-hand in the accounts is {{ books_note }}. The accounts add stock at the purchase bill and remove it at the sales invoice, so goods received but not billed, or dispatched but not invoiced, show as a difference.</div>
+<div class="rep-sub" style="margin-top:6px">Stock-in-hand in the accounts is {{ books_note }}. The accounts add stock at the purchase bill and remove it at the sales invoice, so goods received but not billed, or dispatched but not invoiced, show as a difference. Fixed cost on returned or already invoiced goods can differ too.</div>
 {% endif %}
 {% endblock %}
 
-{% block extra_js %}
-<script>
-  // Tally ke Stock Summary ke keys: F4 = group chuno, F5 = group <-> item-wise, F6 = monthly (yahan ye voucher keys nahi)
-  (function () {
-    var other = document.querySelector(".rep-tabs a.t-other"); if (!other) return;
-    var groups = {{ picks|tojson }};
-    function choose(e) {
-      if (e && e.preventDefault) e.preventDefault();
-      Tally.openPicker("List of Stock Groups", groups, function (it) { location.href = it.url; });
-    }
-    Tally.keys["f4"] = choose;
-    Tally.keys["f5"] = function () { location.href = other.href; };
-    Tally.keys["f6"] = function () { location.href = document.querySelector(".t-monthly").href; };
-    document.querySelector(".t-group").addEventListener("click", choose);
-  })();
-</script>
-{% endblock %}
+{% block extra_js %}{% include "tally_r_stock_keys.html" %}{% endblock %}

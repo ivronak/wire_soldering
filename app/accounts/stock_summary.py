@@ -3,9 +3,10 @@
 from datetime import timedelta
 from types import SimpleNamespace
 
+from app.costing.fixed import made_qty
 from app.extensions import db
 from app.inventory.money import q2, q4
-from app.models import FGBatch, FGMovement, RawMaterial, ReviewStockItem, StockLot, StockMovement
+from app.models import FGBatch, FGMovement, RawMaterial, ReviewStockItem, SalesInvoice, SalesReturn, StockLot, StockMovement
 
 # Ek godown se doosre me jaana (QC, issue, return, transfer): company ke kul stock par koi asar nahi, isliye yahan nahi ginte
 INTERNAL = ("QC_OUT", "QC_IN", "ISSUE_OUT", "ISSUE_IN", "MRET_OUT", "MRET_IN", "TRANSFER_OUT", "TRANSFER_IN")
@@ -24,11 +25,26 @@ LABELS = {
 }
 
 
+def _fixed_per_output_unit(output):
+    made = made_qty(output)
+    return (output.fixed_cost_total or 0) / made if made else 0.0
+
+
+def fixed_per_unit(batch):
+    # Books me fixed cost bhi stock ki cost me judta hai (app/accounts/fixedcost.py), isliye FG ki value me bhi jodte hain.
+    # Divert wale batch me ginti badalti hai, to hissa material cost ke anupaat me (warna fixed cost badh / ghat jaata).
+    output = batch.output
+    if output is None:
+        return 0.0
+    per = _fixed_per_output_unit(output)
+    return per * (batch.unit_cost or 0) / output.unit_cost if output.unit_cost else per
+
+
 def _hold_rows(date_to):
     # Review (Hold) ka maal FG movement me tab aata hai jab Approve / Divert ho; tab tak yahan se ginte hain,
-    # warna itni qty aur value stock se gayab dikhti. Value = output ki per-unit cost x qty (Approve jaisa hi).
+    # warna itni qty aur value stock se gayab dikhti. Value = output ki per-unit (material + fixed) cost x qty.
     for item in ReviewStockItem.query.filter(ReviewStockItem.status != "Cancelled").all():
-        cost = item.production_output.unit_cost or 0
+        cost = (item.production_output.unit_cost or 0) + _fixed_per_output_unit(item.production_output)
         rows = [(item.id, item.production_output.output_date, "HOLD_IN", item.qty)]
         for action in item.actions:      # acted_at UTC me hai, +5:30 = India ki tareekh
             rows.append((10 ** 9 + action.id, (action.acted_at + timedelta(hours=5, minutes=30)).date(), "HOLD_" + action.action_type, -action.qty))
@@ -44,14 +60,14 @@ def stock_book(date_to):
     moves: har asli aana / jaana: {key, date, inward, qty, value, what, ref_no, cancelled}. Cancel wali row usi taraf minus hoti hai."""
     items, moves = {}, []
 
-    def add(kind, item_id, unit, name, group_id, group_name, row):
+    def add(kind, item_id, unit, name, group_id, group_name, row, fixed=0.0):
         key = (kind, item_id, unit)
         if key not in items:
             items[key] = {"key": key, "name": name, "unit": unit, "group": (kind, group_id), "group_name": group_name}
         original = -row.qty if row.reverses_movement_id else row.qty
         inward = row.movement_type == "REVALUE" or original > 0      # REVALUE: qty 0, sirf value ka farak (kharid ka rate)
         sign = 1 if inward else -1
-        moves.append({"key": key, "date": row.movement_date, "id": row.id, "inward": inward, "qty": sign * row.qty, "value": sign * row.value,
+        moves.append({"key": key, "date": row.movement_date, "id": row.id, "inward": inward, "qty": sign * row.qty, "value": sign * q2(row.value + fixed),
                       "what": LABELS.get(row.movement_type, row.movement_type), "ref_no": row.ref_no, "cancelled": bool(row.reverses_movement_id)})
 
     materials = {m.id: m for m in RawMaterial.query.all()}
@@ -66,7 +82,7 @@ def stock_book(date_to):
         if batch.kind == "SCRAP":          # scrap hamesha KG me
             add("sc", product.id, "KG", product.name, 0, "Scrap", row)
         else:
-            add("fg", product.id, batch.unit_code, product.name, product.category_id, product.category.name, row)
+            add("fg", product.id, batch.unit_code, product.name, product.category_id, product.category.name, row, row.qty * fixed_per_unit(batch))
     for hold, row in _hold_rows(date_to):
         add("rv", hold.product_id, hold.unit_code, hold.product.name, 0, KINDS["rv"], row)
     moves.sort(key=lambda m: (m["date"], m["id"]))
@@ -81,6 +97,38 @@ def totals(moves):
     out_value = q2(sum(m["value"] for m in moves if not m["inward"]))
     return {"in_qty": in_qty, "in_value": in_value, "out_qty": out_qty, "out_value": out_value,
             "qty": q4(in_qty - out_qty), "value": q2(in_value - out_value)}
+
+
+def sale_rows(date_from, date_to):
+    """5.6 (F7): period ki item-wise bikri. Invoice apni tareekh par (+), credit note apni tareekh par (-) — books jaisa.
+    value = discount ke baad, GST ke bina. cost (Tally ka "Consumption") = us maal ki material + fixed cost, abhi ke rate par
+    (ERP ke Sales > Profit jaisa, memory.md S10)."""
+    rows = []
+
+    def add(line, day, source, source_id, ref_no, party, qty, value, parts):
+        product = line.product
+        unit = product.base_unit.code if product.base_unit else ""
+        rows.append({"key": ("fg", product.id, unit), "name": product.name, "unit": unit, "group": ("fg", product.category_id),
+                     "group_name": product.category.name, "date": day, "source": source, "source_id": source_id, "ref_no": ref_no, "party": party,
+                     "qty": q4(qty), "value": q2(value), "cost": q2(sum(q * ((cl.unit_cost or 0) + fixed_per_unit(cl.batch)) for q, cl in parts))})
+
+    invoices = SalesInvoice.query.filter(SalesInvoice.status == "Posted", SalesInvoice.is_deleted == False,
+                                         SalesInvoice.invoice_date >= date_from, SalesInvoice.invoice_date <= date_to).all()
+    for invoice in invoices:
+        sent = [cl for challan in invoice.challans if challan.status in ("Ready", "Dispatched") for cl in challan.lines]
+        for line in invoice.lines:
+            parts = [(cl.qty, cl) for cl in sent if cl.quotation_line_id == line.quotation_line_id]
+            add(line, invoice.invoice_date, "invoice", invoice.id, invoice.invoice_no, invoice.quotation.customer.name, line.qty, line.net_value, parts)
+    returns = SalesReturn.query.filter(SalesReturn.status == "Posted", SalesReturn.is_deleted == False,
+                                       SalesReturn.return_date >= date_from, SalesReturn.return_date <= date_to).all()
+    for ret in returns:
+        for group in ret.groups:
+            line = group["invoice_line"]
+            # sirf achha maal stock me wapas aata hai, isliye cost bhi sirf usi ki ghatti (kharab maal ka nuksan profit me dikhta hai)
+            parts = [(-row.good_qty, row.challan_line) for row in ret.lines if row.invoice_line_id == line.id and row.good_qty]
+            add(line, ret.return_date, "return", ret.id, ret.return_no, ret.customer.name, -group["qty"], -group["net"], parts)
+    rows.sort(key=lambda r: (r["date"], r["source"], r["source_id"]))
+    return rows
 
 
 def monthly(moves, date_from, date_to):

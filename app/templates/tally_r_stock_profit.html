@@ -1,0 +1,39 @@
+{% extends "tally_report_base.html" %}
+{# 5.6: Stock Summary F7 (Show Profit) — Tally jaise columns: Outwards, Consumption, Gross Profit, Perc %, Closing #}
+{% block subtitle %} <span class="rep-sub">- {{ group if group else 'Profit' }}</span>{% endblock %}
+{% block report %}
+<div class="rep-tabs">
+  {% if view != 'group' %}
+  <a href="{{ url_for('tally.r_stock_profit', **qs) }}" class="{{ 'on' if view == 'groups' else 't-other' }}">Stock groups{{ '' if view == 'groups' else ' (F5)' }}</a>
+  <a href="{{ url_for('tally.r_stock_profit', view='items', **qs) }}" class="{{ 'on' if view == 'items' else 't-other' }}">Item-wise{{ '' if view == 'items' else ' (F5)' }}</a>
+  <a href="{{ url_for('tally.r_stock_monthly', **qs) }}" class="t-monthly">Monthly (F6)</a>
+  <a href="#" class="t-group">Choose group (F4)</a>
+  {% endif %}
+  <a href="{{ plain_url }}" class="t-profit">Hide profit (F7)</a>
+</div>
+<table class="rep">
+  <thead>
+    <tr><th rowspan="2">Particulars</th><th class="n" colspan="3">Outwards (Sales)</th><th class="n" rowspan="2" style="width:100px">Consumption</th>
+      <th class="n" rowspan="2" style="width:100px">Gross Profit</th><th class="n" rowspan="2" style="width:70px">Perc %</th><th class="n" colspan="2">Closing Balance</th></tr>
+    <tr><th class="n" style="width:80px">Quantity</th><th class="n" style="width:80px">Rate</th><th class="n" style="width:100px">Value</th>
+      <th class="n" style="width:80px">Quantity</th><th class="n" style="width:100px">Value</th></tr>
+  </thead>
+  <tbody>
+  {% for r in lines %}
+    <tr class="row {{ 'grp' if r.heading else '' }}" data-href="{{ r.url }}">
+      <td{% if view == 'items' and not r.heading %} style="padding-left:20px"{% endif %}><b>{{ r.name }}</b>{% if r.note %} <span class="rep-sub">({{ r.note }})</span>{% endif %}</td>
+      <td class="n">{{ r.out_qty }}</td><td class="n">{{ r.out_rate }}</td><td class="n">{{ r.out_value }}</td>
+      <td class="n">{{ r.cost }}</td><td class="n">{{ r.profit }}</td><td class="n">{{ r.perc }}</td>
+      <td class="n">{{ r.qty }}</td><td class="n">{{ r.value }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="9"><i>No stock entries yet.</i></td></tr>
+  {% endfor %}
+  <tr class="tot"><td>Grand Total</td><td></td><td></td><td class="n">{{ total.value }}</td><td class="n">{{ total.cost }}</td>
+    <td class="n">{{ total.profit }}</td><td class="n">{{ total.perc }}</td><td></td><td class="n">{{ total.closing }}</td></tr>
+  </tbody>
+</table>
+<div class="rep-sub" style="margin-top:6px">Sales are after discount, without GST and invoice charges. Consumption is the material and fixed cost of the goods sold.</div>
+{% endblock %}
+
+{% block extra_js %}{% include "tally_r_stock_keys.html" %}{% endblock %}

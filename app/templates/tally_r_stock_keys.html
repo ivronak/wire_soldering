@@ -1,0 +1,22 @@
+{# 5.5 / 5.6: Stock Summary ke keys (plain aur profit dono screen): F4 = group chuno, F5 = group <-> item-wise, F6 = monthly,
+   F7 = profit dikhao / chhupao. Jo link screen par nahi, uski key apna purana kaam karti hai. #}
+<script>
+  (function () {
+    function go(key, selector) {
+      var link = document.querySelector(selector);
+      if (link) Tally.keys[key] = function () { location.href = link.href; };
+    }
+    go("f5", ".rep-tabs a.t-other");
+    go("f6", ".rep-tabs a.t-monthly");
+    go("f7", ".rep-tabs a.t-profit");
+    var button = document.querySelector(".t-group");
+    if (!button) return;
+    var groups = {{ picks|tojson }};
+    function choose(e) {
+      if (e && e.preventDefault) e.preventDefault();
+      Tally.openPicker("List of Stock Groups", groups, function (it) { location.href = it.url; });
+    }
+    Tally.keys["f4"] = choose;
+    button.addEventListener("click", choose);
+  })();
+</script>

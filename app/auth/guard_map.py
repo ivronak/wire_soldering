@@ -129,6 +129,8 @@ OVERRIDES = {
     "tally.r_stock": (("valuation", "accounts_reports"), None), "tally.r_stock_group": (("valuation", "accounts_reports"), None),
     "tally.r_stock_monthly": (("valuation", "accounts_reports"), None), "tally.r_stock_item": (("valuation", "accounts_reports"), None),
     "tally.r_stock_vouchers": (("valuation", "accounts_reports"), None),
+    # 5.6: F7 ka margin sirf Profit ke View wale ko (page par Stock Summary ka haq bhi jaancha jaata hai)
+    "tally.r_stock_profit": (("profit",), None), "tally.r_stock_profit_group": (("profit",), None), "tally.r_stock_profit_item": (("profit",), None),
     "tally.r_receivables": (("receivables",), None), "tally.r_receivable_party": (("receivables",), None),
     "tally.r_payables": (("payables",), None), "tally.r_payable_party": (("payables",), None), "tally.voucher_view": (("vouchers",), None), "tally.r_profit_loss": (("accounts_reports",), None), "tally.r_balance_sheet": (("accounts_reports",), None),
     # Branch add warehouse form ke andar se

@@ -308,6 +308,11 @@ Yeh file **kyun** wala context store karti hai — jab bhi koi bada decision liy
 
 ## Key Decisions
 
+### Decision: Tally stock value aur F7 Consumption me fixed cost shamil (2026-12-14, 5.6)
+- **Kya:** Stock Summary me Finished goods / Review stock ki value = material + fixed cost. F7 (Show Profit) ka Consumption bhi material + fixed, abhi ke rate par, ERP ke Sales > Profit jaisa. F7 ke liye Profit permission bhi chahiye.
+- **Kyun:** Books me fixed cost output ke waqt Stock-in-hand me judta hai aur bikri par COGS me jaata hai (`app/accounts/fixedcost.py`). Sirf material lene se stock Balance Sheet se kam aur profit zyada dikhta.
+- **Dhyan:** Credit note par books sirf material stock me wapas daalte hain (fixed COGS me rehta hai), aur divert wale batch par ERP ka Sales > Profit fixed cost alag nikalta hai. Ye dono purane vyavhaar hain, 5.6 me nahi badle.
+
 ### Decision: Tally Stock Summary stock movements se banti hai, ledger se nahi (2026-12-14, 5.5)
 - **Kya:** Quantity aur value `stock_movements` + `fg_movements` + Review (hold) stock se. Godown ke beech ke transfer / issue / QC nahi ginte. Alag unit ki quantity kabhi nahi judti. Tally ke "Stock Group" ki jagah hamari category (database se).
 - **Kyun:** Tally jaisa quantity + rate + value, item aur mahine tak drill, sirf movements se milta hai. Stock-in-hand ledger sirf rakam rakhta hai.

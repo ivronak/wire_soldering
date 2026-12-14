@@ -1,0 +1,22 @@
+{% extends "tally_report_base.html" %}
+{# 5.6: ek item ke sales bill / credit note, har ek ka gross profit. Enter = us bill ka voucher #}
+{% block subtitle %} <span class="rep-sub">- {{ item.name }} ({{ item.group_name }})</span>{% endblock %}
+{% block report %}
+<table class="rep">
+  <thead>
+    <tr><th style="width:80px">Date</th><th>Particulars</th><th style="width:110px">Ref. No.</th><th class="n" style="width:80px">Quantity</th><th class="n" style="width:80px">Rate</th>
+      <th class="n" style="width:100px">Value</th><th class="n" style="width:100px">Consumption</th><th class="n" style="width:100px">Gross Profit</th><th class="n" style="width:70px">Perc %</th></tr>
+  </thead>
+  <tbody>
+  {% for r in rows %}
+    <tr class="row" {% if r.url %}data-href="{{ r.url }}"{% endif %}>
+      <td>{{ fmt(r.date) }}</td><td><b>{{ r.party }}</b>{% if r.credit %} <span class="rep-sub">(Credit note)</span>{% endif %}</td><td>{{ r.ref_no }}</td>
+      <td class="n">{{ r.qty }}</td><td class="n">{{ r.rate }}</td><td class="n">{{ r.value }}</td>
+      <td class="n">{{ r.cost }}</td><td class="n">{{ r.profit }}</td><td class="n">{{ r.perc }}</td>
+    </tr>
+  {% endfor %}
+  <tr class="tot"><td></td><td>Total</td><td></td><td class="n">{{ total.qty }}</td><td class="n">{{ total.rate }}</td><td class="n">{{ total.value }}</td>
+    <td class="n">{{ total.cost }}</td><td class="n">{{ total.profit }}</td><td class="n">{{ total.perc }}</td></tr>
+  </tbody>
+</table>
+{% endblock %}
