@@ -308,6 +308,10 @@ Yeh file **kyun** wala context store karti hai — jab bhi koi bada decision liy
 
 ## Key Decisions
 
+### Decision: GSTR-2B = portal se download ki file upload, asli file se jaanch baaki (2026-12-14, 4.2)
+- **Kya:** File upload (JSON / zip), GSP paid service nahi. Ek mahine ki ek chalu file (dobara upload = purani is_deleted). Milaan har baar saari files se live hota hai, kuch "reconciled" flag save nahi karte.
+- **Kyun:** Paid service ka faisla client ne nahi kiya; live milaan se bill sudharte hi report sahi ho jaati hai. GSTN ka official schema nahi mila, isliye parser samajh na aane wali file ko mana karta hai; client ki asli 2B file milte hi field naam pakke karne hain.
+
 ### Decision: GSTR-3B = GSTR-1 ke sales + Posted purchase bill ka ITC (2026-12-14, 4.1)
 - **Kya:** 3.1 / 3.2 `gstr1.build` se hi. ITC bill ki tareekh wale mahine me (debit note ghatata hai, 4B me nahi); 3B "Filed" mark ke baad aaya bill agle khule mahine me. 3B filed mark se pehle GSTR-1 filed zaroori. Haath ke Input GST voucher ITC me apne aap nahi judte.
 - **Kyun:** Dono return alag na bolein; file kiye ank baad me na badlein; haath ke voucher me ITC ka haq (jaise 17(5) wala kharcha) software tay nahi kar sakta, accountant kare. Set-off / cash payable portal karta hai, isliye hum sirf farak dikhate hain.

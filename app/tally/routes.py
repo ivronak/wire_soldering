@@ -45,6 +45,7 @@ MENU = [
     ("h", "Reports"),
     ("GSTR-1", "tally.r_gstr1", {}),
     ("GSTR-3B", "tally.r_gstr3b", {}),
+    ("GSTR-2B Reconciliation", "tally.r_gstr2b", {}),
     ("Balance Sheet", "tally.r_balance_sheet", {}),
     ("Profit & Loss A/c", "tally.r_profit_loss", {}),
     ("Trial Balance", "tally.r_trial_balance", {}),

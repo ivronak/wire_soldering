@@ -61,7 +61,8 @@ def _doc(record, source, invoice, line_rates, charges, times):
                 taxed=taxed, nil=nil, posted_at=posted_at, cancelled_at=cancelled_at)
 
 
-def _documents(end):
+def documents(end):
+    """end tareekh tak ke saare purchase bill aur debit note (GSTR-2B milaan bhi yahi leta hai)."""
     times = _voucher_times()
     docs = []
     bills = PurchaseInvoice.query.filter(PurchaseInvoice.is_deleted == False, PurchaseInvoice.invoice_date <= end)    # noqa: E712
@@ -102,7 +103,7 @@ def purchases(months):
         if has_tax and not _itc_problem(doc):
             out["itc"].append(_entry(doc, sign, note, dict(doc, taxable=doc["taxed"])))
 
-    for doc in _documents(G.month_end(max(months))):
+    for doc in documents(G.month_end(max(months))):
         month = (doc["date"].year, doc["date"].month)
         has_tax = any(doc[head] for head in HEADS)
         if doc["posted_at"] is None:

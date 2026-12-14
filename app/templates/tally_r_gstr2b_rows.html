@@ -1,0 +1,34 @@
+{% extends "tally_report_base.html" %}
+{# GSTR-2B milaan ki ek line ke bill. Enter = hamara voucher (jo books me hai). #}
+{% block subtitle %} <span class="rep-sub">- {{ section_name }}</span>{% endblock %}
+{% block report %}
+<table class="rep">
+  <thead><tr><th style="width:90px">Date</th><th>Supplier</th><th style="width:150px">Supplier bill no.</th><th style="width:120px">Our Vch No.</th><th class="n">Taxable Amt</th><th class="n">IGST</th><th class="n">CGST</th><th class="n">SGST/UTGST</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr class="row" {% if r.href %}data-href="{{ r.href }}"{% endif %}>
+      <td>{{ fmt(r.day) }}</td>
+      <td><b>{{ r.book.party if r.book else r.portal.name }}</b> <span class="rep-sub">{{ (r.portal or r.book).gstin }}</span>
+        {% for w in r.why %}<div class="rep-sub" style="color:#B91C1C">{{ w }}</div>{% endfor %}
+        {% if r.portal and r.book and r.book.date != r.portal.day %}<div class="rep-sub">Date in books: {{ fmt(r.book.date) }}</div>{% endif %}
+        {% if r.status == 'noitc' and r.portal.reason %}<div class="rep-sub">Reason in 2B: {{ r.portal.reason }}</div>{% endif %}
+        {% if r.book and r.book.kind == 'Debit note' %}<div class="rep-sub">Our debit note against this bill</div>{% endif %}
+        {% if r.portal and r.portal.kind != 'bill' %}<div class="rep-sub">{{ 'Credit note' if r.portal.kind == 'credit' else 'Debit note' }} of the supplier</div>{% endif %}</td>
+      <td>{{ r.portal.no if r.portal else r.book.ref }}</td><td>{{ r.book.no if r.book else '' }}</td>
+      <td class="n">{{ inr(r.money.taxable) }}</td><td class="n">{{ inr(r.money.igst, true) }}</td><td class="n">{{ inr(r.money.cgst, true) }}</td><td class="n">{{ inr(r.money.sgst, true) }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="8" class="rep-sub">Nothing here for {{ gst.label }}.</td></tr>
+  {% endfor %}
+  {% if rows %}<tr><td></td><td><b>Total</b></td><td></td><td></td><td class="n"><b>{{ inr(total.taxable) }}</b></td><td class="n"><b>{{ inr(total.igst, true) }}</b></td><td class="n"><b>{{ inr(total.cgst, true) }}</b></td><td class="n"><b>{{ inr(total.sgst, true) }}</b></td></tr>{% endif %}
+  </tbody>
+</table>
+<div class="rep-sub" style="margin-top:8px">Amounts are from the 2B file, or from books for bills that are not in 2B.</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+  Tally.keys["f2"] = function () {
+    Tally.period(CTX.from, CTX.to, CTX.today, function (f) { location.href = location.pathname + "?month=" + f.slice(0, 7); });
+  };
+</script>
+{% endblock %}

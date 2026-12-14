@@ -206,6 +206,22 @@ class HsnRate(CreatedAtMixin, db.Model):
     tax_rate = db.relationship("TaxRate", foreign_keys=[tax_rate_id])
 
 
+class Gstr2bFile(CreatedAtMixin, db.Model):
+    # 4.2: GST portal se download ki hui GSTR-2B file (ek mahina = ek chalu file). docs = file ke bill / note,
+    # app/accounts/gstr2b.py ke roop me (raqam paise me). Nayi upload par purani is_deleted ho jaati hai, delete nahi.
+    __tablename__ = "gstr2b_files"
+
+    id = db.Column(db.Integer, primary_key=True)
+    period = db.Column(db.Date, nullable=False, index=True)        # us mahine ki 1 tareekh
+    file_name = db.Column(db.String(120), nullable=False)
+    docs = db.Column(db.JSON, nullable=False)
+    other_count = db.Column(db.Integer, default=0, nullable=False)     # ISD / import jaisi lines jo milaan me nahi
+    uploaded_by_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
+    is_deleted = db.Column(db.Boolean, default=False, nullable=False)
+
+    uploaded_by = db.relationship("User", foreign_keys=[uploaded_by_id])
+
+
 class ProductCategories(CreatedAtMixin, db.Model):
     __tablename__ = "product_categories"
 
