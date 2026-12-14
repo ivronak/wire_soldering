@@ -1,0 +1,21 @@
+{% extends "tally_report_base.html" %}
+{# Stock Journal register: har Production Output ki ek line. Enter se voucher (Consumption / Production). Sirf dekhne ke liye. #}
+{% block report %}
+<table class="rep">
+  <thead><tr><th style="width:90px">Date</th><th>Particulars</th><th style="width:130px">Vch No.</th><th class="n" style="width:130px">Produced</th><th class="n" style="width:150px">Wastage</th><th class="n" style="width:130px">Value</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    {% set o = r.output %}
+    <tr class="row" data-href="{{ url_for('tally.r_stockjournal_view', output_id=o.id) }}">
+      <td>{{ fmt(o.output_date) }}</td><td><b>{{ r.product }}</b> <span class="rep-sub">{{ o.production_order.prod_no }}</span></td><td>{{ o.output_no }}</td>
+      <td class="n">{{ '%g'|format(r.sum.good + r.sum.review) }} {{ r.sum.unit }}</td>
+      <td class="n">{% if r.sum.waste %}{{ '%g'|format(r.sum.waste) }} {{ r.sum.unit }} ({{ '%g'|format(r.sum.waste_pct) }}%){% endif %}</td>
+      <td class="n">{{ rs(o.total_value) }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="6" class="rep-sub" style="padding:14px 6px">No production output in this period.</td></tr>
+  {% endfor %}
+  {% if rows %}<tr><td></td><td><b>Total</b></td><td></td><td></td><td></td><td class="n"><b>{{ rs(total) }}</b></td></tr>{% endif %}
+  </tbody>
+</table>
+{% endblock %}

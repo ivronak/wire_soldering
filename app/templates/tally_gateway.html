@@ -51,6 +51,9 @@
   {% if can_do('tally.debit_new', 'GET') %}
     <a href="{{ url_for('tally.debit_new') }}"><b>Alt+F5</b>: Debit Note</a>
   {% endif %}
+  {% if can_do('tally.r_stockjournal', 'GET') %}
+    <a href="{{ url_for('tally.r_stockjournal') }}"><b>Alt+F7</b>: Stock Journal</a>
+  {% endif %}
   <div class="gap"></div>
   <a href="{{ url_for('dashboard.dashboard_page') }}"><b>Q</b>: Quit</a>
 {% endblock %}

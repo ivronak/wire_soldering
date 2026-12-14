@@ -26,7 +26,9 @@ Yeh file **live progress tracker** hai. Har module/step complete hote hi yahan u
 > - **2.7 POORA (commit baaki):** GST ab har rate ke apne ledger me (Output CGST 9%, Input IGST 18%...), ledger pehli zaroorat par apne aap "Duties & Taxes" me banta hai (`app/accounts/gst_ledgers.py`). Sales, Purchase, Credit note, Debit note chaaron posting aur Tally screen ki GST line. Purane voucher nahi badle. Migration nahi chahiye. Test 20/20 + asli save ke 4 raaste + browser.
 > - 2.7 commit `c07c012`.
 > - **Discount bug theek (commit baaki):** line discount wale sales bill / credit note me subtotal se discount do baar ghat raha tha (farak Round Off me). Ab `subtotal = items_total`. Local data me koi galat bill nahi. **Live par deploy se pehle jaanchna hai** ki koi discount wala bill / credit note pehle se galat save to nahi (ho to sudharne ka tareeka user se poochna).
-> - Step 2 ka baaki: 2.8 Stock Journal / wastage.
+> - Discount fix commit `ee62e88`.
+> - **2.8 POORA (commit baaki) → Step 2 poora:** Tally view me **Stock Journal** (Alt+F7, sirf dekhne ke liye): har Posted Production Output = ek journal (baayein Consumption, daayein Production), wastage = scrap + process loss aur %. `app/tally/stock_journal.py`. Migration nahi. Entry ERP me hi.
+> - **Aage:** Step 3 GSTR-1 (3.1-3.7).
 
 > **2026-12-11 - Asli TallyPrime ki study POORI** (client laptop, doosri Claude session se): notes `tally_study_notes.md`, maang ki list me section 4B. **Agla:** Step 1 = Tally se party ledger (Sundry Creditors / Debtors me create, field kram notes ke section 5 jaisa, bank detail, bill-by-bill, GSTIN / mobile duplicate check, Branch / Divisions group). Code abhi nahi badla.
 

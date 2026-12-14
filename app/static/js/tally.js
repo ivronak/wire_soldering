@@ -216,6 +216,7 @@
     if (/^F(4|5|6|7|8|9)$/.test(e.key) && !e.ctrlKey && !e.altKey && cfg.keys[e.key]) { e.preventDefault(); location.href = cfg.keys[e.key]; return; }
     if (e.key === "F6" && e.altKey && !e.ctrlKey && cfg.keys.AF6) { e.preventDefault(); location.href = cfg.keys.AF6; return; }      // Alt+F6 = Credit note (TallyPrime)
     if (e.key === "F5" && e.altKey && !e.ctrlKey && cfg.keys.AF5) { e.preventDefault(); location.href = cfg.keys.AF5; return; }      // Alt+F5 = Debit note (TallyPrime)
+    if (e.key === "F7" && e.altKey && !e.ctrlKey && cfg.keys.AF7) { e.preventDefault(); location.href = cfg.keys.AF7; return; }      // Alt+F7 = Stock Journal (TallyPrime)
     if (e.key === "Escape") {
       e.preventDefault();
       if (typing && document.activeElement && document.activeElement.blur && !LK.open) { /* Tally: Esc = peeche */ }

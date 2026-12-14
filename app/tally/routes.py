@@ -22,6 +22,7 @@ MENU = [
     ("h", "Transactions"),
     ("Accounting Vouchers", "tally.voucher_menu", {}),
     ("Day Book", "tally.r_daybook", {}),
+    ("Stock Journal (Alt+F7)", "tally.r_stockjournal", {}),
     ("gap",),
     ("h", "Sales and Purchase"),
     ("Sales Voucher (F8)", "tally.sales_new", {}),
@@ -95,6 +96,8 @@ def shell_config(back=None):
         keys["F8"] = url_for("tally.r_daybook", type="Sales")
     if allowed("tally.credit_new"):
         keys["AF6"] = url_for("tally.credit_new")
+    if allowed("tally.r_stockjournal"):     # Alt+F7 = Stock Journal (TallyPrime jaisa)
+        keys["AF7"] = url_for("tally.r_stockjournal")
     return {"goto": goto, "keys": keys, "back": back or url_for("tally.gateway"), "gateway": url_for("tally.gateway")}
 
 

@@ -1,0 +1,41 @@
+{% extends "tally_report_base.html" %}
+{# Ek Stock Journal (Tally jaisa): baayein Source (Consumption), daayein Destination (Production), neeche wastage ka hisaab. #}
+{% block subtitle %} <span class="rep-sub">- {{ output.output_no }}{% if output.status != 'Posted' %} (cancelled){% endif %}</span>{% endblock %}
+{% macro side(title, rows, total) %}
+<div style="flex:1 1 420px; min-width:0">
+  <table class="rep">
+    <thead><tr><th>{{ title }}</th><th style="width:100px">Godown</th><th class="n" style="width:80px">Qty</th><th class="n" style="width:70px">Rate</th><th class="n" style="width:100px">Amount</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr><td><b>{{ r.item }}</b>{% if r.note %}<div class="rep-sub">{{ r.note }}</div>{% endif %}</td><td>{{ r.godown }}</td><td class="n">{{ '%g'|format(r.qty|round(4)) }} {{ r.unit }}</td>
+        <td class="n">{% if r.qty and r.value %}{{ rs(r.value / r.qty) }}{% endif %}</td><td class="n">{{ rs(r.value) }}</td></tr>
+    {% else %}
+      <tr><td colspan="5" class="rep-sub">Nothing moved.</td></tr>
+    {% endfor %}
+    <tr><td><b>Total</b></td><td></td><td></td><td></td><td class="n"><b>{{ rs(total) }}</b></td></tr>
+    </tbody>
+  </table>
+</div>
+{% endmacro %}
+{% block report %}
+<div class="rep-sub" style="margin-bottom:8px">
+  {{ fmt(output.output_date) }} · Production order {{ output.production_order.prod_no }}{% if output.recorded_by %} · entered by {{ output.recorded_by }}{% endif %}
+</div>
+<div style="display:flex; flex-wrap:wrap; gap:16px; align-items:flex-start">
+  {{ side('Source (Consumption)', source, source_total) }}
+  {{ side('Destination (Production)', destination, destination_total) }}
+</div>
+<table class="rep" style="max-width:420px; margin-top:16px">
+  <thead><tr><th>Output and wastage</th><th class="n">Qty</th></tr></thead>
+  <tbody>
+    <tr><td>Good</td><td class="n">{{ '%g'|format(sum.good) }} {{ sum.unit }}</td></tr>
+    {% if sum.review %}<tr><td>On hold for review</td><td class="n">{{ '%g'|format(sum.review) }} {{ sum.unit }}</td></tr>{% endif %}
+    {% if sum.rework %}<tr><td>Rework</td><td class="n">{{ '%g'|format(sum.rework) }} {{ sum.unit }}</td></tr>{% endif %}
+    <tr><td>Scrap</td><td class="n">{{ '%g'|format(sum.scrap) }} {{ sum.unit }}</td></tr>
+    <tr><td>Process loss</td><td class="n">{{ '%g'|format(sum.loss) }} {{ sum.unit }}</td></tr>
+    <tr><td><b>Total wastage (scrap + loss)</b></td><td class="n"><b>{{ '%g'|format(sum.waste) }} {{ sum.unit }} ({{ '%g'|format(sum.waste_pct) }}%)</b></td></tr>
+  </tbody>
+</table>
+{% if output.remarks %}<div class="rep-sub" style="margin-top:8px">Narration: {{ output.remarks }}</div>{% endif %}
+<div class="rep-sub" style="margin-top:8px">This journal comes from Production Output in the ERP. To change it, cancel or record the output there.</div>
+{% endblock %}

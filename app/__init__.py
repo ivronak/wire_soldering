@@ -42,6 +42,7 @@ import app.tally.reports       # noqa: F401  (Tally reports ke routes)
 import app.tally.sales         # noqa: F401  (Tally Sales voucher / Credit note)
 import app.tally.purchase      # noqa: F401  (Tally Purchase voucher / Debit note)
 import app.tally.returns       # noqa: F401  (Store ki return requests, accountant ke liye)
+import app.tally.stock_journal   # noqa: F401  (Tally Stock Journal / wastage, sirf dekhne ke liye)
 from app.sales_returns.routes import sales_returns_bp
 from app.customer_statement.routes import customer_statement_bp
 from app.sales_profit.routes import sales_profit_bp

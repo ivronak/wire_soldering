@@ -96,7 +96,8 @@ OVERRIDES = {
     "tally.returns_list": (("sales_returns", "purchase_returns"), None), "tally.returns_reject": (("sales_returns", "purchase_returns"), E),
     "tally.credit_new": (("sales_returns",), E), "tally.credit_preview": (("sales_returns",), E), "tally.credit_create": (("sales_returns",), E), "tally.credit_cancel": (("sales_returns",), E), "tally.voucher_alter_save": (("vouchers",), E), "tally.voucher_cancel": (("vouchers",), E), "tally.voucher_delete": (("vouchers",), E),
     # Tally reports (T5): Accounts reports View
-    "tally.r_daybook": (("accounts_reports",), None), "tally.r_trial_balance": (("accounts_reports",), None), "tally.r_group": (("accounts_reports",), None),
+    "tally.r_stockjournal": (("production_output", "accounts_reports"), None), "tally.r_stockjournal_view": (("production_output", "accounts_reports"), None),
+    "tally.r_daybook": (("accounts_reports",), None),"tally.r_trial_balance": (("accounts_reports",), None), "tally.r_group": (("accounts_reports",), None),
     "tally.r_ledger": (("accounts_reports",), None), "tally.r_ledger_pick": (("accounts_reports",), None), "tally.r_cashbook": (("accounts_reports",), None),
     "tally.r_receivables": (("receivables",), None), "tally.r_receivable_party": (("receivables",), None),
     "tally.r_payables": (("payables",), None), "tally.r_payable_party": (("payables",), None), "tally.voucher_view": (("vouchers",), None), "tally.r_profit_loss": (("accounts_reports",), None), "tally.r_balance_sheet": (("accounts_reports",), None),

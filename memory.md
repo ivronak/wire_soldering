@@ -348,6 +348,11 @@ Stock adjustment approve = maal kam to Dr "Stock Adjustment" (naya system ledger
 **Kya:** Posting "Output / Input CGST 9%" jaise ledger me (system ledger, `system_key` "output_cgst_9"). Pehli zaroorat par banta hai; usi naam ka haath se bana ledger ho to wahi apnaya jaata hai. Purane "Output CGST" jaise ledger aur purane voucher waise hi hain.
 **Kyun:** Client ke TallyPrime me rate-wise GST ledger hain. Posted voucher dobara nahi likhte.
 
+### Decision: Tally ka Stock Journal sirf dekhne ke liye
+**Date:** 2026-12-14
+**Kya:** Tally view me Stock Journal ERP ke Production Output se apne aap banta hai; Tally se haath ki entry nahi. Wastage = scrap + process loss (rework alag).
+**Kyun:** Hardik ne chuna. Do jagah stock entry se ERP ka production aur stock alag-alag ho sakte the.
+
 ### Decision: Party (vendor / customer) Tally se bhi banta hai, ek hi list
 **Date:** 2026-12-11
 **Kya:** Tally ke Ledger Creation se Sundry Creditors / Debtors (ya unke sub-group) me ledger banane par ERP ki Vendor / Customer row bhi banti hai; ERP ke Vendors / Customers form bhi chalte hain (button band nahi kiya; client chahe to baad me). Nayi Tally detail (mailing name, pincode, credit period, bill-by-bill...) `ledgers` table par, baaki pehle jaisi vendors / customers table par. Same naam, GSTIN ya mobile dobara nahi (GSTIN / mobile vendor aur customer ke beech chal sakta hai). Delete = chhupana (soft), hard delete nahi.
