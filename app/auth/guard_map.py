@@ -51,7 +51,7 @@ JSON_ENDPOINTS = {
     "tally.sales_preview", "tally.sales_create", "tally.sales_approve", "tally.sales_cancel", "tally.credit_preview", "tally.credit_create", "tally.credit_cancel", "tally.returns_reject",
     "tally.purchase_preview", "tally.purchase_create", "tally.purchase_cancel", "tally.debit_preview", "tally.debit_create", "tally.debit_cancel",
     "tally.ledger_create", "tally.ledger_update", "tally.ledger_toggle", "tally.group_create", "tally.group_update", "tally.group_delete",
-    "tally.sales_type_create", "tally.sales_type_update", "tally.company_gst_save",
+    "tally.sales_type_create", "tally.sales_type_update", "tally.company_gst_save", "tally.gstr1_filed",
 }
 
 # Page key jo blueprint ke default se alag hai (endpoint -> keys, level). level None = method se (GET=View, POST=Edit)
@@ -86,6 +86,8 @@ OVERRIDES = {
     "tally.sales_type_alter": (("chart_of_accounts",), E), "tally.sales_type_update": (("chart_of_accounts",), E),
     # Company ki GST detail: dekhna = Chart of accounts View, save = Edit
     "tally.company_gst_form": (("chart_of_accounts",), None), "tally.company_gst_save": (("chart_of_accounts",), E),
+    # GSTR-1: dekhna = Accounts reports View; "Mark as Filed" = GST Details jaisa Edit
+    "tally.r_gstr1": (("accounts_reports",), None), "tally.r_gstr1_section": (("accounts_reports",), None), "tally.gstr1_filed": (("chart_of_accounts",), E),
     # Tally voucher entry (T4): form kholna (GET) bhi naya / badalne ka kaam -> Vouchers ka Edit
     "tally.voucher_menu": (("vouchers",), E), "tally.voucher_new": (("vouchers",), E), "tally.voucher_alter": (("vouchers",), E),
     "tally.voucher_create": (("vouchers",), E), "tally.voucher_bills": (("vouchers",), E),

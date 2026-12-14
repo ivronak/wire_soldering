@@ -1,13 +1,17 @@
 # 3.1: Company ki GST detail (GSTIN, state, registration). Tally view ke GST returns (aage GSTR-1 / 3B) yahin se padhenge.
 # Nayi table nahi: app_settings me key -> value. Code me koi GSTIN likha hua nahi, user screen se bharta hai.
-from datetime import datetime
+from datetime import date, datetime
 
-from flask import jsonify, render_template, request, url_for
+from flask import abort, jsonify, render_template, request, url_for
 
+from app.accounts import gstr1 as G
 from app.auth import service as auth_service
 from app.extensions import db
 from app.models import AppSetting, State
-from app.tally.routes import shell_config, tally_bp
+from app.production_orders.scheduler import today_ist
+from app.tally.reports import _ctx, _voucher_url
+from app.tally.routes import allowed, shell_config, tally_bp
+from app.timeutil import format_ist, utc_now
 from app.validators import GSTIN_RE
 
 REG_TYPES = ["Regular", "Composition"]
@@ -86,3 +90,100 @@ def company_gst_save():
     auth_service.audit("company_gst.save", "app_settings", None, {"before": before, "after": values})
     db.session.commit()
     return jsonify(success=True, message="GST details saved.", redirect=url_for("tally.gateway"))
+
+
+# ---------------- 3.2: GSTR-1 report ----------------
+
+def _period_months(company):
+    # ?month=YYYY-MM (na ho to chalu mahina). Quarterly wali company ke liye us mahine ka poora quarter (Apr-Jun, Jul-Sep...)
+    today = today_ist()
+    try:
+        picked = datetime.strptime(request.args.get("month") or request.form.get("month") or "", "%Y-%m").date()
+    except ValueError:
+        picked = today
+    if company["period"] == "Quarterly":
+        first = picked.month - (picked.month - 1) % 3
+        return [(picked.year, first + i) for i in range(3)]
+    return [(picked.year, picked.month)]
+
+
+def _report():
+    company = company_gst()
+    state = db.session.get(State, int(company["state_id"])) if company["state_id"] else None
+    months = _period_months(company)
+    data = G.build(months, state.gst_state_code if state else "")
+    today = today_ist()
+    date_from, date_to = date(months[0][0], months[0][1], 1), G.month_end(months[-1])
+    label = G.month_label(months[0]) if len(months) == 1 else "%s - %s" % (G.month_label(months[0]), G.month_label(months[-1]))
+    filed = [data["filed"].get(m) for m in months]
+    info = {"company_gst": company, "label": label, "month": G.month_key(months[0]), "ended": date_to < today,
+            "filed": all(filed), "filed_on": format_ist(filed[0][0]) if all(filed) else "", "arn": filed[0][1] if all(filed) else ""}
+    ctx = _ctx("GSTR-1", date_from, date_to, today, gst=info)
+    ctx["period"] = label
+    return months, data, info, ctx
+
+
+def _neighbour(months, step):
+    index = months[0][0] * 12 + months[0][1] - 1 + step * len(months)
+    return "%04d-%02d" % (index // 12, index % 12 + 1)
+
+
+@tally_bp.route("/tally/r/gstr1")
+def r_gstr1():
+    months, data, info, ctx = _report()
+    entries = data["entries"]
+    rows = [{"key": key, "name": name, **G.totals([e for e in entries if e["section"] == key])} for key, name in G.SECTIONS]
+    return render_template("tally_r_gstr1.html", rows=rows, total=G.totals(entries), problems=len(data["problems"]),
+                           manual=len(G.manual_tax_vouchers(ctx["date_from"], ctx["date_to"])), can_file=allowed("tally.gstr1_filed", "POST"),
+                           prev_month=_neighbour(months, -1), next_month=_neighbour(months, 1), **ctx)
+
+
+@tally_bp.route("/tally/r/gstr1/<section>")
+def r_gstr1_section(section):
+    names = dict(G.SECTIONS, problems="Needs correction (not included)", manual="Accounting vouchers with Output GST (not included)")
+    if section not in names:
+        abort(404)
+    months, data, info, ctx = _report()
+
+    def link(doc):
+        voucher = G.document_voucher(doc)
+        return _voucher_url(voucher) if voucher else None
+
+    entries = [e for e in data["entries"] if e["section"] == section]
+    rows = [dict(e, href=link(e["doc"])) for e in entries]
+    problems = [{"doc": doc, "why": why, "href": link(doc)} for doc, why in data["problems"]] if section == "problems" else []
+    vouchers = [{"voucher": v, "href": _voucher_url(v)} for v in G.manual_tax_vouchers(ctx["date_from"], ctx["date_to"])] if section == "manual" else []
+    return render_template("tally_r_gstr1_section.html", section=section, section_name=names[section], rows=rows, total=G.totals(entries),
+                           by_rate=G.rate_wise(entries) if section.startswith("b2cs") else [], problems=problems, vouchers=vouchers, **ctx)
+
+
+@tally_bp.route("/tally/r/gstr1/filed", methods=["POST"])
+def gstr1_filed():
+    # "Mark as Filed": portal par bharne ke BAAD lagate hain. Isse bill nahi badalte; sirf aage ke badlav amendment me dikhte hain.
+    months, data, info, ctx = _report()
+    keys = [G.month_key(m) for m in months]
+    back = url_for("tally.r_gstr1", month=info["month"])
+    if request.form.get("action") == "unmark":
+        for month in months:
+            G.set_filed(month, None)
+        auth_service.audit("gstr1.unmark", "app_settings", None, {"months": keys})
+        db.session.commit()
+        return jsonify(success=True, message="Filed mark removed for %s." % info["label"], redirect=back)
+    if not info["company_gst"]["gstin"]:
+        return _error("Fill in the company GST Details first.")
+    if info["filed"]:
+        return _error("%s is already marked as filed." % info["label"])
+    if not info["ended"]:
+        return _error("%s is not over yet, so it cannot be marked as filed." % info["label"])
+    if any(doc["posted_at"] is not None for doc, _why in data["problems"]):
+        return _error("Correct the vouchers listed under Needs correction first.")
+    arn = (request.form.get("arn") or "").strip().upper()
+    arn = "" if arn == "-" else arn
+    if len(arn) > 20 or not (arn == "" or arn.isalnum()):
+        return _error("The ARN can only be letters and digits, up to 20.")
+    stamp = utc_now()
+    for month in months:
+        G.set_filed(month, stamp, arn)
+    auth_service.audit("gstr1.filed", "app_settings", None, {"months": keys, "arn": arn})
+    db.session.commit()
+    return jsonify(success=True, message="%s marked as filed." % info["label"], redirect=back)

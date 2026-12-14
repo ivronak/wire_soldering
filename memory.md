@@ -348,6 +348,11 @@ Stock adjustment approve = maal kam to Dr "Stock Adjustment" (naya system ledger
 **Kya:** Posting "Output / Input CGST 9%" jaise ledger me (system ledger, `system_key` "output_cgst_9"). Pehli zaroorat par banta hai; usi naam ka haath se bana ledger ho to wahi apnaya jaata hai. Purane "Output CGST" jaise ledger aur purane voucher waise hi hain.
 **Kyun:** Client ke TallyPrime me rate-wise GST ledger hain. Posted voucher dobara nahi likhte.
 
+### Decision: GSTR-1 me amendment "Mark as Filed" se pehchante hain
+**Date:** 2026-12-14
+**Kya:** Mahina "Mark as Filed" (app_settings `gstr1_filed_YYYY-MM`) hone ke baad cancel hua bill agle bina-file mahine ke Amended table me, aur purani tareekh ka naya bill agle mahine ke normal table me note ke saath. File hue mahine ke total nahi badalte. B2C Large seema: Rs 1,00,000 (Aug 2024 se), pehle 2,50,000.
+**Kyun:** ERP me bill edit nahi hota, sirf cancel aur naya; TallyPrime bhi filed mark se hi amendment alag karta hai.
+
 ### Decision: Company ki GST detail app_settings me, ek hi registration
 **Date:** 2026-12-14
 **Kya:** Company ka GSTIN, legal name, state, registration type aur GSTR-1 periodicity Tally view ki "GST Details" screen se `app_settings` me save hote hain. GST returns yahin se padhenge. Print templates ka likha hua GSTIN is se nahi badalta.

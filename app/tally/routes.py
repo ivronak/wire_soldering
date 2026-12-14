@@ -41,6 +41,7 @@ MENU = [
     ("Purchase Orders", "purchase_orders.purchase_orders_list", {}),
     ("gap",),
     ("h", "Reports"),
+    ("GSTR-1", "tally.r_gstr1", {}),
     ("Balance Sheet", "tally.r_balance_sheet", {}),
     ("Profit & Loss A/c", "tally.r_profit_loss", {}),
     ("Trial Balance", "tally.r_trial_balance", {}),

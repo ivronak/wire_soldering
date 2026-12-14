@@ -1,0 +1,59 @@
+{% extends "tally_report_base.html" %}
+{# 3.2: GSTR-1 "Return View" (Tally jaisa). Har line par Enter = us table ke bill. F2 = doosra mahina. #}
+{% block report %}
+<div class="rep-sub" style="margin-bottom:6px">
+  {% if gst.company_gst.gstin %}GSTIN {{ gst.company_gst.gstin }} · {{ gst.company_gst.period }}
+  {% else %}<b>Company GST Details are not filled in.</b> <a href="{{ url_for('tally.company_gst_form') }}">Fill them in</a>{% endif %}
+  · Status: <b>{% if gst.filed %}Filed (marked {{ gst.filed_on }}{% if gst.arn %}, ARN {{ gst.arn }}{% endif %}){% else %}Not filed{% endif %}</b>
+  · <a href="{{ url_for('tally.r_gstr1', month=prev_month) }}">&laquo; Previous</a> | <a href="{{ url_for('tally.r_gstr1', month=next_month) }}">Next &raquo;</a>
+</div>
+<table class="rep">
+  <thead><tr><th>Particulars</th><th class="n" style="width:80px">Vch Count</th><th class="n">Taxable Amt</th><th class="n">IGST</th><th class="n">CGST</th><th class="n">SGST/UTGST</th><th class="n">Tax Amt</th><th class="n">Invoice Amt</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr class="row" data-href="{{ url_for('tally.r_gstr1_section', section=r.key, month=gst.month) }}">
+      <td>{{ r.name }}</td><td class="n">{{ r.count or '' }}</td><td class="n">{{ inr(r.taxable, true) }}</td><td class="n">{{ inr(r.igst, true) }}</td>
+      <td class="n">{{ inr(r.cgst, true) }}</td><td class="n">{{ inr(r.sgst, true) }}</td><td class="n">{{ inr(r.tax, true) }}</td><td class="n">{{ inr(r.amount, true) }}</td>
+    </tr>
+  {% endfor %}
+  <tr><td><b>Total</b></td><td class="n"><b>{{ total.count or '' }}</b></td><td class="n"><b>{{ inr(total.taxable, true) }}</b></td><td class="n"><b>{{ inr(total.igst, true) }}</b></td>
+    <td class="n"><b>{{ inr(total.cgst, true) }}</b></td><td class="n"><b>{{ inr(total.sgst, true) }}</b></td><td class="n"><b>{{ inr(total.tax, true) }}</b></td><td class="n"><b>{{ inr(total.amount, true) }}</b></td></tr>
+  {% if problems %}
+    <tr class="row" data-href="{{ url_for('tally.r_gstr1_section', section='problems', month=gst.month) }}"><td><b>Needs correction (not included)</b></td><td class="n"><b>{{ problems }}</b></td><td colspan="6"></td></tr>
+  {% endif %}
+  {% if manual %}
+    <tr class="row" data-href="{{ url_for('tally.r_gstr1_section', section='manual', month=gst.month) }}"><td>Accounting vouchers with Output GST (not included)</td><td class="n">{{ manual }}</td><td colspan="6"></td></tr>
+  {% endif %}
+  </tbody>
+</table>
+<div class="rep-sub" style="margin-top:8px">Sales bills and credit notes of the period. B2C (Large) means an inter-state bill without GSTIN above 1,00,000 (2,50,000 before August 2024). HSN Summary (12) and Document Summary (13) are not part of this screen yet.</div>
+{% endblock %}
+{% block extra_bar %}{% if can_file %}<span><b>Alt+M</b>: {{ 'Remove filed mark' if gst.filed else 'Mark as Filed' }}</span>{% endif %}{% endblock %}
+{% block extra_js %}
+<script>
+  Tally.keys["f2"] = function () {
+    Tally.period(CTX.from, CTX.to, CTX.today, function (f) { location.href = {{ url_for('tally.r_gstr1')|tojson }} + "?month=" + f.slice(0, 7); });
+  };
+  {% if can_file %}
+  function sendFiled(data) {
+    data.month = {{ gst.month|tojson }};
+    fetch({{ url_for('tally.gstr1_filed')|tojson }}, { method: "POST", body: new URLSearchParams(data) })
+      .then(function (r) { return r.json().catch(function () { return { success: false, error: "Unexpected response from the server." }; }); })
+      .then(function (res) {
+        if (res.success) location.replace(res.redirect + "&msg=" + encodeURIComponent(res.message));     // replace: Esc purani (bina-file) screen par na le jaaye
+        else Tally.message("Error", res.error || "Could not save.");
+      }).catch(function () { Tally.message("Error", "Could not reach the server."); });
+  }
+  Tally.keys["alt+m"] = function () {
+    {% if gst.filed %}
+    Tally.accept({{ ('Remove the filed mark for ' ~ gst.label ~ '?')|tojson }}, function () { sendFiled({ action: "unmark" }); });
+    {% else %}
+    Tally.prompt("Mark as Filed", {{ ('ARN of the ' ~ gst.label ~ ' return (type - if you do not have it)')|tojson }}, function (arn) { sendFiled({ action: "mark", arn: arn }); });
+    {% endif %}
+  };
+  {% endif %}
+  Tally.showMsg();
+  // showMsg poori query hata deta hai; mahina URL me wapas rakho, warna reload par chalu mahina khulta
+  if (!location.search) history.replaceState(null, "", location.pathname + "?month=" + {{ gst.month|tojson }});
+</script>
+{% endblock %}
