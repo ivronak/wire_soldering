@@ -1,10 +1,12 @@
 # 3.1: Company ki GST detail (GSTIN, state, registration). Tally view ke GST returns (aage GSTR-1 / 3B) yahin se padhenge.
 # Nayi table nahi: app_settings me key -> value. Code me koi GSTIN likha hua nahi, user screen se bharta hai.
+import json
 from datetime import date, datetime
 
-from flask import abort, jsonify, render_template, request, url_for
+from flask import Response, abort, jsonify, render_template, request, url_for
 
 from app.accounts import gstr1 as G
+from app.accounts import gstr1_export as X
 from app.auth import service as auth_service
 from app.extensions import db
 from app.models import AppSetting, State
@@ -135,6 +137,7 @@ def r_gstr1():
     rows = [{"key": key, "name": name, **G.totals([e for e in entries if e["section"] == key])} for key, name in G.SECTIONS]
     return render_template("tally_r_gstr1.html", rows=rows, total=G.totals(entries), problems=len(data["problems"]),
                            bad_hsn=sum(1 for r in G.hsn_summary(entries) if not r["hsn_ok"]),
+                           json_blocked=X.blockers(data, info["company_gst"]["gstin"]), amended=len(X.amendments(data)),
                            manual=len(G.manual_tax_vouchers(ctx["date_from"], ctx["date_to"])), can_file=allowed("tally.gstr1_filed", "POST"),
                            prev_month=_neighbour(months, -1), next_month=_neighbour(months, 1), **ctx)
 
@@ -161,6 +164,25 @@ def r_gstr1_hsn():
         mine = [r for r in rows if r["kind"] == kind]
         tables.append({"name": name, "rows": mine, "total": {key: sum(r[key] for r in mine) for key in G.AMOUNT_KEYS}})
     return render_template("tally_r_gstr1_hsn.html", tables=tables, row=row, docs=docs, total=G.totals(data["entries"]), **ctx)
+
+
+@tally_bp.route("/tally/r/gstr1/export/<kind>")
+def r_gstr1_export(kind):
+    # 3.5: JSON (portal) ya Excel (CA) download. JSON tabhi banta hai jab rukawat na ho.
+    if kind not in ("json", "excel"):
+        abort(404)
+    months, data, info, ctx = _report()
+    company = info["company_gst"]
+    name = "GSTR1_%s_%s" % (company["gstin"] or "NO-GSTIN", info["month"])
+    if kind == "excel":
+        content = X.build_excel(data, months, info["label"], company["gstin"], company["legal_name"])
+        return Response(content, mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        headers={"Content-Disposition": 'attachment; filename="%s.xlsx"' % name})
+    blocked = X.blockers(data, company["gstin"])
+    if blocked:
+        return Response("The JSON file was not made. " + " ".join(blocked), 400, mimetype="text/plain")
+    return Response(json.dumps(X.build_json(data, months, company["gstin"]), indent=1), mimetype="application/json",
+                    headers={"Content-Disposition": 'attachment; filename="%s.json"' % name})
 
 
 @tally_bp.route("/tally/r/gstr1/documents")

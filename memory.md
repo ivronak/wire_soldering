@@ -857,3 +857,8 @@ Logo file: `mockups/assets/wire_soldering_logo.png` (coil/W mark, ink + copper).
 - **Date:** 2026-12-10
 - **Kya:** Naya page Inventory -> Return requests (permission key `return_requests`). Store sirf bill + qty + reason deta hai; stock aur accounts tab badalte hain jab accountant Tally -> Return Requests se note banata hai. Accountant reject bhi kar sakta hai; bina request ke seedha Credit / Debit note banana bhi chalu hai. Shortcut keys TallyPrime wali: Credit note Alt+F6, Debit note Alt+F5.
 - **Kyun:** User ne kaha 'store wale batayenge ki itna maal return karna hai, uski debit note banado, fir accountant wo kaam karega aur maal wapas jayega'.
+
+### Decision: GSTR-1 JSON aur Excel (3.5)
+- **Date:** 2026-12-14
+- **Kya:** Export GSTR-1 screen se. JSON ke field naam community sources se (GSTN ka official sample nahi mila), version "GST3.2.4" - portal / offline tool par jaancha nahi. Amendment JSON me jaan-boojh kar nahi (portal par haath se, Excel me milte hain). "Needs correction" ya kharab HSN ho to JSON nahi banta. Excel apne chhote writer `app/xlsx.py` se, koi nayi library nahi.
+- **Kyun:** Galat file portal par chadhne se behtar hai file na banna; nayi dependency live server par install karni padti.
