@@ -128,7 +128,7 @@ def create_return(invoice, return_date, reason, wanted):
     db.session.refresh(ret)
 
     result = ret.summary
-    ret.subtotal = round(result["items_total"] - result["discount_total"], 2)
+    ret.subtotal = result["items_total"]                                       # items_total me line discount pehle se ghata hua hai
     ret.tax_total = result["tax_total"]
     ret.total_amount = result["grand_total"]
     db.session.flush()

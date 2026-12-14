@@ -124,7 +124,7 @@ def create_invoice(quotation, challans, invoice_date, rates, discounts, remarks=
     result = invoice.summary
     if result["grand_total"] < 0:
         raise BillingError("The invoice total cannot be negative.")
-    invoice.subtotal = round(result["items_total"] - result["discount_total"], 2)
+    invoice.subtotal = result["items_total"]                                   # items_total me line discount pehle se ghata hua hai
     invoice.charges_total = result["charges_net"]
     invoice.tax_total = result["tax_total"]
     invoice.total_amount = result["grand_total"]
