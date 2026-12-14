@@ -1,9 +1,21 @@
 {% extends "tally_report_base.html" %}
-{% from "tally_r_macros.html" import sheet with context %}
+{% from "tally_r_macros.html" import sheet, sides_script with context %}
+{# Balance Sheet. Alt+F1 = Detailed (har party, bank, loan) <-> Condensed. #}
 {% block report %}
+<div class="rep-sub" style="margin-bottom:4px"><a href="{{ toggle_url }}" id="detail-toggle">{{ 'Condensed' if detail else 'Detailed' }} (Alt+F1)</a></div>
 <table class="rep pl">
   <thead><tr><th>Liabilities</th><th class="n" style="width:90px"></th><th class="n" style="width:120px">{{ period }}</th><th class="vsep"></th><th>Assets</th><th class="n" style="width:90px"></th><th class="n" style="width:120px">{{ period }}</th></tr></thead>
   <tbody>{{ sheet(pairs, bs.left_total, bs.right_total) }}</tbody>
 </table>
 {% if bs.difference != 0 %}<div class="rep-sub red" style="margin-top:6px">Difference in opening balances: {{ inr(bs.difference|abs) }}. This should never happen.</div>{% endif %}
+{% endblock %}
+{% block extra_bar %}<span><b>Alt+F1</b>: {{ 'Condensed' if detail else 'Detailed' }}</span>{% endblock %}
+{% block extra_js %}
+{{ sides_script() }}
+<script>
+  // replace: Esc se seedhe pichhli screen, dono view ke beech gol-gol nahi
+  var toggle = document.getElementById("detail-toggle");
+  toggle.addEventListener("click", function (e) { e.preventDefault(); location.replace(toggle.href); });
+  Tally.keys["alt+f1"] = function () { location.replace(toggle.href); };
+</script>
 {% endblock %}

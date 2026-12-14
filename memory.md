@@ -308,6 +308,10 @@ Yeh file **kyun** wala context store karti hai — jab bhi koi bada decision liy
 
 ## Key Decisions
 
+### Decision: Balance Sheet detail = Alt+F1, stock band (2026-12-14, 5.1)
+- **Kya:** Default view pehle jaisa (Condensed). Alt+F1 = Detailed (`?detail=1`), sab ledger khule, par Stock-in-hand ke andar nahi. Do-taraf sheet me Left / Right arrow se taraf chunte hain.
+- **Kyun:** Client: bank ko dene layak detail me har party / bank / loan dikhe, stock band rahe. Alt+F1 asli TallyPrime ki key hai.
+
 ### Decision: Saal ki GST report = GSTR-1 / 3B ki hi lines ka jod (2026-12-14, 4.3)
 - **Kya:** GST Annual Computation alag hisaab nahi lagata; `gstr1.build` aur `gstr3b.purchases` ko poore FY ke liye chalata hai, upar se Input / Output GST ledger se milaan dikhata hai. Output screen + Excel; GSTR-9 portal JSON nahi banaya.
 - **Kyun:** Saal ki report aur mahine ki return kabhi alag na bolein; client ki zaroorat auditor ko dene layak report hai, GSTR-9 filing CA karta hai (puchhna baaki).

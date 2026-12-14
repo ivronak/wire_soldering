@@ -89,10 +89,17 @@ def r_profit_loss():
 def r_balance_sheet():
     today, _from, date_to = _period()
     start, _end = fy_bounds(current_fy(date_to))
-    bs = TR.balance_sheet(date_to)
-    profit_line = [{"text": "Profit & Loss A/c", "amt": bs["profit"], "bold": True, "href": url_for("tally.r_profit_loss", **{"from": start.isoformat(), "to": date_to.isoformat()})}]
-    pairs = _pairs(_flat_bs(bs["liabilities"], profit_line), _flat_bs(bs["assets"]))
-    return render_template("tally_r_bs.html", bs=bs, pairs=pairs, **_ctx("Balance Sheet", start, date_to, today, single=True))
+    detail = request.args.get("detail") == "1"          # Alt+F1: Detailed <-> Condensed
+    bs = TR.balance_sheet(date_to, detail, start)
+    pl_url = url_for("tally.r_profit_loss", **{"from": start.isoformat(), "to": date_to.isoformat()})
+    profit_line = [{"text": "Profit & Loss A/c", "amt": bs["profit"], "bold": True, "href": pl_url}]
+    if detail:
+        profit_line += [{"text": "Opening Balance", "sub": bs["profit_opening"], "level": 1, "ledger": True},
+                        {"text": "Current Period", "sub": bs["profit_current"], "level": 1, "ledger": True, "href": pl_url}]
+    pairs = _pairs(_flat_bs(bs["liabilities"], detail, profit_line), _flat_bs(bs["assets"], detail))
+    toggle = dict(_q(), **({} if detail else {"detail": "1"}))
+    return render_template("tally_r_bs.html", bs=bs, pairs=pairs, detail=detail, toggle_url=url_for("tally.r_balance_sheet", **toggle),
+                           **_ctx("Balance Sheet", start, date_to, today, single=True))
 
 
 # ---------------- Outstandings (Receivables / Payables) ----------------
@@ -200,14 +207,17 @@ def _flat(rows, ledger_sub=True):
     return lines
 
 
-def _flat_bs(entries, extra=None):
+def _flat_bs(entries, detail, extra=None):
     lines = []
     for e in entries:
         lines.append({"text": e["group"].name, "amt": e["amount"], "bold": True, "href": url_for("tally.r_group", group_id=e["group"].id, **_q())})
-        for s in e["subs"]:
-            lines.append({"text": s["group"].name, "sub": s["amount"], "italic": True, "href": url_for("tally.r_group", group_id=s["group"].id, **_q())})
-        for l in e["ledgers"]:
-            lines.append({"text": l["ledger"].name, "sub": l["amount"], "italic": True, "href": url_for("tally.r_ledger", ledger_id=l["ledger"].id, **_q())})
+        for s in e["lines"]:
+            if "group" in s:
+                text, href = s["group"].name, url_for("tally.r_group", group_id=s["group"].id, **_q())
+            else:
+                text, href = s["ledger"].name, url_for("tally.r_ledger", ledger_id=s["ledger"].id, **_q())
+            # "ledger" wali line Detailed view me alag rang me dikhti hai
+            lines.append({"text": text, "sub": s["amount"], "italic": True, "href": href, "level": s["level"], "ledger": detail and "ledger" in s})
     return lines + (extra or [])
 
 

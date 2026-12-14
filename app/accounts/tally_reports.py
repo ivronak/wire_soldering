@@ -225,35 +225,49 @@ def profit_loss(date_from, date_to):
 
 # ---------------- Balance Sheet (horizontal) ----------------
 
-def balance_sheet(date_to):
-    """Left: Capital + Liabilities + Profit & Loss A/c; right: Assets. Primary groups, har ke neeche sub-groups (italic). Difference hamesha 0."""
+BS_CLOSED = ("Stock-in-hand",)          # Detailed view me bhi band rehta hai (client: stock band rahe)
+
+
+def _bs_lines(tree, figs, group, sign, detail, level=1):
+    """Group ke andar ki lines: pehle sub-groups, fir seedhe ledger. detail (Alt+F1) = sub-group ke andar ke ledger bhi (har party, bank, loan)."""
+    lines = []
+    for sub in tree.children.get(group.id, []):
+        amount = sign * _sum(figs, tree.subtree_ledgers(sub.id))["close"]
+        inside = _bs_lines(tree, figs, sub, sign, detail, level + 1) if detail and sub.name not in BS_CLOSED else []
+        # Jod 0 ho par andar party ho (ek se lena, ek ko dena) to bhi detail me dikhe
+        if amount or inside:
+            lines.append({"group": sub, "amount": amount, "level": level})
+            lines.extend(inside)
+    # Primary group me seedhe pade ledger ki line hamesha chahiye, warna neeche ka jod upar se nahi milta
+    if level == 1 or detail:
+        for ledger in tree.by_group.get(group.id, []):
+            f = figs.get(ledger.id)
+            if f and f["close"]:
+                lines.append({"ledger": ledger, "amount": sign * f["close"], "level": level})
+    return lines
+
+
+def balance_sheet(date_to, detail=False, year_start=None):
+    """Left: Capital + Liabilities + Profit & Loss A/c; right: Assets. Primary groups, har ke neeche sub-groups (italic). Difference hamesha 0.
+    detail=True: sab ledger khule, aur P&L A/c ka Opening Balance (year_start se pehle) / Current Period alag."""
     tree = Tree()
     figs = _figures(None, date_to)
     liabilities, assets = [], []
     for root in tree.children.get(None, []):
         if root.classification not in ("ASSET", "LIABILITY", "EQUITY"):
             continue
-        net = _sum(figs, tree.subtree_ledgers(root.id))["close"]
-        if net == 0:
+        sign = 1 if root.classification == "ASSET" else -1
+        net = sign * _sum(figs, tree.subtree_ledgers(root.id))["close"]
+        lines = _bs_lines(tree, figs, root, sign, detail)
+        if net == 0 and not (detail and lines):
             continue
-        subs = []
-        for sub in tree.children.get(root.id, []):
-            s = _sum(figs, tree.subtree_ledgers(sub.id))["close"]
-            if s:
-                subs.append({"group": sub, "amount": s if root.classification == "ASSET" else -s})
-        # Jo ledger seedha primary group me hai (kisi sub-group me nahi), uski bhi apni line chahiye, warna neeche ki lines ka jod upar wale se nahi milta
-        direct = []
-        for ledger in tree.by_group.get(root.id, []):
-            f = figs.get(ledger.id)
-            if f and f["close"]:
-                direct.append({"ledger": ledger, "amount": f["close"] if root.classification == "ASSET" else -f["close"]})
-        entry = {"group": root, "amount": net if root.classification == "ASSET" else -net, "subs": subs, "ledgers": direct}
-        (assets if root.classification == "ASSET" else liabilities).append(entry)
+        (assets if root.classification == "ASSET" else liabilities).append({"group": root, "amount": net, "lines": lines})
     net_profit = rpt.profit_loss(None, date_to)["net"]      # ab tak ka poora profit, paise me (nahi to Assets = Liabilities nahi milta)
     left_total = sum(r["amount"] for r in liabilities) + net_profit
     right_total = sum(r["amount"] for r in assets)
+    opening = rpt.profit_loss(None, year_start - timedelta(days=1))["net"] if detail and year_start else 0
     return {"liabilities": liabilities, "assets": assets, "profit": net_profit, "left_total": left_total, "right_total": right_total,
-            "difference": right_total - left_total}
+            "difference": right_total - left_total, "profit_opening": opening, "profit_current": net_profit - opening}
 
 
 # ---------------- Formatting ----------------

@@ -135,6 +135,11 @@ html.tally-page, body.tally-body { height: 100%; margin: 0; overflow: hidden; ba
 .tally table.pl td.ledc { font-style: italic; }
 .tally table.pl td.ledc:first-child { padding-left: 22px; }
 .tally table.pl td.amt { font-weight: 700; }
+.tally table.pl td.dtl { font-style: normal; color: #8A4B00; }          /* Balance Sheet Detailed view ke ledger (Alt+F1) */
+/* Do-taraf sheet: chuni hui line me sirf wahi taraf rangi ho jo Enter se khulegi */
+.tally table.pl tr.sel[data-side="l"] td.rs, .tally table.pl tr.sel[data-side="r"] td.ls { background-color: transparent !important; color: var(--ink, #0B1220) !important; }
+.tally table.pl tr.sel[data-side="l"] td.rs.dtl, .tally table.pl tr.sel[data-side="r"] td.ls.dtl { color: #8A4B00 !important; }
+.tally table.pl tr.sel[data-side], .tally table.pl tr.sel td.vsep { background-color: transparent !important; }
 .tally .vsep { width: 10px; border-left: 1px solid var(--t-line); padding: 0 !important; }
 .tally table.rep th.vsep { border-bottom: 1px solid var(--t-line); }
 /* Bill-wise details dialog (T1c) */
