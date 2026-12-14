@@ -308,6 +308,15 @@ Yeh file **kyun** wala context store karti hai — jab bhi koi bada decision liy
 
 ## Key Decisions
 
+### Decision: Tally view me PO / Quotation sirf dekhne ke liye, permission ERP wali (2026-12-14, 5.8)
+- **Kya:** Gateway ke "Purchase Orders" / "Quotations (Sales Orders)" ab Tally jaise register + order screen kholte hain (`app/tally/orders.py`), ERP ke page nahi. Koi button / form nahi. Permission wahi `purchase_orders` / `quotations` ka View; koi nayi permission key nahi. Total model ke `summary` se (print wala), cancelled / rejected Grand Total me nahi. Cost / margin nahi dikhate. Quotations ki hotkey O.
+- **Kyun:** Client ka niyam: PO aur Quotation Tally se nahi banenge, accountant bas dekhe. Gateway par Q = Quit hai, isliye Q se Quotations khul nahi sakta.
+- **Dhyan:** Accountant role ke paas Quotations ka View nahi hai (local data); Admin de tabhi dikhega. Delivery Note / Receipt Note abhi ERP page par hi.
+
+### Decision: Cash/Bank Books me Bank OD aur sub-group bhi, voucher ka niyam nahi badla (2026-12-14, 5.7)
+- **Kya:** Report Cash-in-hand, Bank Accounts, Bank OD A/c ke saare ledger (sub-group samet) dikhati hai. Payment / Receipt / Contra ka `is_cash_bank` niyam pehle jaisa hai: sirf seedhe Cash-in-hand / Bank Accounts wala ledger bank maana jata hai.
+- **Kyun:** Asli Tally ki Cash/Bank Books me ye teeno group hote hain. Voucher ka niyam badalna 5.7 ki maang me nahi tha.
+
 ### Decision: Tally stock value aur F7 Consumption me fixed cost shamil (2026-12-14, 5.6)
 - **Kya:** Stock Summary me Finished goods / Review stock ki value = material + fixed cost. F7 (Show Profit) ka Consumption bhi material + fixed, abhi ke rate par, ERP ke Sales > Profit jaisa. F7 ke liye Profit permission bhi chahiye.
 - **Kyun:** Books me fixed cost output ke waqt Stock-in-hand me judta hai aur bikri par COGS me jaata hai (`app/accounts/fixedcost.py`). Sirf material lene se stock Balance Sheet se kam aur profit zyada dikhta.

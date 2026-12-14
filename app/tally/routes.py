@@ -40,9 +40,9 @@ MENU = [
     ("Purchase Register", "tally.r_daybook", {"type": "Purchase"}),
     ("Credit Note Register", "tally.r_daybook", {"type": "Credit note"}),
     ("Debit Note Register", "tally.r_daybook", {"type": "Debit note"}),
-    ("Quotations (Sales Orders)", "quotations.quotations_list", {}),
+    ("Quotations (Sales Orders)", "tally.r_quotations", {}),
     ("Dispatch (Delivery Notes)", "dispatch.dispatch_list", {}),
-    ("Purchase Orders", "purchase_orders.purchase_orders_list", {}),
+    ("Purchase Orders", "tally.r_purchase_orders", {}),
     ("gap",),
     ("h", "Reports"),
     ("GSTR-1", "tally.r_gstr1", {}),
@@ -64,7 +64,8 @@ MENU = [
 
 # Gateway ke hotkey jahan pehla akshar nahi chalta (TallyPrime jaisa: D = Display, K = Day Book, S = Stock Summary). "" = koi hotkey nahi
 HOTKEYS = {"Day Book": "k", "Debit Note (Alt+F5)": "", "Debit Note Register": "", "Dispatch (Delivery Notes)": "",
-           "Stock Journal (Alt+F7)": "", "Sales Voucher (F8)": "", "Sales Waiting Approval": "", "Sales Register": ""}
+           "Stock Journal (Alt+F7)": "", "Sales Voucher (F8)": "", "Sales Waiting Approval": "", "Sales Register": "",
+           "Quotations (Sales Orders)": "o"}      # Q = Quit hai, isliye Quotations O se
 
 # Tally ke F-keys: F4 Contra, F5 Payment, F6 Receipt, F7 Journal. F8 / F9 = Sales / Purchase voucher (shell_config me)
 FKEYS = {"F4": "Contra", "F5": "Payment", "F6": "Receipt", "F7": "Journal"}

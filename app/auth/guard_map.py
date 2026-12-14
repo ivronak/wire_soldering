@@ -129,6 +129,9 @@ OVERRIDES = {
     "tally.r_stock": (("valuation", "accounts_reports"), None), "tally.r_stock_group": (("valuation", "accounts_reports"), None),
     "tally.r_stock_monthly": (("valuation", "accounts_reports"), None), "tally.r_stock_item": (("valuation", "accounts_reports"), None),
     "tally.r_stock_vouchers": (("valuation", "accounts_reports"), None),
+    # 5.8: Tally view ke order screens = wahi permission jo ERP ke PO / Quotation page ki hai
+    "tally.r_purchase_orders": (("purchase_orders",), None), "tally.r_purchase_order": (("purchase_orders",), None),
+    "tally.r_quotations": (("quotations",), None), "tally.r_quotation": (("quotations",), None),
     # 5.6: F7 ka margin sirf Profit ke View wale ko (page par Stock Summary ka haq bhi jaancha jaata hai)
     "tally.r_stock_profit": (("profit",), None), "tally.r_stock_profit_group": (("profit",), None), "tally.r_stock_profit_item": (("profit",), None),
     "tally.r_receivables": (("receivables",), None), "tally.r_receivable_party": (("receivables",), None),

@@ -1,0 +1,46 @@
+{% extends "tally_report_base.html" %}
+{# 5.8: ek Purchase Order / Quotation, Tally voucher jaisa. Sirf dekhne ke liye — yahan koi button / form nahi. #}
+{% block subtitle %} <span class="rep-sub">- {{ number }}</span>{% endblock %}
+{% block report %}
+{% set cols = 5 + (1 if done_head else 0) + (1 if show_discount else 0) %}
+<table class="rep" style="max-width:640px; margin-bottom:10px">
+  <tbody>
+    <tr><td class="rep-sub" style="width:170px">Order date</td><td>{{ fmt(when) }}</td></tr>
+  {% for label, value in facts if value %}
+    <tr><td class="rep-sub">{{ label }}</td><td>{{ fmt(value) if value.strftime is defined else value }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<table class="rep">
+  <thead><tr><th>Name of Item</th><th class="n" style="width:120px">Quantity</th>{% if done_head %}<th class="n" style="width:120px">{{ done_head }}</th>{% endif %}<th class="n" style="width:110px">Rate</th><th style="width:60px">per</th>{% if show_discount %}<th class="n" style="width:70px">Disc %</th>{% endif %}<th class="n" style="width:140px">Amount</th></tr></thead>
+  <tbody>
+  {% for l in lines %}
+    <tr><td><b>{{ l.item }}</b> <span class="rep-sub">{{ l.code }}</span></td><td class="n">{{ '%g'|format(l.qty|round(4)) }} {{ l.unit }}</td>
+      {% if done_head %}<td class="n">{{ '%g'|format((l.done or 0)|round(4)) }} {{ l.unit }}</td>{% endif %}
+      <td class="n">{{ money(l.rate) }}</td><td>{{ l.unit }}</td>
+      {% if show_discount %}<td class="n">{% if l.discount %}{{ '%g'|format(l.discount) }}{% endif %}</td>{% endif %}
+      <td class="n">{{ money(l.amount) }}</td></tr>
+  {% endfor %}
+
+  {# Charges GST se pehle lagte hain; sirf purani PO me charges par GST nahi (tax ke baad dikhte hain) #}
+  {% macro charge_lines() %}
+    {% for c in s.charge_rows %}
+    <tr><td colspan="{{ cols - 1 }}">{{ c.name }}{% if c.effect == 'minus' %} <span class="rep-sub">(less)</span>{% endif %}</td><td class="n">{{ '-' if c.effect == 'minus' else '' }}{{ money(c.amount) }}</td></tr>
+    {% endfor %}
+  {% endmacro %}
+  {% macro tax_lines() %}
+    {% if s.inter %}
+      {% if s.tax_total %}<tr><td colspan="{{ cols - 1 }}"><i>IGST</i></td><td class="n">{{ money(s.tax_total) }}</td></tr>{% endif %}
+    {% elif s.tax_total %}
+      <tr><td colspan="{{ cols - 1 }}"><i>CGST</i></td><td class="n">{{ money(s.cgst) }}</td></tr>
+      <tr><td colspan="{{ cols - 1 }}"><i>SGST</i></td><td class="n">{{ money(s.sgst) }}</td></tr>
+    {% endif %}
+  {% endmacro %}
+  {% if charges_taxed %}{{ charge_lines() }}{{ tax_lines() }}{% else %}{{ tax_lines() }}{{ charge_lines() }}{% endif %}
+
+    <tr class="tot"><td colspan="{{ cols - 1 }}">Total</td><td class="n">{{ money(s.grand_total) }}</td></tr>
+  </tbody>
+</table>
+<div class="rep-sub" style="margin-top:8px">View only. To change this order, use {{ source }} in the ERP.</div>
+{% endblock %}

@@ -1,0 +1,18 @@
+{% extends "tally_report_base.html" %}
+{# 5.8: Purchase Order / Quotation register (Tally jaisa). Enter = order kholo. Sirf dekhne ke liye. #}
+{% block report %}
+<table class="rep">
+  <thead><tr><th style="width:90px">Date</th><th>{{ party_head }}</th><th style="width:150px">Order No.</th><th style="width:220px">Status</th><th class="n" style="width:150px">Amount</th></tr></thead>
+  <tbody>
+  {% for o in orders %}
+    <tr class="row" data-href="{{ url_for(endpoint, order_id=o.id) }}" style="{{ 'font-style:italic;opacity:.7' if o.dead else '' }}">
+      <td>{{ fmt(o.date) }}</td><td><b>{{ o.party }}</b></td><td>{{ o.number }}</td><td>{{ o.status }}</td><td class="n">{{ money(o.total) }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="5" class="rep-sub" style="padding:14px 6px">{{ empty }}</td></tr>
+  {% endfor %}
+  {% if orders %}<tr class="tot"><td></td><td>Grand Total</td><td></td><td></td><td class="n">{{ money(total) }}</td></tr>{% endif %}
+  </tbody>
+</table>
+{% if any_dead %}<div class="rep-sub" style="margin-top:6px">Grand Total leaves out cancelled, short closed and rejected orders (shown in italics).</div>{% endif %}
+{% endblock %}
