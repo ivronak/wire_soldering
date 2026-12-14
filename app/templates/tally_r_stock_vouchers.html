@@ -1,0 +1,26 @@
+{% extends "tally_report_base.html" %}
+{# 5.5: ek item ke period ke aane / jaane (Tally ki "Stock Item Vouchers"), running closing ke saath #}
+{% block subtitle %} <span class="rep-sub">- {{ item.name }} ({{ item.group_name }})</span>{% endblock %}
+{% block report %}
+<table class="rep">
+  <thead>
+    <tr><th rowspan="2" style="width:80px">Date</th><th rowspan="2">Particulars</th><th rowspan="2" style="width:110px">Ref. No.</th><th class="n" colspan="2">Inwards</th><th class="n" colspan="2">Outwards</th><th class="n" colspan="2">Closing</th></tr>
+    <tr>{% for _n in range(3) %}<th class="n" style="width:80px">Quantity</th><th class="n" style="width:90px">Value</th>{% endfor %}</tr>
+  </thead>
+  <tbody>
+  <tr><td></td><td><i>Opening Balance</i></td><td></td><td></td><td></td><td></td><td></td><td class="n">{{ qty(opening.qty, unit) }}</td><td class="n">{{ money(opening.value) }}</td></tr>
+  {% for r in rows %}
+    <tr class="row" style="{{ 'font-style:italic;opacity:.7' if r.cancelled else '' }}">
+      <td>{{ fmt(r.date) }}</td><td><b>{{ r.what }}</b>{% if r.cancelled %} <span class="rep-sub">(cancelled)</span>{% endif %}</td><td>{{ r.ref_no or '' }}</td>
+      <td class="n">{{ qty(r.qty, unit) if r.inward else '' }}</td><td class="n">{{ money(r.value) if r.inward else '' }}</td>
+      <td class="n">{{ '' if r.inward else qty(r.qty, unit) }}</td><td class="n">{{ '' if r.inward else money(r.value) }}</td>
+      <td class="n">{{ qty(r.closing_qty, unit) }}</td><td class="n">{{ money(r.closing_value) }}</td>
+    </tr>
+  {% endfor %}
+  <tr class="tot"><td></td><td>Total</td><td></td>
+    <td class="n">{{ qty(period_total.in_qty, unit) }}</td><td class="n">{{ money(period_total.in_value) }}</td>
+    <td class="n">{{ qty(period_total.out_qty, unit) }}</td><td class="n">{{ money(period_total.out_value) }}</td>
+    <td class="n">{{ qty(closing_qty, unit) }}</td><td class="n">{{ money(closing_value) }}</td></tr>
+  </tbody>
+</table>
+{% endblock %}

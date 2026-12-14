@@ -51,6 +51,7 @@ MENU = [
     ("GST Annual Computation", "tally.r_gst_annual", {}),
     ("Balance Sheet", "tally.r_balance_sheet", {}),
     ("Profit & Loss A/c", "tally.r_profit_loss", {}),
+    ("Stock Summary", "tally.r_stock", {}),
     ("Trial Balance", "tally.r_trial_balance", {}),
     ("Cash / Bank Book", "tally.r_cashbook", {}),
     ("Ledger Vouchers", "tally.r_ledger_pick", {}),
@@ -61,8 +62,9 @@ MENU = [
     ("Quit to ERP", "dashboard.dashboard_page", {}),
 ]
 
-# Gateway ke hotkey jahan pehla akshar nahi chalta (TallyPrime jaisa: D = Display, K = Day Book). "" = koi hotkey nahi
-HOTKEYS = {"Day Book": "k", "Debit Note (Alt+F5)": "", "Debit Note Register": "", "Dispatch (Delivery Notes)": ""}
+# Gateway ke hotkey jahan pehla akshar nahi chalta (TallyPrime jaisa: D = Display, K = Day Book, S = Stock Summary). "" = koi hotkey nahi
+HOTKEYS = {"Day Book": "k", "Debit Note (Alt+F5)": "", "Debit Note Register": "", "Dispatch (Delivery Notes)": "",
+           "Stock Journal (Alt+F7)": "", "Sales Voucher (F8)": "", "Sales Waiting Approval": "", "Sales Register": ""}
 
 # Tally ke F-keys: F4 Contra, F5 Payment, F6 Receipt, F7 Journal. F8 / F9 = Sales / Purchase voucher (shell_config me)
 FKEYS = {"F4": "Contra", "F5": "Payment", "F6": "Receipt", "F7": "Journal"}

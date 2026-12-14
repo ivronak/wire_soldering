@@ -1,0 +1,48 @@
+{% extends "tally_report_base.html" %}
+{# 5.5: Stock Summary (group / item-wise F5) aur Stock Group Summary. Columns Tally jaise: Closing Quantity, Rate, Value #}
+{% block subtitle %}{% if group %} <span class="rep-sub">- {{ group }}</span>{% endif %}{% endblock %}
+{% block report %}
+{% if view != 'group' %}
+<div class="rep-tabs">
+  <a href="{{ url_for('tally.r_stock', **qs) }}" class="{{ 'on' if view == 'groups' else 't-other' }}">Stock groups{{ '' if view == 'groups' else ' (F5)' }}</a>
+  <a href="{{ url_for('tally.r_stock', view='items', **qs) }}" class="{{ 'on' if view == 'items' else 't-other' }}">Item-wise{{ '' if view == 'items' else ' (F5)' }}</a>
+  <a href="{{ url_for('tally.r_stock_monthly', **qs) }}" class="t-monthly">Monthly (F6)</a>
+  <a href="#" class="t-group">Choose group (F4)</a>
+</div>
+{% endif %}
+<table class="rep">
+  <thead><tr><th>Particulars</th><th class="n" style="width:150px">Quantity</th><th class="n" style="width:120px">Rate</th><th class="n" style="width:150px">Value</th></tr></thead>
+  <tbody>
+  {% for r in lines %}
+    <tr class="row {{ 'grp' if r.heading else '' }}" data-href="{{ r.url }}">
+      <td{% if view == 'items' and not r.heading %} style="padding-left:20px"{% endif %}><b>{{ r.name }}</b>{% if r.note %} <span class="rep-sub">({{ r.note }})</span>{% endif %}</td>
+      <td class="n">{{ r.qty }}</td><td class="n">{{ r.rate }}</td><td class="n">{{ r.value }}</td>
+    </tr>
+  {% else %}
+    <tr><td><i>No stock entries yet.</i></td><td></td><td></td><td></td></tr>
+  {% endfor %}
+  <tr class="tot"><td>Grand Total</td><td></td><td></td><td class="n">{{ money(total) or '0.00' }}</td></tr>
+  </tbody>
+</table>
+{% if books_note %}
+<div class="rep-sub" style="margin-top:6px">Stock-in-hand in the accounts is {{ books_note }}. The accounts add stock at the purchase bill and remove it at the sales invoice, so goods received but not billed, or dispatched but not invoiced, show as a difference.</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  // Tally ke Stock Summary ke keys: F4 = group chuno, F5 = group <-> item-wise, F6 = monthly (yahan ye voucher keys nahi)
+  (function () {
+    var other = document.querySelector(".rep-tabs a.t-other"); if (!other) return;
+    var groups = {{ picks|tojson }};
+    function choose(e) {
+      if (e && e.preventDefault) e.preventDefault();
+      Tally.openPicker("List of Stock Groups", groups, function (it) { location.href = it.url; });
+    }
+    Tally.keys["f4"] = choose;
+    Tally.keys["f5"] = function () { location.href = other.href; };
+    Tally.keys["f6"] = function () { location.href = document.querySelector(".t-monthly").href; };
+    document.querySelector(".t-group").addEventListener("click", choose);
+  })();
+</script>
+{% endblock %}

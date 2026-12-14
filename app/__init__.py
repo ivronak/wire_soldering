@@ -47,6 +47,7 @@ import app.tally.gst           # noqa: F401  (Company ki GST detail; aage GSTR-1
 import app.tally.gst3b         # noqa: F401  (4.1: GSTR-3B)
 import app.tally.gst2b         # noqa: F401  (4.2: GSTR-2B milaan)
 import app.tally.gst_annual    # noqa: F401  (4.3: saal ki GST report)
+import app.tally.stock         # noqa: F401  (5.5: Stock Summary)
 from app.sales_returns.routes import sales_returns_bp
 from app.customer_statement.routes import customer_statement_bp
 from app.sales_profit.routes import sales_profit_bp

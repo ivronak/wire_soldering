@@ -308,6 +308,11 @@ Yeh file **kyun** wala context store karti hai — jab bhi koi bada decision liy
 
 ## Key Decisions
 
+### Decision: Tally Stock Summary stock movements se banti hai, ledger se nahi (2026-12-14, 5.5)
+- **Kya:** Quantity aur value `stock_movements` + `fg_movements` + Review (hold) stock se. Godown ke beech ke transfer / issue / QC nahi ginte. Alag unit ki quantity kabhi nahi judti. Tally ke "Stock Group" ki jagah hamari category (database se).
+- **Kyun:** Tally jaisa quantity + rate + value, item aur mahine tak drill, sirf movements se milta hai. Stock-in-hand ledger sirf rakam rakhta hai.
+- **Dhyan:** Books me stock purchase bill par judta aur sales invoice par ghatta hai, movements me GRN aur dispatch par. Isliye dono me farak ho sakta hai; report ke neeche wo ledger balance likha aata hai. FIFO wahi ERP wala.
+
 ### Decision: Tally view ke Outstandings ledger se bante hain (2026-12-14, 5.4)
 - **Kya:** Tally view ke Bills Receivable / Payable `ledger_bills()` (party ledger + bill-wise, "As on" tak) se bante hain, ERP ke `app/aging` / `app/payables` se nahi. Wo ERP pages jaise the waise hain.
 - **Kyun:** Ledger ka F5 aur ye report ek hi hisaab dikhayein, total Sundry Debtors / Creditors ke balance se mile, aur purana saal chunne par sahi rahe.
