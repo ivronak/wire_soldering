@@ -1,0 +1,30 @@
+{% extends "tally_base.html" %}
+{# Company ki GST detail (Tally ke F11 > GST Registration jaisi). Ek hi registration; GST returns yahin se GSTIN lete hain. #}
+{% block title %}GST Details{% endblock %}
+{% block win_title %}Company GST Details{% endblock %}
+{% block win_close %}{{ url_for('tally.gateway') }}{% endblock %}
+
+{% block body %}
+<div class="frm">
+  <div class="heading">GST Registration Details</div>
+  <div class="row"><label>Legal name</label><span class="col">:</span><input class="fld" type="text" autocomplete="off" maxlength="100" data-f="legal_name" data-label="Legal name" data-req value="{{ row.legal_name }}" /></div>
+  <div class="row"><label>State</label><span class="col">:</span><input class="fld" type="text" autocomplete="off" data-f="state_id" data-label="State" data-req data-lookup="state" data-id="{{ state.id if state else '' }}" value="{{ state.name if state else '' }}" /></div>
+  <div class="row"><label>GSTIN / UIN</label><span class="col">:</span><input class="fld" type="text" autocomplete="off" maxlength="15" data-f="gstin" data-label="GSTIN / UIN" data-req value="{{ row.gstin }}" style="text-transform:uppercase" /></div>
+  <div class="row"><label>Registration type</label><span class="col">:</span><input class="fld" type="text" autocomplete="off" data-f="reg_type" data-label="Registration type" data-req data-lookup="regtype" data-id="{{ row.reg_type or 'Regular' }}" value="{{ row.reg_type or 'Regular' }}" /></div>
+  <div class="row"><label>Applicable from</label><span class="col">:</span><input class="fld" type="text" autocomplete="off" maxlength="11" data-f="from_date" data-label="Applicable from" value="{{ from_text }}" placeholder="DD-MM-YYYY" /></div>
+  <div class="row"><label>Periodicity of GSTR-1</label><span class="col">:</span><input class="fld" type="text" autocomplete="off" data-f="period" data-label="Periodicity of GSTR-1" data-req data-lookup="period" data-id="{{ row.period or 'Monthly' }}" value="{{ row.period or 'Monthly' }}" /></div>
+  <div class="note">GST returns in the Tally view use these details. The GSTIN printed on invoices and other documents is not changed from here.</div>
+</div>
+{% endblock %}
+
+{% block bar %}<span><b>Esc</b>: Back</span><span><b>Alt+G</b>: Go To</span><span><b>Ctrl+A</b>: Accept</span>{% endblock %}
+
+{% block page_js %}
+<script>
+  Tally.form({
+    lookups: { state: {{ states|tojson }}, regtype: {{ reg_types|tojson }}, period: {{ periods|tojson }} },
+    titles: { state: "List of States", regtype: "Registration Types", period: "Periodicity" },
+    save: function (body) { return fetch({{ save_url|tojson }}, { method: "POST", body: body }); }
+  });
+</script>
+{% endblock %}

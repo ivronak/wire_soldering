@@ -348,6 +348,11 @@ Stock adjustment approve = maal kam to Dr "Stock Adjustment" (naya system ledger
 **Kya:** Posting "Output / Input CGST 9%" jaise ledger me (system ledger, `system_key` "output_cgst_9"). Pehli zaroorat par banta hai; usi naam ka haath se bana ledger ho to wahi apnaya jaata hai. Purane "Output CGST" jaise ledger aur purane voucher waise hi hain.
 **Kyun:** Client ke TallyPrime me rate-wise GST ledger hain. Posted voucher dobara nahi likhte.
 
+### Decision: Company ki GST detail app_settings me, ek hi registration
+**Date:** 2026-12-14
+**Kya:** Company ka GSTIN, legal name, state, registration type aur GSTR-1 periodicity Tally view ki "GST Details" screen se `app_settings` me save hote hain. GST returns yahin se padhenge. Print templates ka likha hua GSTIN is se nahi badalta.
+**Kyun:** Code me GSTIN hardcode nahi karna; company ki ek hi registration hai, alag table ki zaroorat nahi.
+
 ### Decision: Tally ka Stock Journal sirf dekhne ke liye
 **Date:** 2026-12-14
 **Kya:** Tally view me Stock Journal ERP ke Production Output se apne aap banta hai; Tally se haath ki entry nahi. Wastage = scrap + process loss (rework alag).

@@ -28,7 +28,9 @@ Yeh file **live progress tracker** hai. Har module/step complete hote hi yahan u
 > - **Discount bug theek (commit baaki):** line discount wale sales bill / credit note me subtotal se discount do baar ghat raha tha (farak Round Off me). Ab `subtotal = items_total`. Local data me koi galat bill nahi. **Live par deploy se pehle jaanchna hai** ki koi discount wala bill / credit note pehle se galat save to nahi (ho to sudharne ka tareeka user se poochna).
 > - Discount fix commit `ee62e88`.
 > - **2.8 POORA (commit baaki) → Step 2 poora:** Tally view me **Stock Journal** (Alt+F7, sirf dekhne ke liye): har Posted Production Output = ek journal (baayein Consumption, daayein Production), wastage = scrap + process loss aur %. `app/tally/stock_journal.py`. Migration nahi. Entry ERP me hi.
-> - **Aage:** Step 3 GSTR-1 (3.1-3.7).
+> - 2.8 commit `ab65379`.
+> - **3.1 POORA (commit baaki):** Tally view > Masters > **GST Details**: legal name, state, GSTIN, registration type, applicable from, GSTR-1 Monthly / Quarterly. `app/tally/gst.py` (`company_gst()`), `app_settings` table me, migration nahi. **Local / live par value abhi bhari nahi** (screen se bharni hai).
+> - **Aage:** 3.2 GSTR-1 report (phir 3.3-3.7).
 
 > **2026-12-11 - Asli TallyPrime ki study POORI** (client laptop, doosri Claude session se): notes `tally_study_notes.md`, maang ki list me section 4B. **Agla:** Step 1 = Tally se party ledger (Sundry Creditors / Debtors me create, field kram notes ke section 5 jaisa, bank detail, bill-by-bill, GSTIN / mobile duplicate check, Branch / Divisions group). Code abhi nahi badla.
 

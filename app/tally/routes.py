@@ -18,6 +18,7 @@ MENU = [
     ("Alter", "tally.alter_menu", {}),
     ("Display", "tally.display_menu", {}),
     ("Chart of Accounts", "tally.chart", {}),
+    ("GST Details", "tally.company_gst_form", {}),
     ("gap",),
     ("h", "Transactions"),
     ("Accounting Vouchers", "tally.voucher_menu", {}),
