@@ -8,7 +8,7 @@ Yeh file **live progress tracker** hai. Har module/step complete hote hi yahan u
 
 ## Current Focus
 
-> **Abhi kahan hain (2026-12-14):** Tally checklist me Step 1-4 poore, Step 5 me 5.1-5.8 poore. **Aage: 5.9.** Ye sab local par hai, push / live deploy nahi hua. Live par deploy se pehle: `flask db upgrade`, aur discount wale purane bill / credit note jaanchna.
+> **Abhi kahan hain (2026-12-14):** Tally checklist me Step 1-4 poore, Step 5 bhi poora. **Aage: Step 6 (6.1 report print).** Ye sab local par hai, push / live deploy nahi hua. Live par deploy se pehle: `flask db upgrade`, aur discount wale purane bill / credit note jaanchna.
 
 > **2026-12-11 - Tally Step 1 POORA (party master Tally se)** — local par bana aur test hua (64/64 + browser), commit ho gaya (`a8b90d5`), **live deploy BAAKI**. Migration `a7d2f9c4b1e8` local DB par lag chuki (backup `instance/erp.db.bak_before_party_*`).
 > - Ledger Creation me Sundry Creditors / Debtors (aur sub-group) chunne par party khaane; saath me Vendor / Customer row banti hai. Naya file `app/accounts/party.py`.
@@ -67,7 +67,9 @@ Yeh file **live progress tracker** hai. Har module/step complete hote hi yahan u
 > - **5.7 POORA:** **Cash / Bank Book** ab Tally jaisi **Cash/Bank Books** report: Cash-in-hand, Bank Accounts, Bank OD ke ledger aur closing balance (Debit / Credit). Ledger par Enter = Monthly Summary -> mahine par Enter = vouchers. Har ledger ke Monthly Summary me ab **bar graph** bhi. Koi migration nahi. Dhyan: Bank OD aur Bank Accounts ke sub-group wale ledger ko Payment / Receipt / Contra abhi bank nahi maante (purana rule).
 > - (5.7 commit `f9601bf`.)
 > - **5.8 POORA:** **Purchase Order** aur **Quotation (Sales Order)** ab Tally jaisi screen me, **sirf dekhne ke liye**: register (tareekh, party, number, status, amount) -> Enter = order (items, rate, Received / Dispatched, GST, total). Permission wahi jo ERP ke PO / Quotation page ki hai. Gateway par Quotations ki key **O** (Q = Quit). Stock view 5.5 me ho chuka. Koi migration nahi. **Dhyan:** Accountant role ke paas Quotations ka View nahi hai, Admin Roles screen se de, tabhi use dikhega. Delivery Note / Receipt Note abhi Tally format me nahi.
-> - **Aage:** 5.9 Pichhli baar ka rate (bill banate waqt).
+> - (5.8 commit `c4b1bd8`.)
+> - **5.9 POORA → Step 5 poora:** Tally Sales voucher (F8) me har item ke neeche **pichhli baar kis rate par diya** (is party ko; na diya ho to kisi aur ko) aur **margin %**; **Alt+L** = pichhle 5 bill (is party + baaki party). Margin sirf **Profit** ke View wale ko. Sirf Posted bill ginte hain. Saath me: is screen par har line ki cost browser tak jaati thi, ab nahi jaati. ERP ke invoice drawer me ye nahi joda. Koi migration nahi. Code: `app/sales_invoices/history.py`.
+> - **Aage:** 6.1 Report print (Alt+P).
 
 > **2026-12-11 - Asli TallyPrime ki study POORI** (client laptop, doosri Claude session se): notes `tally_study_notes.md`, maang ki list me section 4B. **Agla:** Step 1 = Tally se party ledger (Sundry Creditors / Debtors me create, field kram notes ke section 5 jaisa, bank detail, bill-by-bill, GSTIN / mobile duplicate check, Branch / Divisions group). Code abhi nahi badla.
 

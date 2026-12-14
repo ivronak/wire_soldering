@@ -118,7 +118,9 @@
       tr.innerHTML = '<td><b>' + T.esc(line.product) + '</b> <span class="v-sub">' + T.esc(line.code) + '</span></td><td class="n">' + qty + " " + T.esc(line.unit) +
         '</td><td class="n"><input class="t-in num r" value="' + it.rate + '"></td><td class="n"><input class="t-in num d" value="' + it.disc + '"></td><td class="n g">' + line.gst + '</td><td class="n a">-</td>';
       $("#s-rows").appendChild(tr); items.push(it);
+      addLastRate(it);
       var ri = $(".r", tr), di = $(".d", tr);
+      [ri, di].forEach(function (inp) { inp.addEventListener("focus", function () { current = it; }); });
       [ri, di].forEach(function (inp) {
         inp.addEventListener("input", function () { var c = inp.value.replace(/[^0-9.]/g, ""); if (c !== inp.value) inp.value = c; it.rate = ri.value; it.disc = di.value; dirty = true; schedule(); });
         inp.addEventListener("focus", function () { inp.select(); });
@@ -137,6 +139,41 @@
     schedule();
   }
   function focusItem(i, which) { var it = items[i]; if (!it) { focusCharge(0, "name"); return; } var el = $(which === "rate" ? ".r" : ".d", it.el); el.focus(); }
+
+  /* ---------- 5.9: pichhla rate ---------- */
+  var current = null;          // cursor jis item par tha (Alt+L isi ka)
+  function money(n) { return Number(n).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 4 }); }
+  function marginText(s) { return s.margin === null || s.margin === undefined ? "" : s.margin.toFixed(2) + "%"; }
+  function describe(s, unit) {
+    return money(s.rate) + (s.disc ? " less " + s.disc + "%" : "") + " on " + s.date + " (" + s.no + ", " + s.qty + " " + unit + ")" + (marginText(s) ? ", margin " + marginText(s) : "");
+  }
+  // Item ki line ke neeche: is party ko pichhli baar kitne me diya; kabhi nahi diya to kisi aur ko kitne me
+  function addLastRate(it) {
+    var last = it.line.last, mine = last.party[0], other = last.others[0];
+    var text = mine ? "Last to this party: " + describe(mine, it.line.unit)
+      : other ? "Not billed to this party before. Last billed to " + other.party + ": " + describe(other, it.line.unit)
+      : "No earlier bill for this item.";
+    var tr = document.createElement("tr"); tr.className = "lr";
+    tr.innerHTML = '<td colspan="6"><span class="v-sub">' + T.esc(text) + "</span>" + (last.party.length + last.others.length > 1 ? '<a href="#">Alt+L: earlier rates</a>' : "") + "</td>";
+    $("#s-rows").appendChild(tr);
+    var more = $("a", tr);
+    if (more) more.addEventListener("click", function (e) { e.preventDefault(); showRates(it); });
+  }
+  function showRates(it) {
+    var margin = it.line.last.party.concat(it.line.last.others).some(function (s) { return s.margin !== undefined; });
+    function part(title, rows) {
+      var head = '<tr class="grp"><td colspan="' + (margin ? 7 : 6) + '">' + title + "</td></tr>";
+      if (!rows.length) return head + '<tr><td colspan="' + (margin ? 7 : 6) + '" class="v-sub">No bill yet.</td></tr>';
+      return head + rows.map(function (s) {
+        return "<tr><td>" + s.date + "</td><td>" + T.esc(s.no) + "</td><td>" + T.esc(s.party) + '</td><td class="n">' + s.qty + " " + T.esc(it.line.unit) + '</td><td class="n">' + money(s.rate) +
+          '</td><td class="n">' + (s.disc || "") + "</td>" + (margin ? '<td class="n">' + marginText(s) + "</td>" : "") + "</tr>";
+      }).join("");
+    }
+    T.dialog.open("Earlier rates - " + it.line.product,
+      '<table class="rep lasts"><thead><tr><th>Date</th><th>Bill No.</th><th>Party</th><th class="n">Quantity</th><th class="n">Rate</th><th class="n">Disc %</th>' + (margin ? '<th class="n">Margin</th>' : "") + "</tr></thead><tbody>" +
+      part("This party", it.line.last.party) + part("Other parties", it.line.last.others) + '</tbody></table><div class="v-sub" style="margin-top:8px">Enter or Esc: close</div>',
+      [T.dialog.close]);
+  }
 
   /* ---------- Charges ---------- */
   function addCharge(init) {
@@ -229,6 +266,10 @@
     if (e.key === "Escape" && /INPUT|TEXTAREA/.test((e.target || {}).tagName || "") && !document.querySelector(".lookup.open") && !document.querySelector(".dlg-bg.open") && !e.defaultPrevented) { e.preventDefault(); e.stopPropagation(); quit(); }
   }, true);
   T.keys["ctrl+a"] = accept; T.keys["f2"] = function () { dateEl.focus(); };
+  T.keys["alt+l"] = function () {
+    var it = items.indexOf(current) > -1 ? current : items[0];
+    if (it) showRates(it); else T.message("Earlier rates", "Choose the party and the order first.");
+  };
   var typeLink = document.getElementById("side-type");     // F8: voucher type dobara chunna (sirf jab ek se zyada type ho)
   if (typeLink) T.keys["f8"] = function () { location.href = typeLink.href; };
   T.keys["escape"] = quit;      // list band karne ke baad wala Esc bhi bhara hua data bina pooche na phenke

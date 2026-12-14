@@ -117,6 +117,10 @@ html.tally-page, body.tally-body { height: 100%; margin: 0; overflow: hidden; ba
 .tally table.v th { text-align: left; font-weight: 600; border-top: 1px solid var(--t-strong); border-bottom: 1px solid var(--t-strong); padding: 2px 6px; color: var(--ink-muted, #475266); }
 .tally table.v th.n, .tally table.v td.n { text-align: right; }
 .tally table.v td { padding: 2px 6px; vertical-align: top; }
+/* 5.9: item ke neeche pichhle rate ki line aur Alt+L wali list */
+.tally table.v tr.lr td { padding-top: 0; }
+.tally table.v tr.lr a { margin-left: 10px; font-size: 12px; color: var(--accent-text, #0A3CA6); text-decoration: underline; }
+.tally .dlg .db table.lasts { min-width: 640px; text-align: left; }
 .tally .v-foot { position: absolute; left: 12px; right: 12px; bottom: 8px; display: flex; justify-content: space-between; align-items: flex-end; }
 .tally .v-foot textarea { width: 420px; height: 54px; font: inherit; border: 1px solid var(--accent-border, #BCD2FA); background: var(--accent-soft, #EDF3FF); padding: 3px 5px; resize: none; outline: none; color: var(--ink, #0B1220); }
 .tally .v-foot textarea:focus { border-color: var(--accent, #0B5BEF); }

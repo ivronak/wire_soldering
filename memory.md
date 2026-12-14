@@ -308,6 +308,10 @@ Yeh file **kyun** wala context store karti hai — jab bhi koi bada decision liy
 
 ## Key Decisions
 
+### Decision: Pichhla rate Posted bill se, margin sirf Profit permission wale ko (2026-12-14, 5.9)
+- **Kya:** Tally Sales voucher me item ke neeche pichhle bill ka rate (pehle isi party ka), Alt+L par 5 + 5 bill. Quotation ka rate nahi ginte, sirf Posted bill. Margin % wahi hisaab jo Stock Summary F7 ka (`invoice_parts` / `cost_of`), aur `profit` View ke bina browser ko bheja hi nahi jaata. Is screen ke data se line ki `cost` bhi hata di.
+- **Kyun:** Client: "bechte waqt dikhe ki pichhli baar kis rate / margin par diya tha". "Diya tha" = jo bill hua. Margin se cost ka andaza lagta hai, isliye server par hi rokna.
+
 ### Decision: Tally view me PO / Quotation sirf dekhne ke liye, permission ERP wali (2026-12-14, 5.8)
 - **Kya:** Gateway ke "Purchase Orders" / "Quotations (Sales Orders)" ab Tally jaise register + order screen kholte hain (`app/tally/orders.py`), ERP ke page nahi. Koi button / form nahi. Permission wahi `purchase_orders` / `quotations` ka View; koi nayi permission key nahi. Total model ke `summary` se (print wala), cancelled / rejected Grand Total me nahi. Cost / margin nahi dikhate. Quotations ki hotkey O.
 - **Kyun:** Client ka niyam: PO aur Quotation Tally se nahi banenge, accountant bas dekhe. Gateway par Q = Quit hai, isliye Q se Quotations khul nahi sakta.

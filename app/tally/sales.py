@@ -16,10 +16,11 @@ from app.models import Charge, Customer, DeliveryChallan, Quotation, SalesInvoic
 from app.production_orders.scheduler import today_ist
 from app.return_requests import service as return_service
 from app.sales_invoices.billing import BillingError, approve_loss, cancel_invoice, challan_totals, create_invoice, next_invoice_no, unbilled_challans
+from app.sales_invoices.history import last_rates, sales_of
 from app.sales_invoices.routes import drawer_data, todo_rows
 from app.sales_returns.returns import ReturnError, cancel_return, create_return, returnable_invoices, returnable_qty, returned_qty
 from app.tally.returns import prefill
-from app.tally.routes import shell_config, tally_bp
+from app.tally.routes import allowed, shell_config, tally_bp
 from app.tax import calc_tax, line_value
 
 
@@ -48,9 +49,16 @@ def _party_data():
     """Party (customer) jinke challan ka bill abhi nahi bana: [{id, label, bal, quotations: [...]}] — drawer_data wahi purana, customer ke hisaab se jodkar."""
     rows = todo_rows()
     drawer = drawer_data(rows)
+    # 5.9: har item ka pichhla bill rate. Margin % sirf Profit ke View wale ko (F7 jaisa hi niyam)
+    sales = sales_of([line.product_id for row in rows for line in row["q"].lines])
+    with_margin = allowed("tally.r_stock_profit")
     parties = {}
     for row, quote in zip(rows, drawer):
         customer = row["q"].customer
+        product_of = {line.id: line.product_id for line in row["q"].lines}
+        for line in quote["lines"]:
+            line.pop("cost", None)      # ERP drawer ka data hai; is screen ko cost nahi chahiye, isliye browser tak nahi bhejte
+            line["last"] = last_rates(sales.get(product_of[line["line_id"]], []), customer.id, with_margin)
         party = parties.setdefault(customer.id, {"id": customer.id, "label": customer.name, "quotations": [], "buyer": _buyer_details(customer),
                                                  "bal": dr_cr_text(-(customer.ledger.current_balance if customer.ledger else 0))})
         for item in quote["challans"]:                       # Dispatch Details popup challan se pehle se bhara aata hai

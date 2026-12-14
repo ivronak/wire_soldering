@@ -99,6 +99,17 @@ def totals(moves):
             "qty": q4(in_qty - out_qty), "value": q2(in_value - out_value)}
 
 
+def invoice_parts(invoice, line):
+    """Is bill line ka maal kis challan line (batch) se gaya: [(qty, challan_line), ...]."""
+    return [(cl.qty, cl) for challan in invoice.challans if challan.status in ("Ready", "Dispatched")
+            for cl in challan.lines if cl.quotation_line_id == line.quotation_line_id]
+
+
+def cost_of(parts):
+    """Us maal ki material + fixed cost (abhi ke rate par). F7 ka Consumption aur "pichhla margin" (5.9) dono isi se."""
+    return q2(sum(q * ((cl.unit_cost or 0) + fixed_per_unit(cl.batch)) for q, cl in parts))
+
+
 def sale_rows(date_from, date_to):
     """5.6 (F7): period ki item-wise bikri. Invoice apni tareekh par (+), credit note apni tareekh par (-) — books jaisa.
     value = discount ke baad, GST ke bina. cost (Tally ka "Consumption") = us maal ki material + fixed cost, abhi ke rate par
@@ -110,15 +121,14 @@ def sale_rows(date_from, date_to):
         unit = product.base_unit.code if product.base_unit else ""
         rows.append({"key": ("fg", product.id, unit), "name": product.name, "unit": unit, "group": ("fg", product.category_id),
                      "group_name": product.category.name, "date": day, "source": source, "source_id": source_id, "ref_no": ref_no, "party": party,
-                     "qty": q4(qty), "value": q2(value), "cost": q2(sum(q * ((cl.unit_cost or 0) + fixed_per_unit(cl.batch)) for q, cl in parts))})
+                     "qty": q4(qty), "value": q2(value), "cost": cost_of(parts)})
 
     invoices = SalesInvoice.query.filter(SalesInvoice.status == "Posted", SalesInvoice.is_deleted == False,
                                          SalesInvoice.invoice_date >= date_from, SalesInvoice.invoice_date <= date_to).all()
     for invoice in invoices:
-        sent = [cl for challan in invoice.challans if challan.status in ("Ready", "Dispatched") for cl in challan.lines]
         for line in invoice.lines:
-            parts = [(cl.qty, cl) for cl in sent if cl.quotation_line_id == line.quotation_line_id]
-            add(line, invoice.invoice_date, "invoice", invoice.id, invoice.invoice_no, invoice.quotation.customer.name, line.qty, line.net_value, parts)
+            add(line, invoice.invoice_date, "invoice", invoice.id, invoice.invoice_no, invoice.quotation.customer.name, line.qty, line.net_value,
+                invoice_parts(invoice, line))
     returns = SalesReturn.query.filter(SalesReturn.status == "Posted", SalesReturn.is_deleted == False,
                                        SalesReturn.return_date >= date_from, SalesReturn.return_date <= date_to).all()
     for ret in returns:
