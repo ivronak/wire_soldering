@@ -124,6 +124,7 @@ OVERRIDES = {
     "tally.r_stockjournal": (("production_output", "accounts_reports"), None), "tally.r_stockjournal_view": (("production_output", "accounts_reports"), None),
     "tally.r_daybook": (("accounts_reports",), None),"tally.r_trial_balance": (("accounts_reports",), None), "tally.r_group": (("accounts_reports",), None),
     "tally.r_ledger": (("accounts_reports",), None), "tally.r_ledger_pick": (("accounts_reports",), None), "tally.r_cashbook": (("accounts_reports",), None),
+    "tally.r_ledger_monthly": (("accounts_reports",), None), "tally.r_ledger_bills": (("accounts_reports",), None), "tally.account_books": (("accounts_reports",), None),
     "tally.r_receivables": (("receivables",), None), "tally.r_receivable_party": (("receivables",), None),
     "tally.r_payables": (("payables",), None), "tally.r_payable_party": (("payables",), None), "tally.voucher_view": (("vouchers",), None), "tally.r_profit_loss": (("accounts_reports",), None), "tally.r_balance_sheet": (("accounts_reports",), None),
     # Branch add warehouse form ke andar se

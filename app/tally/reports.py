@@ -3,9 +3,10 @@
 # F2 = period badlo (URL ?from=&to=, drill-down links me bhi saath jaata hai). Hisaab app/accounts/tally_reports.py me. Permission: Accounts reports View.
 from datetime import date, datetime
 
-from flask import render_template, request, url_for
+from flask import abort, render_template, request, url_for
 
 from app.accounts import tally_reports as TR
+from app.accounts.billrefs import party_of
 from app.accounts.fy import current_fy, fy_bounds
 from app.accounts.posting import VOUCHER_TYPES
 from app.extensions import db
@@ -73,8 +74,30 @@ def r_ledger(ledger_id):
     today, date_from, date_to = _period()
     ledger = db.get_or_404(Ledger, ledger_id)
     opening, rows, dr_total, cr_total, closing = TR.ledger_vouchers(ledger, date_from, date_to)
-    return render_template("tally_r_ledger.html", ledger=ledger, opening=opening, rows=rows, dr_total=dr_total, cr_total=cr_total, closing=closing,
-                           **_ctx("Ledger Vouchers", date_from, date_to, today))
+    return render_template("tally_r_ledger.html", ledger=ledger, view="vouchers", party=party_of(ledger), opening=opening, rows=rows,
+                           dr_total=dr_total, cr_total=cr_total, closing=closing, **_ctx("Ledger Vouchers", date_from, date_to, today))
+
+
+# 5.3: usi ledger ke do aur roop — F6 mahine-wise, F5 bill-wise (sirf party ledger)
+@tally_bp.route("/tally/r/ledger/<int:ledger_id>/monthly")
+def r_ledger_monthly(ledger_id):
+    today, date_from, date_to = _period()
+    ledger = db.get_or_404(Ledger, ledger_id)
+    opening, rows, dr_total, cr_total, closing = TR.ledger_monthly(ledger, date_from, date_to)
+    return render_template("tally_r_ledger_monthly.html", ledger=ledger, view="monthly", party=party_of(ledger), opening=opening, rows=rows,
+                           dr_total=dr_total, cr_total=cr_total, closing=closing, **_ctx("Ledger Monthly Summary", date_from, date_to, today))
+
+
+@tally_bp.route("/tally/r/ledger/<int:ledger_id>/bills")
+def r_ledger_bills(ledger_id):
+    today, _from, as_on = _period()
+    ledger = db.get_or_404(Ledger, ledger_id)
+    party = party_of(ledger)
+    if party is None:
+        abort(404)
+    rows, balance = TR.ledger_bills(ledger, as_on)
+    return render_template("tally_r_ledger_bills.html", ledger=ledger, view="bills", party=party, rows=rows, balance=balance,
+                           **_ctx("Ledger Outstandings", as_on, as_on, today, single=True))
 
 
 @tally_bp.route("/tally/r/profit_loss")
@@ -145,21 +168,37 @@ def r_payable_party(party_id):
 
 # ---------------- Ledger / Cash-Bank Book: pehle ledger chuno (Tally ka "Select Ledger"), phir Ledger Vouchers ----------------
 
-def _ledger_pick(title, ledgers, back):
-    items = [{"id": l.id, "label": l.name, "right": l.group.name, "url": url_for("tally.r_ledger", ledger_id=l.id, **_q())} for l in ledgers]
-    return render_template("tally_pick.html", items=items, title="List of Ledgers", heading=title, back=back, config=shell_config(back=back))
+def _ledger_pick(title, ledgers):
+    _today, _from, date_to = _period()
+    balances = TR.ledger_balances(date_to)
+    items = []
+    for l in ledgers:                                               # naam ke saamne group aur baaki rakam (5.3)
+        cents = balances.get(l.id, 0)
+        right = "%s  |  %s" % (l.group.name, TR.dr_cr(cents)) if cents else l.group.name
+        items.append({"id": l.id, "label": l.name, "right": right, "url": url_for("tally.r_ledger", ledger_id=l.id, **_q())})
+    back = url_for("tally.account_books" if request.args.get("via") == "books" else "tally.gateway")
+    return render_template("tally_pick.html", items=items, title="List of Ledgers", heading=title, back=back, config=shell_config(back=back),
+                           note="Balances are as on %s." % _fmt(date_to))
 
 
 @tally_bp.route("/tally/r/ledgers")
 def r_ledger_pick():
-    return _ledger_pick("Ledger Vouchers", Ledger.query.filter_by(is_active=True).order_by(Ledger.name).all(), url_for("tally.gateway"))
+    return _ledger_pick("Ledger Vouchers", Ledger.query.filter_by(is_active=True).order_by(Ledger.name).all())
 
 
 @tally_bp.route("/tally/r/cashbook")
 def r_cashbook():
     from app.accounts.manual import is_cash_bank
     ledgers = [l for l in Ledger.query.filter_by(is_active=True).order_by(Ledger.name).all() if is_cash_bank(l)]
-    return _ledger_pick("Cash / Bank Book", ledgers, url_for("tally.gateway"))
+    return _ledger_pick("Cash / Bank Book", ledgers)
+
+
+@tally_bp.route("/tally/account_books")
+def account_books():
+    # Tally ka D-A-L raasta: Display -> Account Books -> Ledger
+    back = url_for("tally.display_menu" if allowed("tally.display_menu") else "tally.gateway")
+    items = [("Ledger", url_for("tally.r_ledger_pick", via="books")), ("Cash / Bank Book", url_for("tally.r_cashbook", via="books"))]
+    return render_template("tally_menu.html", title="Account Books", items=items, back=back, config=shell_config(back=back))
 
 
 # ---------------- Voucher display (read-only): auto vouchers + item-wise detail ----------------

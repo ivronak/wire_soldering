@@ -308,6 +308,10 @@ Yeh file **kyun** wala context store karti hai — jab bhi koi bada decision liy
 
 ## Key Decisions
 
+### Decision: Ledger bill-wise "As on" tareekh se hisaab (2026-12-14, 5.3)
+- **Kya:** Bill-wise me sirf us tareekh tak ke bill, payment aur return ginte hain. Jo balance kisi bill / ref par nahi hai wo "On Account" line. Gateway hotkey: D = Display, K = Day Book (TallyPrime jaisa).
+- **Kyun:** Purana saal chunne par (Alt+F2) screen us din jaisi dikhe, aur jod hamesha ledger balance se mile. Client Tally ke D-A-L raaste ka aadi hai.
+
 ### Decision: Alt+F2 ka Current Period session me (2026-12-14, 5.2)
 - **Kya:** Alt+F2 se chuna period login session me (`session["tally_period"]`), database me nahi. Chalu saal chuno to choice hat jaati hai (aaj tak). F2 = sirf us report ka period (URL).
 - **Kyun:** Har user apna saal dekhe, ek ka badlav doosre par na pade; login par hamesha chalu saal se shuru, taaki purane saal me atka na rahe.

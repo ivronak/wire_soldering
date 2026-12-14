@@ -13,7 +13,7 @@ from app.auth import registry as R
 from app.auth import service as auth_service
 from app.extensions import db
 from app.models import ChartOfAccountsGroup, Ledger, SalesVoucherType, State, Voucher
-from app.tally.routes import shell_config, tally_bp
+from app.tally.routes import allowed, shell_config, tally_bp
 
 
 def _json_error(message, status=400):
@@ -56,8 +56,9 @@ def alter_menu():
 
 @tally_bp.route("/tally/display")
 def display_menu():
-    return _menu("Display", [("Chart of Accounts", url_for("tally.chart")), ("Ledger", url_for("tally.pick_display", kind="ledger")),
-                             ("Group", url_for("tally.pick_display", kind="group")), ("Voucher Types", url_for("tally.voucher_types"))],
+    books = [("Account Books", url_for("tally.account_books"))] if allowed("tally.account_books") else []
+    return _menu("Display", books + [("Chart of Accounts", url_for("tally.chart")), ("Ledger", url_for("tally.pick_display", kind="ledger")),
+                                     ("Group", url_for("tally.pick_display", kind="group")), ("Voucher Types", url_for("tally.voucher_types"))],
                  url_for("tally.gateway"))
 
 

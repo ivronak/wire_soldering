@@ -8,7 +8,7 @@
 <div class="frm">
   <div class="heading">{{ heading }}</div>
   <div class="row"><label>Name</label><span class="col">:</span><input class="fld" id="pick" type="text" autocomplete="off" data-esc-back /></div>
-  <div class="note">Type to search the list, then press Enter to open.</div>
+  <div class="note">Type to search the list, then press Enter to open.{% if note %} {{ note }}{% endif %}</div>
 </div>
 {% endblock %}
 

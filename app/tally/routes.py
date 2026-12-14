@@ -61,12 +61,16 @@ MENU = [
     ("Quit to ERP", "dashboard.dashboard_page", {}),
 ]
 
+# Gateway ke hotkey jahan pehla akshar nahi chalta (TallyPrime jaisa: D = Display, K = Day Book). "" = koi hotkey nahi
+HOTKEYS = {"Day Book": "k", "Debit Note (Alt+F5)": "", "Debit Note Register": "", "Dispatch (Delivery Notes)": ""}
+
 # Tally ke F-keys: F4 Contra, F5 Payment, F6 Receipt, F7 Journal. F8 / F9 = Sales / Purchase voucher (shell_config me)
 FKEYS = {"F4": "Contra", "F5": "Payment", "F6": "Receipt", "F7": "Journal"}
 
 
 # Go To (Alt+G) me menu ke alawa seedhe kaam bhi: (label, endpoint, kwargs)
 EXTRA_GOTO = [
+    ("Account Books", "tally.account_books", {}),
     ("Create Ledger", "tally.ledger_new", {}),
     ("Alter Ledger", "tally.pick_alter", {"kind": "ledger"}),
     ("Create Group", "tally.group_new", {}),
@@ -154,7 +158,7 @@ def gateway():
     today = today_ist()
     first, last = saved_period() or fy_bounds(current_fy(today))
     from app.tally.returns import waiting_for_me      # Gateway par "Return Requests (2)" dikhane ke liye
-    return render_template("tally_gateway.html", active_nav="tally", menu=MENU, fkeys=FKEYS, company=COMPANY, today=today,
+    return render_template("tally_gateway.html", active_nav="tally", menu=MENU, hotkeys=HOTKEYS, fkeys=FKEYS, company=COMPANY, today=today,
                            waiting_returns=len(waiting_for_me()),
                            period=f"{first.day}-{first:%b}-{first.year} to {last.day}-{last:%b}-{last.year}",
                            config=shell_config(back=url_for("dashboard.dashboard_page")))

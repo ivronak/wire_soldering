@@ -17,7 +17,9 @@
       {% if m[0] == 'h' %}<div class="mh">{{ m[1] }}</div>
       {% elif m[0] == 'gap' %}<div class="gap"></div>
       {% elif can_do(m[1], 'GET') %}
-        <a href="{{ url_for(m[1], **m[2]) }}" data-key="{{ m[0][0] }}"><span class="u">{{ m[0][0] }}</span>{{ m[0][1:] }}{% if m[1] == 'tally.returns_list' and waiting_returns %} <b>({{ waiting_returns }})</b>{% endif %}</a>
+        {% set key = hotkeys.get(m[0], m[0][0]) %}
+        {% set at = m[0].lower().find(key.lower()) if key else -1 %}
+        <a href="{{ url_for(m[1], **m[2]) }}" data-key="{{ key }}">{% if key %}{{ m[0][:at] }}<span class="u">{{ m[0][at] }}</span>{{ m[0][at + 1:] }}{% else %}{{ m[0] }}{% endif %}{% if m[1] == 'tally.returns_list' and waiting_returns %} <b>({{ waiting_returns }})</b>{% endif %}</a>
       {% endif %}
     {% endfor %}
   </div>

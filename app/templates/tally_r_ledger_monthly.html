@@ -1,0 +1,16 @@
+{% extends "tally_r_ledger_base.html" %}
+{# 5.3: Ledger Monthly Summary. Mahine par Enter = us mahine ke vouchers #}
+{% block table %}
+<table class="rep">
+  <thead><tr><th>Particulars</th><th class="n" style="width:150px">Debit</th><th class="n" style="width:150px">Credit</th><th class="n" style="width:190px">Closing Balance</th></tr></thead>
+  <tbody>
+  <tr><td><i>Opening Balance</i></td><td></td><td></td><td class="n">{{ dr_cr(opening) }}</td></tr>
+  {% for r in rows %}
+    <tr class="row" data-href="{{ url_for('tally.r_ledger', ledger_id=ledger.id, **{'from': r['from'].isoformat(), 'to': r['to'].isoformat()}) }}">
+      <td><b>{{ r.label }}</b></td><td class="n">{{ inr(r.dr, true) }}</td><td class="n">{{ inr(r.cr, true) }}</td><td class="n">{{ dr_cr(r.closing) }}</td>
+    </tr>
+  {% endfor %}
+  <tr class="tot"><td>Grand Total</td><td class="n">{{ inr(dr_total) }}</td><td class="n">{{ inr(cr_total) }}</td><td class="n">{{ dr_cr(closing) }}</td></tr>
+  </tbody>
+</table>
+{% endblock %}

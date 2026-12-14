@@ -1,6 +1,5 @@
-{% extends "tally_report_base.html" %}
-{% block subtitle %} <span class="rep-sub">- {{ ledger.name }} ({{ ledger.group.name }})</span>{% endblock %}
-{% block report %}
+{% extends "tally_r_ledger_base.html" %}
+{% block table %}
 <table class="rep">
   <thead><tr><th style="width:90px">Date</th><th>Particulars</th><th style="width:110px">Vch Type</th><th style="width:150px">Vch No.</th><th class="n" style="width:130px">Debit</th><th class="n" style="width:130px">Credit</th></tr></thead>
   <tbody>

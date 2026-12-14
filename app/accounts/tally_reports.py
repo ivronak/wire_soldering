@@ -9,7 +9,8 @@ from app.accounts import reports as rpt
 from app.accounts.manual import is_cash_bank
 from app.accounts.posting import paise
 from app.extensions import db
-from app.models import ChartOfAccountsGroup, Ledger, Voucher, VoucherEntry, entry_cents
+from app.models import (ChartOfAccountsGroup, Customer, Ledger, PurchaseInvoice, Quotation, SalesInvoice, Vendor, Voucher, VoucherBillRef, VoucherEntry,
+                        entry_cents)
 
 DIRECT_EXPENSE_ROOTS = ("Purchase Accounts", "Direct Expenses")
 INDIRECT_INCOME_ROOTS = ("Indirect Incomes",)
@@ -146,6 +147,88 @@ def ledger_vouchers(ledger, date_from, date_to):
         dr_total += cents if e.side == "Dr" else 0
         cr_total += cents if e.side == "Cr" else 0
     return opening, rows, dr_total, cr_total, opening + dr_total - cr_total
+
+
+# ---------------- 5.3: ledger ke baaki, mahine-wise aur bill-wise ----------------
+
+def ledger_balances(date_to):
+    """{ledger_id: Dr - Cr paise} date_to tak — ledger ki naam wali list me baaki rakam ke liye."""
+    return {ledger_id: dr - cr for ledger_id, (dr, cr) in dr_cr_movements(None, date_to).items()}
+
+
+def ledger_monthly(ledger, date_from, date_to):
+    """Ledger Monthly Summary. Return (opening, rows, dr_total, cr_total, closing) paise me; har mahine ki row: from, to, label, dr, cr, closing."""
+    query = (db.session.query(Voucher.voucher_date, VoucherEntry.side, VoucherEntry.amount).select_from(VoucherEntry)
+             .join(Voucher, Voucher.id == VoucherEntry.voucher_id).filter(VoucherEntry.ledger_id == ledger.id, Voucher.voucher_date <= date_to))
+    opening, months = 0, {}
+    for day, side, amount in query.all():
+        cents = paise(amount)
+        if day < date_from:
+            opening += cents if side == "Dr" else -cents
+        else:
+            months.setdefault((day.year, day.month), [0, 0])[0 if side == "Dr" else 1] += cents
+    rows, running, month_start = [], opening, date_from.replace(day=1)
+    while month_start <= date_to:
+        next_start = (month_start + timedelta(days=32)).replace(day=1)
+        dr, cr = months.get((month_start.year, month_start.month), (0, 0))
+        running += dr - cr
+        rows.append({"from": max(month_start, date_from), "to": min(next_start - timedelta(days=1), date_to),
+                     "label": month_start.strftime("%B %Y"), "dr": dr, "cr": cr, "closing": running})
+        month_start = next_start
+    return opening, rows, sum(r["dr"] for r in rows), sum(r["cr"] for r in rows), running
+
+
+def _bill_row(bill_date, ref, note, opening, pending, due, as_on, voucher):
+    return {"date": bill_date, "ref": ref, "note": note, "opening": opening, "pending": pending, "due": due,
+            "late": max((as_on - due).days, 0) if due else 0, "voucher": voucher}
+
+
+def ledger_bills(ledger, as_on):
+    """Party ledger ke baaki bills "as_on" tak (Tally ki Ledger Outstandings). Us tareekh ke baad ke bill, payment aur return nahi ginte.
+    Return (rows, balance) paise me, Dr plus / Cr minus. Jo balance kisi bill ya naam wale ref par nahi hai wo aakhri "On Account" line hai,
+    isliye rows ka jod hamesha ledger ke balance ke barabar rehta hai."""
+    def voucher_of(source_type, source_id):
+        return Voucher.query.filter_by(source_type=source_type, source_id=source_id, reverses_voucher_id=None, status="Posted").first()
+
+    def refs_paid(doc):
+        return sum(paise(r.amount) for r in doc.bill_refs if r.voucher.status == "Posted" and r.voucher.voucher_date <= as_on)
+
+    rows = []
+    for customer in Customer.query.filter_by(ledger_id=ledger.id, is_deleted=False).all():
+        invoices = (SalesInvoice.query.join(Quotation, Quotation.id == SalesInvoice.quotation_id)
+                    .filter(Quotation.customer_id == customer.id, SalesInvoice.status == "Posted", SalesInvoice.is_deleted == False,      # noqa: E712
+                            SalesInvoice.invoice_date <= as_on).all())
+        for inv in invoices:
+            received = sum(paise(a.amount) for a in inv.allocations if a.receipt and a.receipt.status == "Posted" and a.receipt.receipt_date <= as_on)
+            returned = sum(paise(r.total_amount) for r in inv.returns if r.status == "Posted" and not r.is_deleted and r.return_date <= as_on)
+            pending = paise(inv.total_amount) - received - refs_paid(inv) - returned
+            if pending > 0:
+                rows.append(_bill_row(inv.invoice_date, inv.invoice_no, "", paise(inv.total_amount), pending, inv.due_on, as_on,
+                                      voucher_of("sales_invoice", inv.id)))
+    for vendor in Vendor.query.filter_by(ledger_id=ledger.id, is_deleted=False).all():
+        bills = PurchaseInvoice.query.filter(PurchaseInvoice.vendor_id == vendor.id, PurchaseInvoice.status == "Posted",
+                                             PurchaseInvoice.is_deleted == False, PurchaseInvoice.invoice_date <= as_on).all()      # noqa: E712
+        for bill in bills:
+            paid = sum(paise(a.amount) for a in bill.payment_allocations if a.payment and a.payment.status == "Posted" and a.payment.payment_date <= as_on)
+            returned = sum(paise(r.total_amount) for r in bill.returns if r.status == "Posted" and r.return_date <= as_on)
+            pending = paise(bill.total_amount) - paid - refs_paid(bill) - returned
+            if pending > 0:      # vendor ka bill hume dena hai: Cr (minus)
+                rows.append(_bill_row(bill.invoice_date, bill.vendor_invoice_no or bill.pi_no, bill.pi_no if bill.vendor_invoice_no else "",
+                                      -paise(bill.total_amount), -pending, bill.due_on, as_on, voucher_of("purchase_invoice", bill.id)))
+    named = (VoucherBillRef.query.join(Voucher, Voucher.id == VoucherBillRef.voucher_id)
+             .filter(VoucherBillRef.ledger_id == ledger.id, VoucherBillRef.ref_type.in_(("New Ref", "Advance")),
+                     Voucher.status == "Posted", Voucher.voucher_date <= as_on).all())
+    for ref in named:
+        side = next((e.side for e in ref.voucher.entries if e.ledger_id == ledger.id), "Cr")
+        cents = paise(ref.amount) if side == "Dr" else -paise(ref.amount)
+        rows.append(_bill_row(ref.voucher.voucher_date, ref.ref_name, ref.ref_type, cents, cents, ref.due_date, as_on, ref.voucher))
+    rows.sort(key=lambda r: (r["date"], r["ref"]))
+
+    balance = ledger_balances(as_on).get(ledger.id, 0)
+    rest = balance - sum(r["pending"] for r in rows)
+    if rest:
+        rows.append(_bill_row(None, "On Account", "", None, rest, None, as_on, None))
+    return rows, balance
 
 
 # ---------------- Day Book ----------------

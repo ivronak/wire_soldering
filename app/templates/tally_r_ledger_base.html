@@ -1,0 +1,22 @@
+{% extends "tally_report_base.html" %}
+{# 5.3: ek ledger ki teen screens (Vouchers / Monthly F6 / Bill-wise F5) ka common hissa. Child sirf {% block table %} bharta hai #}
+{% block subtitle %} <span class="rep-sub">- {{ ledger.name }} ({{ ledger.group.name }})</span>{% endblock %}
+{% block report %}
+<div class="rep-tabs">
+  <a href="{{ url_for('tally.r_ledger', ledger_id=ledger.id, **qs) }}" class="{{ 'on' if view == 'vouchers' else '' }}">Vouchers</a>
+  <a href="{{ url_for('tally.r_ledger_monthly', ledger_id=ledger.id, **qs) }}" id="t-monthly" class="{{ 'on' if view == 'monthly' else '' }}">Monthly (F6)</a>
+  {% if party %}<a href="{{ url_for('tally.r_ledger_bills', ledger_id=ledger.id, **qs) }}" id="t-bills" class="{{ 'on' if view == 'bills' else '' }}">Bill-wise (F5)</a>{% endif %}
+</div>
+{% block table %}{% endblock %}
+{% endblock %}
+
+{# F5 / F6 upar ke links me hi likhe hain; neeche ki patti me jagah nahi bachti #}
+{% block extra_js %}
+<script>
+  // Ledger screen par F6 = Monthly aur (party ledger par) F5 = Bill-wise, TallyPrime jaisa; baaki jagah ye voucher keys hain
+  [["f6", "t-monthly"], ["f5", "t-bills"]].forEach(function (pair) {
+    var link = document.getElementById(pair[1]);
+    if (link) Tally.keys[pair[0]] = function () { if (!link.classList.contains("on")) location.href = link.href; };
+  });
+</script>
+{% endblock %}

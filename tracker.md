@@ -53,7 +53,10 @@ Yeh file **live progress tracker** hai. Har module/step complete hote hi yahan u
 > - **5.1 POORA:** Balance Sheet me **Alt+F1** = Detailed / Condensed: har party, bank, loan ka ledger (alag rang), P&L A/c ka Opening Balance / Current Period; Stock-in-hand band rehta hai. **Left / Right arrow** se Liabilities / Assets taraf chuno (P&L me bhi; pehle Enter hamesha baayi taraf kholta tha). Koi migration nahi.
 > - 5.1 commit `06eb965`.
 > - **5.2 POORA:** **Alt+F2** (Gateway ya kisi report par; "Current Period" / neeche wale button par click bhi) = poore Tally view ka period. Saari reports, Gateway ka Current Period aur GST reports usi par khulti hain; F2 pehle jaisa sirf us ek report ka. Session me rehta hai: dobara login par chalu saal. Koi migration nahi.
-> - **Aage:** 5.3 Ledger report (naam se list, mahine-wise aur bill-wise).
+> - 5.2 commit `107089f`.
+> - **5.3 POORA:** Gateway se **D → A → L** (Display → Account Books → Ledger). Ledger list me naam ke saamne baaki rakam. Ledger kholne par **F6 = Monthly** (mahine par Enter = us mahine ke vouchers) aur party ledger par **F5 = Bill-wise** ("As on" tareekh tak ke baaki bill, New Ref / Advance, On Account; jod hamesha ledger balance ke barabar). Gateway par ab D = Display, K = Day Book. Koi migration nahi.
+> - **Dhyan:** Receivables / Payables report purana saal chunne par bhi aaj tak ke payment ginti hai — 5.4 me theek karna.
+> - **Aage:** 5.4 Receivable / Payable bill-wise (kitne din late, Tally wale column).
 
 > **2026-12-11 - Asli TallyPrime ki study POORI** (client laptop, doosri Claude session se): notes `tally_study_notes.md`, maang ki list me section 4B. **Agla:** Step 1 = Tally se party ledger (Sundry Creditors / Debtors me create, field kram notes ke section 5 jaisa, bank detail, bill-by-bill, GSTIN / mobile duplicate check, Branch / Divisions group). Code abhi nahi badla.
 
