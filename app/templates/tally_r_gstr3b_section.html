@@ -1,0 +1,53 @@
+{% extends "tally_report_base.html" %}
+{# GSTR-3B ki ek line ke document. Enter = voucher. #}
+{% block subtitle %} <span class="rep-sub">- {{ section_name }}</span>{% endblock %}
+{% block report %}
+{% if section == 'problems' %}
+  <table class="rep">
+    <thead><tr><th style="width:90px">Date</th><th>Vendor</th><th style="width:130px">Vch No.</th><th>What to correct</th><th class="n" style="width:130px">Bill Amt</th></tr></thead>
+    <tbody>
+    {% for p in problems %}
+      <tr class="row" {% if p.href %}data-href="{{ p.href }}"{% endif %}><td>{{ fmt(p.doc.date) }}</td><td><b>{{ p.doc.party }}</b> <span class="rep-sub">{{ p.doc.gstin }}</span></td><td>{{ p.doc.no }}</td><td>{{ p.why }}</td><td class="n">{{ inr(p.doc.value) }}</td></tr>
+    {% else %}
+      <tr><td colspan="5" class="rep-sub">Nothing needs correction.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+{% elif section == 'manual' %}
+  <table class="rep">
+    <thead><tr><th style="width:90px">Date</th><th>Vch Type</th><th style="width:140px">Vch No.</th><th>Narration</th><th class="n">IGST</th><th class="n">CGST</th><th class="n">SGST/UTGST</th></tr></thead>
+    <tbody>
+    {% for v in vouchers %}
+      <tr class="row" {% if v.href %}data-href="{{ v.href }}"{% endif %}><td>{{ fmt(v.voucher.voucher_date) }}</td><td>{{ v.voucher.voucher_type }}</td><td>{{ v.voucher.voucher_no }}</td><td>{{ v.voucher.narration or '' }}</td><td class="n">{{ inr(v.igst, true) }}</td><td class="n">{{ inr(v.cgst, true) }}</td><td class="n">{{ inr(v.sgst, true) }}</td></tr>
+    {% else %}
+      <tr><td colspan="7" class="rep-sub">No such vouchers.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+{% else %}
+  <table class="rep">
+    <thead><tr><th style="width:90px">Date</th><th>Particulars</th><th style="width:100px">Vch Type</th><th style="width:130px">Vch No.</th><th class="n">Taxable Amt</th><th class="n">IGST</th><th class="n">CGST</th><th class="n">SGST/UTGST</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr class="row" {% if r.href %}data-href="{{ r.href }}"{% endif %}>
+        <td>{{ fmt(r.doc.date) }}</td>
+        <td><b>{{ r.doc.party }}</b> <span class="rep-sub">{{ r.doc.gstin or 'Unregistered' }}</span>
+          {% if r.doc.ref %}<div class="rep-sub">Supplier bill {{ r.doc.ref }}</div>{% endif %}
+          {% if r.note %}<div class="rep-sub">{{ r.note }}</div>{% endif %}</td>
+        <td>{{ r.kind }}</td><td>{{ r.no }}</td><td class="n">{{ inr(r.taxable) }}</td><td class="n">{{ inr(r.igst, true) }}</td><td class="n">{{ inr(r.cgst, true) }}</td><td class="n">{{ inr(r.sgst, true) }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="8" class="rep-sub">Nothing here for {{ gst.label }}.</td></tr>
+    {% endfor %}
+    {% if rows %}<tr><td></td><td><b>Total</b></td><td></td><td></td><td class="n"><b>{{ inr(total.taxable) }}</b></td><td class="n"><b>{{ inr(total.igst, true) }}</b></td><td class="n"><b>{{ inr(total.cgst, true) }}</b></td><td class="n"><b>{{ inr(total.sgst, true) }}</b></td></tr>{% endif %}
+    </tbody>
+  </table>
+{% endif %}
+{% endblock %}
+{% block extra_js %}
+<script>
+  Tally.keys["f2"] = function () {
+    Tally.period(CTX.from, CTX.to, CTX.today, function (f) { location.href = location.pathname + "?month=" + f.slice(0, 7); });
+  };
+</script>
+{% endblock %}

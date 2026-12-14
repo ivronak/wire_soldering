@@ -1,0 +1,90 @@
+{% extends "tally_report_base.html" %}
+{# 4.1: GSTR-3B (portal ke form jaisa kram). Line par Enter = uske bill. F2 = doosra mahina. Raqam paise me aati hai. #}
+{% macro amounts(v, show_taxable=true) %}
+  <td class="n">{{ inr(v.taxable, true) if show_taxable else '' }}</td><td class="n">{{ inr(v.igst, true) }}</td><td class="n">{{ inr(v.cgst, true) }}</td><td class="n">{{ inr(v.sgst, true) }}</td>
+{% endmacro %}
+{% macro drill(section) %}class="row" data-href="{{ url_for('tally.r_gstr3b_section', section=section, month=gst.month) }}"{% endmacro %}
+{% block report %}
+<div class="rep-sub" style="margin-bottom:6px">
+  {% if gst.company_gst.gstin %}GSTIN {{ gst.company_gst.gstin }} · {{ gst.company_gst.period }}
+  {% else %}<b>Company GST Details are not filled in.</b> <a href="{{ url_for('tally.company_gst_form') }}">Fill them in</a>{% endif %}
+  · Status: <b>{% if gst.filed %}Filed (marked {{ gst.filed_on }}{% if gst.arn %}, ARN {{ gst.arn }}{% endif %}){% else %}Not filed{% endif %}</b>
+  · GSTR-1: <a href="{{ url_for('tally.r_gstr1', month=gst.month) }}">{{ 'filed' if gst.gstr1_filed else 'not filed' }}</a>
+  · <a href="{{ url_for('tally.r_gstr3b', month=prev_month) }}">&laquo; Previous</a> | <a href="{{ url_for('tally.r_gstr3b', month=next_month) }}">Next &raquo;</a>
+</div>
+<table class="rep">
+  <thead><tr><th>Particulars</th><th class="n" style="width:130px">Taxable Amt</th><th class="n" style="width:110px">IGST</th><th class="n" style="width:110px">CGST</th><th class="n" style="width:110px">SGST/UTGST</th></tr></thead>
+  <tbody>
+    <tr><td colspan="5"><b>3.1 Outward supplies and inward supplies liable to reverse charge</b></td></tr>
+    <tr {{ drill('outward') }}><td>(a) Outward taxable supplies</td>{{ amounts(taxable) }}</tr>
+    <tr><td>(b) Outward taxable supplies (zero rated)</td>{{ amounts(zero) }}</tr>
+    <tr {{ drill('nil') }}><td>(c) Other outward supplies (nil rated, exempted)</td>{{ amounts(nil) }}</tr>
+    <tr><td>(d) Inward supplies liable to reverse charge</td>{{ amounts(zero) }}</tr>
+    <tr><td>(e) Non-GST outward supplies</td>{{ amounts(zero) }}</tr>
+
+    <tr><td colspan="5"><b>3.2 Of 3.1 (a): inter-state supplies to unregistered persons</b></td></tr>
+    <tr {{ drill('interstate') }}><td>All places of supply</td><td class="n">{{ inr(interstate.taxable, true) }}</td><td class="n">{{ inr(interstate.igst, true) }}</td><td></td><td></td></tr>
+    {% for s in states %}
+      <tr><td style="padding-left:28px">{{ s.state }}</td><td class="n">{{ inr(s.taxable, true) }}</td><td class="n">{{ inr(s.igst, true) }}</td><td></td><td></td></tr>
+    {% endfor %}
+
+    <tr><td colspan="5"><b>4 Eligible ITC</b></td></tr>
+    <tr><td>(A) (1) Import of goods</td>{{ amounts(zero, false) }}</tr>
+    <tr><td>(A) (2) Import of services</td>{{ amounts(zero, false) }}</tr>
+    <tr><td>(A) (3) Inward supplies liable to reverse charge</td>{{ amounts(zero, false) }}</tr>
+    <tr><td>(A) (4) Inward supplies from ISD</td>{{ amounts(zero, false) }}</tr>
+    <tr {{ drill('itc') }}><td>(A) (5) All other ITC</td>{{ amounts(itc, false) }}</tr>
+    <tr><td>(B) ITC reversed</td>{{ amounts(zero, false) }}</tr>
+    <tr><td><b>(C) Net ITC available (A - B)</b></td>{{ amounts(itc, false) }}</tr>
+
+    <tr><td colspan="5"><b>5 Exempt, nil rated and non-GST inward supplies</b></td></tr>
+    <tr {{ drill('inward_nil') }}><td>Composition, exempt and nil rated: inter-state</td><td class="n">{{ inr(inward_nil.inter, true) }}</td><td></td><td></td><td></td></tr>
+    <tr {{ drill('inward_nil') }}><td>Composition, exempt and nil rated: intra-state</td><td class="n">{{ inr(inward_nil.intra, true) }}</td><td></td><td></td><td></td></tr>
+
+    <tr><td colspan="5"><b>Tax on sales against ITC of this period</b></td></tr>
+    <tr><td>Tax on outward supplies</td><td></td><td class="n">{{ inr(liability.igst, true) }}</td><td class="n">{{ inr(liability.cgst, true) }}</td><td class="n">{{ inr(liability.sgst, true) }}</td></tr>
+    <tr><td>Net ITC</td><td></td><td class="n">{{ inr(itc.igst, true) }}</td><td class="n">{{ inr(itc.cgst, true) }}</td><td class="n">{{ inr(itc.sgst, true) }}</td></tr>
+    <tr><td><b>Difference (tax - ITC)</b></td><td></td><td class="n"><b>{{ inr(difference.igst, true) }}</b></td><td class="n"><b>{{ inr(difference.cgst, true) }}</b></td><td class="n"><b>{{ inr(difference.sgst, true) }}</b></td></tr>
+
+    {% if problems %}
+      <tr {{ drill('problems') }}><td><b style="color:#B91C1C">Purchases that need correction ({{ problems }}), ITC not included</b></td><td colspan="4"></td></tr>
+    {% endif %}
+    {% if manual %}
+      <tr {{ drill('manual') }}><td><b style="color:#B91C1C">Accounting vouchers with Input GST ({{ manual }}), not included</b></td><td colspan="4">GST in them: {{ inr(manual_tax, true) }}</td></tr>
+    {% endif %}
+    {% if sales_problems or sales_manual %}
+      <tr class="row" data-href="{{ url_for('tally.r_gstr1', month=gst.month) }}"><td><b style="color:#B91C1C">Some sales are not included. Open GSTR-1 to see them.</b></td><td colspan="4"></td></tr>
+    {% endif %}
+  </tbody>
+</table>
+<div class="rep-sub" style="margin-top:8px">Sales figures are the same as GSTR-1. ITC comes from posted purchase bills less debit notes; match it with GSTR-2B before filing. Reverse charge, imports, ITC reversal, interest and late fee are not recorded here. "Difference" is not the amount to pay: the portal sets credit of one head against another and adds last month's ITC balance.</div>
+{% endblock %}
+{% block extra_bar %}{% if can_file %}<span><b>Alt+M</b>: {{ 'Remove filed mark' if gst.filed else 'Mark as Filed' }}</span>{% endif %}{% endblock %}
+{% block extra_js %}
+<script>
+  Tally.keys["f2"] = function () {
+    Tally.period(CTX.from, CTX.to, CTX.today, function (f) { location.href = {{ url_for('tally.r_gstr3b')|tojson }} + "?month=" + f.slice(0, 7); });
+  };
+  {% if can_file %}
+  function sendFiled(data) {
+    data.month = {{ gst.month|tojson }};
+    fetch({{ url_for('tally.gstr3b_filed')|tojson }}, { method: "POST", body: new URLSearchParams(data) })
+      .then(function (r) { return r.json().catch(function () { return { success: false, error: "Unexpected response from the server." }; }); })
+      .then(function (res) {
+        if (res.success) location.replace(res.redirect + "&msg=" + encodeURIComponent(res.message));
+        else Tally.message("Error", res.error || "Could not save.");
+      }).catch(function () { Tally.message("Error", "Could not reach the server."); });
+  }
+  Tally.keys["alt+m"] = function () {
+    {% if gst.filed %}
+    Tally.accept({{ ('Remove the filed mark for ' ~ gst.label ~ '?')|tojson }}, function () { sendFiled({ action: "unmark" }); });
+    {% else %}
+    Tally.prompt("Mark as Filed", {{ ('ARN of the ' ~ gst.label ~ ' return (type - if you do not have it)')|tojson }}, function (arn) { sendFiled({ action: "mark", arn: arn }); });
+    {% endif %}
+  };
+  {% endif %}
+  Tally.showMsg();
+  // showMsg poori query hata deta hai; mahina URL me wapas rakho
+  if (!location.search) history.replaceState(null, "", location.pathname + "?month=" + {{ gst.month|tojson }});
+</script>
+{% endblock %}

@@ -60,21 +60,21 @@ def month_label(month):
     return date(month[0], month[1], 1).strftime("%B %Y")
 
 
-def filed_months():
-    """{(saal, mahina): (file mark karne ka UTC time, ARN)}. Khaali value = mark hata diya gaya."""
+def filed_months(prefix=FILED_PREFIX):
+    """{(saal, mahina): (file mark karne ka UTC time, ARN)}. Khaali value = mark hata diya gaya. prefix: GSTR-1 ya GSTR-3B."""
     out = {}
-    for row in AppSetting.query.filter(AppSetting.key.like(FILED_PREFIX + "%")).all():
+    for row in AppSetting.query.filter(AppSetting.key.like(prefix + "%")).all():
         if not row.value:
             continue
-        year, number = row.key[len(FILED_PREFIX):].split("-")
+        year, number = row.key[len(prefix):].split("-")
         stamp, _bar, arn = row.value.partition("|")
         out[(int(year), int(number))] = (datetime.fromisoformat(stamp), arn)
     return out
 
 
-def set_filed(month, stamp, arn=""):
+def set_filed(month, stamp, arn="", prefix=FILED_PREFIX):
     # stamp None = mark hatao (row rehti hai, value khaali)
-    key = FILED_PREFIX + month_key(month)
+    key = prefix + month_key(month)
     row = AppSetting.query.filter_by(key=key).first()
     if row is None:
         row = AppSetting(key=key)

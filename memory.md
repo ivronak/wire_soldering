@@ -308,6 +308,10 @@ Yeh file **kyun** wala context store karti hai — jab bhi koi bada decision liy
 
 ## Key Decisions
 
+### Decision: GSTR-3B = GSTR-1 ke sales + Posted purchase bill ka ITC (2026-12-14, 4.1)
+- **Kya:** 3.1 / 3.2 `gstr1.build` se hi. ITC bill ki tareekh wale mahine me (debit note ghatata hai, 4B me nahi); 3B "Filed" mark ke baad aaya bill agle khule mahine me. 3B filed mark se pehle GSTR-1 filed zaroori. Haath ke Input GST voucher ITC me apne aap nahi judte.
+- **Kyun:** Dono return alag na bolein; file kiye ank baad me na badlein; haath ke voucher me ITC ka haq (jaise 17(5) wala kharcha) software tay nahi kar sakta, accountant kare. Set-off / cash payable portal karta hai, isliye hum sirf farak dikhate hain.
+
 ### Decision: HSN se GST rate = apni HSN list, sirf form me chunna (2026-12-14, 3.7)
 - **Kya:** `hsn_rates` table user bharta hai; Product / Raw material form me HSN likhte hi Tax rate dropdown chunta hai. Server par ya purane item / bill me apne aap kuch nahi badalta. Alag rate wale item list me sirf dikhte hain.
 - **Kyun:** Sarkari HSN rate badalte rehte hain, isliye code me hardcode nahi aur koi paid service nahi. Rate chupke se badalna = galat bill ka khatra; user save se pehle dekh leta hai. Tareekh wale badlav GST Rates (3.6) se hi.

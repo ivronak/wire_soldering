@@ -44,6 +44,7 @@ import app.tally.purchase      # noqa: F401  (Tally Purchase voucher / Debit not
 import app.tally.returns       # noqa: F401  (Store ki return requests, accountant ke liye)
 import app.tally.stock_journal   # noqa: F401  (Tally Stock Journal / wastage, sirf dekhne ke liye)
 import app.tally.gst           # noqa: F401  (Company ki GST detail; aage GSTR-1)
+import app.tally.gst3b         # noqa: F401  (4.1: GSTR-3B)
 from app.sales_returns.routes import sales_returns_bp
 from app.customer_statement.routes import customer_statement_bp
 from app.sales_profit.routes import sales_profit_bp
