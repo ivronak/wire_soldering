@@ -38,7 +38,10 @@ def _voucher_times():
     return posted, reversed_at
 
 
-def _doc(record, source, invoice, line_rates, charges, times):
+def _doc(record, source, invoice, items, charges, times):
+    # items = [(bill line, qty)]; HSN summary (saal ki report) ke liye maal ki detail bhi saath rakhte hain
+    bill_lines = [getattr(row, "invoice_line", row) for row, _qty in items]          # debit note ki line -> bill ki line
+    line_rates = [(row.taxable_amount, bill_line.tax_percent) for (row, _qty), bill_line in zip(items, bill_lines)]
     posted, reversed_at = times
     vendor, inter = invoice.vendor, invoice.tax_type == "inter"
     amounts = dict.fromkeys(HEADS, 0)
@@ -47,6 +50,11 @@ def _doc(record, source, invoice, line_rates, charges, times):
     lines = calc_tax(line_rates, charges)["lines"]
     taxed = sum(G.paise(line["taxable"]) for line in lines if line["rate"])
     nil = sum(G.paise(line["taxable"]) for line in lines if not line["rate"])
+    goods = []
+    for (_row, qty), bill_line, line, (_value, rate) in zip(items, bill_lines, lines, line_rates):
+        material, unit = bill_line.raw_material, bill_line.unit
+        goods.append({"hsn": (material.hsn_code or "").strip(), "item": material.name, "uqc": G.UQC.get(unit.code.upper(), "OTH"),
+                      "qty": qty, "rate": rate, "taxable": G.paise(line["taxable"])})
 
     is_debit = source == SRC_PURCHASE_RETURN
     key = (source, record.id)
@@ -58,7 +66,7 @@ def _doc(record, source, invoice, line_rates, charges, times):
                 no=record.pr_no if is_debit else record.pi_no, ref=invoice.vendor_invoice_no,
                 date=record.return_date if is_debit else record.invoice_date, party=vendor.name,
                 gstin=(vendor.gstin or "").strip().upper(), inter=inter, value=G.paise(record.total_amount),
-                taxed=taxed, nil=nil, posted_at=posted_at, cancelled_at=cancelled_at)
+                taxed=taxed, nil=nil, lines=goods, posted_at=posted_at, cancelled_at=cancelled_at)
 
 
 def documents(end):
@@ -67,12 +75,12 @@ def documents(end):
     docs = []
     bills = PurchaseInvoice.query.filter(PurchaseInvoice.is_deleted == False, PurchaseInvoice.invoice_date <= end)    # noqa: E712
     for bill in bills.order_by(PurchaseInvoice.invoice_date, PurchaseInvoice.id):
-        rates = [(line.taxable_amount, line.tax_percent) for line in bill.lines]
-        docs.append(_doc(bill, SRC_PURCHASE, bill, rates, bill.charges_total if bill.gst_on_charges else 0, times))
+        items = [(line, line.qty) for line in bill.lines]
+        docs.append(_doc(bill, SRC_PURCHASE, bill, items, bill.charges_total if bill.gst_on_charges else 0, times))
     returns = PurchaseReturn.query.filter(PurchaseReturn.is_deleted == False, PurchaseReturn.return_date <= end)      # noqa: E712
     for ret in returns.order_by(PurchaseReturn.return_date, PurchaseReturn.id):
-        rates = [(line.taxable_amount, line.invoice_line.tax_percent) for line in ret.lines]
-        docs.append(_doc(ret, SRC_PURCHASE_RETURN, ret.invoice, rates, ret.charges_total if ret.gst_on_charges else 0, times))
+        items = [(line, line.qty) for line in ret.lines]
+        docs.append(_doc(ret, SRC_PURCHASE_RETURN, ret.invoice, items, ret.charges_total if ret.gst_on_charges else 0, times))
     return docs
 
 
@@ -84,8 +92,8 @@ def _itc_problem(doc):
     return None
 
 
-def _entry(doc, sign, note, values):
-    out = {"doc": doc, "note": note, "sign": sign}
+def _entry(doc, sign, note, values, month):
+    out = {"doc": doc, "note": note, "sign": sign, "month": month}
     out.update({key: sign * values.get(key, 0) for key in MONEY})
     out["tax"] = sum(out[head] for head in HEADS)
     return out
@@ -96,12 +104,12 @@ def purchases(months):
     filed, wanted = G.filed_months(FILED_PREFIX), set(months)
     out = {"itc": [], "nil": [], "problems": []}
 
-    def add(doc, sign, note):
+    def add(doc, sign, note, reported):
         has_tax = any(doc[head] for head in HEADS)
         if doc["nil"]:
-            out["nil"].append(_entry(doc, sign, note, {"taxable": doc["nil"]}))
+            out["nil"].append(_entry(doc, sign, note, {"taxable": doc["nil"]}, reported))
         if has_tax and not _itc_problem(doc):
-            out["itc"].append(_entry(doc, sign, note, dict(doc, taxable=doc["taxed"])))
+            out["itc"].append(_entry(doc, sign, note, dict(doc, taxable=doc["taxed"]), reported))
 
     for doc in documents(G.month_end(max(months))):
         month = (doc["date"].year, doc["date"].month)
@@ -118,11 +126,11 @@ def purchases(months):
         if reported in wanted:
             if has_tax and cancelled is None and _itc_problem(doc):
                 out["problems"].append((doc, _itc_problem(doc)))
-            add(doc, sign, "" if reported == month else "Entered after %s was filed." % G.month_label(month))
+            add(doc, sign, "" if reported == month else "Entered after %s was filed." % G.month_label(month), reported)
         if cancelled is not None:
             amended = G._report_month(filed, cancelled, G.next_month(reported))
             if amended in wanted:
-                add(doc, -sign, "Cancelled after %s was filed." % G.month_label(reported))
+                add(doc, -sign, "Cancelled after %s was filed." % G.month_label(reported), amended)
     return out
 
 

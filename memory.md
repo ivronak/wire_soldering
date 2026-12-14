@@ -308,6 +308,10 @@ Yeh file **kyun** wala context store karti hai — jab bhi koi bada decision liy
 
 ## Key Decisions
 
+### Decision: Saal ki GST report = GSTR-1 / 3B ki hi lines ka jod (2026-12-14, 4.3)
+- **Kya:** GST Annual Computation alag hisaab nahi lagata; `gstr1.build` aur `gstr3b.purchases` ko poore FY ke liye chalata hai, upar se Input / Output GST ledger se milaan dikhata hai. Output screen + Excel; GSTR-9 portal JSON nahi banaya.
+- **Kyun:** Saal ki report aur mahine ki return kabhi alag na bolein; client ki zaroorat auditor ko dene layak report hai, GSTR-9 filing CA karta hai (puchhna baaki).
+
 ### Decision: GSTR-2B = portal se download ki file upload, asli file se jaanch baaki (2026-12-14, 4.2)
 - **Kya:** File upload (JSON / zip), GSP paid service nahi. Ek mahine ki ek chalu file (dobara upload = purani is_deleted). Milaan har baar saari files se live hota hai, kuch "reconciled" flag save nahi karte.
 - **Kyun:** Paid service ka faisla client ne nahi kiya; live milaan se bill sudharte hi report sahi ho jaati hai. GSTN ka official schema nahi mila, isliye parser samajh na aane wali file ko mana karta hai; client ki asli 2B file milte hi field naam pakke karne hain.

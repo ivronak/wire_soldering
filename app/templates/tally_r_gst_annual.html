@@ -1,0 +1,67 @@
+{% extends "tally_report_base.html" %}
+{# 4.3: saal ki GST report (Tally "Annual Computation" jaisa). Mahine par Enter = us mahine ka GSTR-3B. Raqam paise me aati hai. #}
+{% macro line(name, v, bold=false) %}
+  <tr{% if bold %} style="font-weight:700"{% endif %}><td>{{ name }}</td><td class="n">{{ inr(v.taxable, true) }}</td><td class="n">{{ inr(v.igst, true) }}</td><td class="n">{{ inr(v.cgst, true) }}</td><td class="n">{{ inr(v.sgst, true) }}</td><td class="n">{{ inr(v.tax, true) }}</td></tr>
+{% endmacro %}
+{% block report %}
+<div class="rep-sub" style="margin-bottom:6px">
+  {% if gst.company_gst.gstin %}GSTIN {{ gst.company_gst.gstin }}
+  {% else %}<b>Company GST Details are not filled in.</b> <a href="{{ url_for('tally.company_gst_form') }}">Fill them in</a>{% endif %}
+  · Financial year <b>{{ gst.label }}</b>
+  · <a href="{{ url_for('tally.r_gst_annual', fy=gst.fy - 1) }}">&laquo; Previous</a> | <a href="{{ url_for('tally.r_gst_annual', fy=gst.fy + 1) }}">Next &raquo;</a>
+  · <a href="{{ url_for('tally.r_gst_annual_export', fy=gst.fy) }}">Excel (auditor)</a>
+</div>
+<table class="rep">
+  <thead><tr><th>Particulars</th><th class="n">Taxable Amt</th><th class="n">IGST</th><th class="n">CGST</th><th class="n">SGST/UTGST</th><th class="n">Tax Amt</th></tr></thead>
+  <tbody>
+    <tr><td colspan="6"><b>Outward supplies</b></td></tr>
+    {% for name, v in d.liability %}{{ line(name, v) }}{% endfor %}
+    {{ line('Total outward supplies', d.sales_total, true) }}
+    <tr><td colspan="6"><b>Input tax credit</b></td></tr>
+    {% for name, v in d.credit %}{{ line(name, v) }}{% endfor %}
+    {{ line('Net ITC', d.itc_total, true) }}
+    {{ line('Exempt and nil rated inward supplies', d.nil_in_total) }}
+    <tr class="row" data-href="{{ url_for('tally.r_gst_annual_hsn', fy=gst.fy) }}"><td>HSN summary: outward and inward</td><td colspan="5"></td></tr>
+  </tbody>
+</table>
+
+<table class="rep" style="margin-top:14px">
+  <thead><tr><th>Month</th><th class="n">Taxable Sales</th><th class="n">Tax on Sales</th><th class="n">ITC</th><th class="n">Difference</th><th style="width:80px">GSTR-1</th><th style="width:80px">GSTR-3B</th></tr></thead>
+  <tbody>
+  {% for m in d.monthly %}
+    <tr class="row" data-href="{{ url_for('tally.r_gstr3b', month=m.key) }}"><td>{{ m.label }}</td><td class="n">{{ inr(m.sales, true) }}</td><td class="n">{{ inr(m.tax, true) }}</td><td class="n">{{ inr(m.itc, true) }}</td><td class="n">{{ inr(m.difference, true) }}</td><td>{{ 'Filed' if m.gstr1 else '' }}</td><td>{{ 'Filed' if m.gstr3b else '' }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<table class="rep" style="margin-top:14px">
+  <thead><tr><th>Tax check for the year</th><th class="n">As per this report</th><th class="n">As per ledgers</th><th class="n">Difference</th></tr></thead>
+  <tbody>
+  {% for c in d.checks %}
+    <tr><td>{{ c.name }}</td><td class="n">{{ inr(c.report, true) }}</td><td class="n">{{ inr(c.ledger, true) }}</td><td class="n">{% if c.difference %}<b style="color:#B91C1C">{{ inr(c.difference) }}</b>{% endif %}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% if d.sales_problems or d.sales_manual or d.buy_problems or d.buy_manual %}
+  <div class="rep-sub" style="margin-top:8px"><b style="color:#B91C1C">Not included:</b>
+    {% if d.sales_problems %}{{ d.sales_problems }} sales document(s) to correct. {% endif %}
+    {% if d.sales_manual %}{{ d.sales_manual }} accounting voucher(s) with Output GST. {% endif %}
+    {% if d.buy_problems %}{{ d.buy_problems }} purchase document(s) to correct. {% endif %}
+    {% if d.buy_manual %}{{ d.buy_manual }} accounting voucher(s) with Input GST. {% endif %}
+    Open the month to see them.</div>
+{% endif %}
+<div class="rep-sub" style="margin-top:8px">Month-wise figures are the same as GSTR-1 and GSTR-3B. A ledger difference can come from documents to correct (they are posted but not in the returns), or from a bill entered or cancelled after that month's return was filed in another financial year. Interest, late fee, reverse charge and tax payments are not part of this report.</div>
+{% endblock %}
+{% block extra_bar %}<span><b>Alt+X</b>: Excel</span>{% endblock %}
+{% block extra_js %}
+<script>
+  // F2: jis tareekh ko chuno uska financial year (April se March)
+  Tally.keys["f2"] = function () {
+    Tally.period(CTX.from, CTX.to, CTX.today, function (f) {
+      var year = Number(f.slice(0, 4)), month = Number(f.slice(5, 7));
+      location.href = {{ url_for('tally.r_gst_annual')|tojson }} + "?fy=" + (month >= 4 ? year : year - 1);
+    });
+  };
+  Tally.keys["alt+x"] = function () { location.href = {{ url_for('tally.r_gst_annual_export', fy=gst.fy)|tojson }}; };
+</script>
+{% endblock %}

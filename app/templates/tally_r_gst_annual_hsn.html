@@ -1,0 +1,29 @@
+{% extends "tally_report_base.html" %}
+{# Saal ka HSN summary: bikri aur kharid. #}
+{% block subtitle %} <span class="rep-sub">- HSN Summary {{ gst.label }}</span>{% endblock %}
+{% block report %}
+{% for name, rows, total in tables %}
+  <div style="margin:{{ '0' if loop.first else '14px' }} 0 6px"><b>{{ name }}</b></div>
+  <table class="rep">
+    <thead><tr><th style="width:90px">HSN/SAC</th><th>Description</th><th style="width:60px">UQC</th><th class="n" style="width:90px">Qty</th><th class="n" style="width:60px">Rate</th><th class="n">Taxable Amt</th><th class="n">IGST</th><th class="n">CGST</th><th class="n">SGST/UTGST</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr><td>{% if r.hsn %}{{ r.hsn }}{% else %}<b style="color:#B91C1C">No HSN</b>{% endif %}</td><td>{{ r['items']|join(', ') }}</td><td>{{ r.uqc }}</td><td class="n">{{ ('%.4f'|format(r.qty)).rstrip('0').rstrip('.') }}</td><td class="n">{{ '%g'|format(r.rate) }}%</td><td class="n">{{ inr(r.taxable, true) }}</td><td class="n">{{ inr(r.igst, true) }}</td><td class="n">{{ inr(r.cgst, true) }}</td><td class="n">{{ inr(r.sgst, true) }}</td></tr>
+    {% else %}
+      <tr><td colspan="9" class="rep-sub">Nothing in this financial year.</td></tr>
+    {% endfor %}
+    {% if rows %}<tr><td></td><td><b>Total</b></td><td></td><td></td><td></td><td class="n"><b>{{ inr(total.taxable, true) }}</b></td><td class="n"><b>{{ inr(total.igst, true) }}</b></td><td class="n"><b>{{ inr(total.cgst, true) }}</b></td><td class="n"><b>{{ inr(total.sgst, true) }}</b></td></tr>{% endif %}
+    </tbody>
+  </table>
+{% endfor %}
+{% endblock %}
+{% block extra_js %}
+<script>
+  Tally.keys["f2"] = function () {
+    Tally.period(CTX.from, CTX.to, CTX.today, function (f) {
+      var year = Number(f.slice(0, 4)), month = Number(f.slice(5, 7));
+      location.href = location.pathname + "?fy=" + (month >= 4 ? year : year - 1);
+    });
+  };
+</script>
+{% endblock %}

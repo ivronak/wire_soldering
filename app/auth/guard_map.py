@@ -103,6 +103,9 @@ OVERRIDES = {
     # 4.2: GSTR-2B: dekhna = Accounts reports View; file upload / hatana = "Mark as Filed" jaisa Edit
     "tally.r_gstr2b": (("accounts_reports",), None), "tally.r_gstr2b_rows": (("accounts_reports",), None),
     "tally.gstr2b_upload": (("chart_of_accounts",), E), "tally.gstr2b_remove": (("chart_of_accounts",), E),
+    # 4.3: saal ki GST report
+    "tally.r_gst_annual": (("accounts_reports",), None), "tally.r_gst_annual_hsn": (("accounts_reports",), None),
+    "tally.r_gst_annual_export": (("accounts_reports",), None),
     # Tally voucher entry (T4): form kholna (GET) bhi naya / badalne ka kaam -> Vouchers ka Edit
     "tally.voucher_menu": (("vouchers",), E), "tally.voucher_new": (("vouchers",), E), "tally.voucher_alter": (("vouchers",), E),
     "tally.voucher_create": (("vouchers",), E), "tally.voucher_bills": (("vouchers",), E),
