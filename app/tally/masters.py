@@ -12,7 +12,7 @@ from app.accounts.statement import dr_cr_text
 from app.auth import registry as R
 from app.auth import service as auth_service
 from app.extensions import db
-from app.models import ChartOfAccountsGroup, Ledger, State, Voucher
+from app.models import ChartOfAccountsGroup, Ledger, SalesVoucherType, State, Voucher
 from app.tally.routes import shell_config, tally_bp
 
 
@@ -44,12 +44,13 @@ def _menu(title, items, back):
 
 @tally_bp.route("/tally/create")
 def create_menu():
-    return _menu("Create", [("Ledger", url_for("tally.ledger_new")), ("Group", url_for("tally.group_new"))], url_for("tally.gateway"))
+    return _menu("Create", [("Ledger", url_for("tally.ledger_new")), ("Group", url_for("tally.group_new")), ("Sales Voucher Type", url_for("tally.sales_type_new"))], url_for("tally.gateway"))
 
 
 @tally_bp.route("/tally/alter")
 def alter_menu():
-    return _menu("Alter", [("Ledger", url_for("tally.pick_alter", kind="ledger")), ("Group", url_for("tally.pick_alter", kind="group"))],
+    return _menu("Alter", [("Ledger", url_for("tally.pick_alter", kind="ledger")), ("Group", url_for("tally.pick_alter", kind="group")),
+                           ("Sales Voucher Type", url_for("tally.pick_alter", kind="salestype"))],
                  url_for("tally.gateway"))
 
 
@@ -80,6 +81,12 @@ def _pick(kind, mode):
 
 @tally_bp.route("/tally/alter/<kind>")
 def pick_alter(kind):
+    if kind == "salestype":
+        back = url_for("tally.alter_menu")
+        items = [{"id": t.id, "label": t.name, "right": (t.prefix or "INV") + ("" if t.is_active else " (inactive)"),
+                  "url": url_for("tally.sales_type_alter", type_id=t.id)} for t in SalesVoucherType.query.order_by(SalesVoucherType.name).all()]
+        return render_template("tally_pick.html", items=items, title="List of Sales Voucher Types", heading="Sales Voucher Type Alteration", back=back,
+                               config=shell_config(back=back))
     if kind not in ("ledger", "group"):
         return redirect(url_for("tally.alter_menu"))
     return _pick(kind, "alter")

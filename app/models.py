@@ -2738,6 +2738,17 @@ class DeliveryChallanLine(CreatedAtMixin, db.Model):
     borrow_reason = db.Column(db.String(255), nullable=True)
 
 
+class SalesVoucherType(db.Model):
+    # Tally ke Sales voucher type (Bill Sales, Cash Sales...). Hisaab sabka ek jaisa; farak sirf naam aur bill number ki series ka.
+    # prefix khaali = common "INV" series, warna apni series (PREFIX-saal-001). Delete nahi hota, is_active = False.
+    __tablename__ = "sales_voucher_types"
+
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(50), unique=True, nullable=False)
+    prefix = db.Column(db.String(6), nullable=True)
+    is_active = db.Column(db.Boolean, default=True, nullable=False)
+
+
 class SalesInvoice(CreatedAtMixin, db.Model):
     # Sales S4: Tax Invoice — dispatch (challan) hue maal ka bill. Quotation ki rate / discount / GST se banta hai (invoice par badal sakte hain).
     # Status: "Posted" (customer ledger me Dr) / "Waiting approval" (rate cost se kam — Owner approve kare tab Posted) / "Cancelled".
@@ -2757,6 +2768,8 @@ class SalesInvoice(CreatedAtMixin, db.Model):
     # Tally Sales voucher ke do popup, bill ke din ki copy (ERP screen se bane bill me khaali):
     dispatch_details = db.Column(db.JSON, nullable=True)                       # gaadi, LR no., kis se bheja, kahan
     party_details = db.Column(db.JSON, nullable=True)                          # "Bill to" jaisa chhapna hai + us din ka GSTIN / state
+    sales_type_id = db.Column(db.Integer, db.ForeignKey("sales_voucher_types.id", name="fk_sales_invoices_sales_type_id"), nullable=True)   # ERP se bane bill me khaali
+    sales_type = db.relationship("SalesVoucherType", foreign_keys=[sales_type_id])
 
     # Totals bill banate waqt server nikaal ke rakhta hai (rupee, 2 decimal)
     subtotal = db.Column(db.Float, default=0, nullable=False)                  # discount ke baad, tax aur charges se pehle

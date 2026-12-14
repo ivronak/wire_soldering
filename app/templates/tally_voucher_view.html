@@ -1,12 +1,12 @@
 {% extends "tally_base.html" %}
 {# Voucher display (sirf dekhna): auto voucher (Sales, Purchase, Credit / Debit note, Receipt, Opening...) — item detail + Dr / Cr lines. Manual voucher Alter screen par jaata hai. #}
 {% block title %}{{ v.voucher_no }}{% endblock %}
-{% block win_title %}{{ v.voucher_type }} Voucher (Display){% endblock %}
+{% block win_title %}{{ type_name }} Voucher (Display){% endblock %}
 {% block win_close %}{{ url_for('tally.gateway') }}{% endblock %}
 
 {% block body %}
 <div class="rep-head">
-  <div><div class="rep-title">{{ v.voucher_type|upper }} VOUCHER <span class="rep-sub">- {{ 'Cancelled (reversed)' if v.status == 'Reversed' else ('Reversal' if v.reverses_voucher_id else 'Posted') }}</span></div></div>
+  <div><div class="rep-title">{{ type_name|upper }} VOUCHER<span class="rep-sub">- {{ 'Cancelled (reversed)' if v.status == 'Reversed' else ('Reversal' if v.reverses_voucher_id else 'Posted') }}</span></div></div>
   <div class="period"><b>{{ v.voucher_no }}</b>{{ fmt(v.voucher_date) }}</div>
 </div>
 <div class="rep-sub" style="margin-bottom:8px">{{ source }}{% if v.created_by %} &middot; entered by {{ v.created_by.full_name }}{% endif %}</div>

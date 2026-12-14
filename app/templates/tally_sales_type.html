@@ -1,0 +1,30 @@
+{% extends "tally_base.html" %}
+{# Sales Voucher Type Creation / Alteration. Delete nahi hota; "Active: No" karne par F8 ki list se hat jata hai. #}
+{% set heading = 'Sales Voucher Type ' ~ ('Alteration' if row else 'Creation') %}
+{% block title %}{{ heading }}{% endblock %}
+{% block win_title %}{{ heading }}{% endblock %}
+{% block win_close %}{{ back }}{% endblock %}
+
+{% block body %}
+<div class="frm">
+  <div class="heading">{{ heading }}</div>
+  <div class="row"><label>Name</label><span class="col">:</span><input class="fld" type="text" autocomplete="off" maxlength="50" data-f="name" data-label="Name" data-req value="{{ row.name if row else '' }}" /></div>
+  <div class="row"><label>Number prefix</label><span class="col">:</span><input class="fld" type="text" autocomplete="off" maxlength="6" data-f="prefix" data-label="Number prefix" value="{{ (row.prefix or '') if row else '' }}" /></div>
+  {% if row %}
+    <div class="row"><label>Active</label><span class="col">:</span><input class="fld" type="text" autocomplete="off" data-f="active" data-label="Active" data-lookup="yesno" data-id="{{ 'yes' if row.is_active else 'no' }}" value="{{ 'Yes' if row.is_active else 'No' }}" /></div>
+  {% endif %}
+  <div class="note">Leave the prefix blank to share the common INV number series. With a prefix (for example CS), this type gets its own series: CS-2026-001.</div>
+</div>
+{% endblock %}
+
+{% block bar %}<span><b>Esc</b>: Back</span><span><b>Alt+G</b>: Go To</span><span><b>Ctrl+A</b>: Accept</span>{% endblock %}
+
+{% block page_js %}
+<script>
+  Tally.form({
+    lookups: { yesno: [{ id: "yes", label: "Yes" }, { id: "no", label: "No" }] },
+    titles: { yesno: "Yes / No" },
+    save: function (body) { return fetch({{ save_url|tojson }}, { method: "POST", body: body }); }
+  });
+</script>
+{% endblock %}

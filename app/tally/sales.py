@@ -10,10 +10,10 @@ from flask import jsonify, render_template, request, url_for
 from app.accounts.statement import dr_cr_text
 from app.auth import service as auth_service
 from app.extensions import db
-from app.models import Charge, Customer, DeliveryChallan, Quotation, SalesInvoice, SalesReturn
+from app.models import Charge, Customer, DeliveryChallan, Quotation, SalesInvoice, SalesReturn, SalesVoucherType
 from app.production_orders.scheduler import today_ist
 from app.return_requests import service as return_service
-from app.sales_invoices.billing import BillingError, approve_loss, cancel_invoice, challan_totals, create_invoice, unbilled_challans
+from app.sales_invoices.billing import BillingError, approve_loss, cancel_invoice, challan_totals, create_invoice, next_invoice_no, unbilled_challans
 from app.sales_invoices.routes import drawer_data, todo_rows
 from app.sales_returns.returns import ReturnError, cancel_return, create_return, returnable_invoices, returnable_qty, returned_qty
 from app.tally.returns import prefill
@@ -93,10 +93,23 @@ def _read_details(body, quotation, challans):
     return dispatch, buyer
 
 
+def _active_types():
+    return SalesVoucherType.query.filter_by(is_active=True).order_by(SalesVoucherType.id).all()
+
+
 @tally_bp.route("/tally/sales/new")
 def sales_new():
+    # F8: ek se zyada Sales voucher type ho to pehle poocho (Tally ka F8 popup), ek hi ho to seedha voucher
+    types = _active_types()
+    sales_type = next((t for t in types if t.id == request.args.get("type", type=int)), None)
+    if sales_type is None and len(types) == 1:
+        sales_type = types[0]
+    if sales_type is None and types:
+        keep = {"q": request.args.get("q")} if request.args.get("q") else {}
+        items = [(t.name, url_for("tally.sales_new", type=t.id, **keep)) for t in types]
+        return render_template("tally_menu.html", title="Sales Voucher Type", items=items, back=url_for("tally.gateway"), config=shell_config())
     charges = [{"id": c.id, "label": c.name} for c in Charge.query.filter_by(is_deleted=False, is_active=True).order_by(Charge.name).all()]
-    nxt = (db.session.query(db.func.count(SalesInvoice.id)).scalar() or 0) + 1
+    nxt = next_invoice_no(today_ist(), sales_type.prefix if sales_type else None)
     parties = _party_data()
     pre = None                                       # ?q=<quotation id>: Dispatch / Quotation page ke "Create invoice" se party + order pehle se chuna hua
     q_id = request.args.get("q", type=int)
@@ -104,9 +117,10 @@ def sales_new():
         if q_id and any(q["id"] == q_id for q in party["quotations"]):
             pre = {"party": party["id"], "quote": q_id}
     data = {"parties": parties, "preselect": pre, "charges": charges, "today": today_ist().isoformat(), "next": nxt,
+            "salesType": sales_type.id if sales_type else None,
             "urls": {"preview": url_for("tally.sales_preview"), "save": url_for("tally.sales_create")}}
     back = url_for("tally.gateway")
-    return render_template("tally_sales.html", s=data, config=shell_config(back=back))
+    return render_template("tally_sales.html", s=data, type_name=sales_type.name if sales_type else "Sales", many_types=len(types) > 1, config=shell_config(back=back))
 
 
 def _read_sales(body):
@@ -182,7 +196,11 @@ def sales_create():
             raise BillingError("Enter a valid voucher date.")
         if invoice_date > today_ist():
             raise BillingError("The voucher date cannot be in the future.")
-        invoice = create_invoice(quotation, challans, invoice_date, rates, discounts, remarks=(body.get("narration") or "").strip()[:255] or None, charges=charges)
+        sales_type = db.session.get(SalesVoucherType, int(body.get("sales_type") or 0))
+        if body.get("sales_type") and (sales_type is None or not sales_type.is_active):
+            raise BillingError("Choose an active sales voucher type.")
+        invoice = create_invoice(quotation, challans, invoice_date, rates, discounts, remarks=(body.get("narration") or "").strip()[:255] or None, charges=charges,
+                                 sales_type=sales_type)
         invoice.dispatch_details, invoice.party_details = _read_details(body, quotation, challans)
         db.session.commit()
     except BillingError as error:
@@ -191,7 +209,62 @@ def sales_create():
     if invoice.status == "Waiting approval":
         return jsonify(success=True, message="Invoice %s is saved but NOT posted: the rate is below cost (loss %s). The Owner must approve it first." % (invoice.invoice_no, "{:,.2f}".format(invoice.loss_amount)),
                        redirect=url_for("tally.sales_waiting"))
-    return jsonify(success=True, message="Sales invoice %s saved. Total %s." % (invoice.invoice_no, "{:,.2f}".format(invoice.total_amount)), redirect=url_for("tally.sales_new"))
+    again = url_for("tally.sales_new", type=sales_type.id) if sales_type else url_for("tally.sales_new")      # Tally jaisa: agla bill usi type ka
+    return jsonify(success=True, message="%s invoice %s saved. Total %s." % (sales_type.name if sales_type else "Sales", invoice.invoice_no, "{:,.2f}".format(invoice.total_amount)), redirect=again)
+
+
+# ---------------- Sales voucher type ka master (Create / Alter) ----------------
+
+def _type_form(sales_type=None):
+    back = url_for("tally.pick_alter", kind="salestype") if sales_type else url_for("tally.create_menu")
+    save = url_for("tally.sales_type_update", type_id=sales_type.id) if sales_type else url_for("tally.sales_type_create")
+    return render_template("tally_sales_type.html", row=sales_type, back=back, save_url=save, config=shell_config(back=back))
+
+
+def _save_type(sales_type):
+    # Naam zaroori aur anokha; prefix (ho to) sirf A-Z / 0-9, 6 tak. Kam se kam ek type chalu rehna chahiye.
+    name = " ".join((request.form.get("name") or "").split())[:50]
+    prefix = (request.form.get("prefix") or "").strip().upper()
+    active = (request.form.get("active") or "yes") == "yes"
+    if not name:
+        return _json_error("Name is required.")
+    clash = SalesVoucherType.query.filter(db.func.lower(SalesVoucherType.name) == name.lower()).first()
+    if clash is not None and clash is not sales_type:
+        return _json_error('A sales voucher type named "%s" already exists.' % clash.name)
+    if prefix and not (len(prefix) <= 6 and prefix.isascii() and prefix.isalnum()):
+        return _json_error("The number prefix can only be up to 6 letters or digits.")
+    created = sales_type is None
+    if not created and not active and [t.id for t in _active_types()] == [sales_type.id]:
+        return _json_error("At least one sales voucher type must stay active.")
+    if created:
+        sales_type = SalesVoucherType()
+        db.session.add(sales_type)
+    sales_type.name, sales_type.prefix, sales_type.is_active = name, prefix or None, active
+    db.session.flush()
+    auth_service.audit("sales_type.save", "sales_voucher_type", sales_type.id, {"name": name, "prefix": prefix, "active": active})
+    db.session.commit()
+    return jsonify(success=True, message='Sales voucher type "%s" %s.' % (name, "created" if created else "altered"),
+                   redirect=url_for("tally.sales_type_new") if created else url_for("tally.pick_alter", kind="salestype"))
+
+
+@tally_bp.route("/tally/sales-type/new")
+def sales_type_new():
+    return _type_form()
+
+
+@tally_bp.route("/tally/sales-type/new", methods=["POST"])
+def sales_type_create():
+    return _save_type(None)
+
+
+@tally_bp.route("/tally/sales-type/<int:type_id>/alter")
+def sales_type_alter(type_id):
+    return _type_form(db.get_or_404(SalesVoucherType, type_id))
+
+
+@tally_bp.route("/tally/sales-type/<int:type_id>/alter", methods=["POST"])
+def sales_type_update(type_id):
+    return _save_type(db.get_or_404(SalesVoucherType, type_id))
 
 
 # ---------------- Owner approval (rate cost se kam) ----------------

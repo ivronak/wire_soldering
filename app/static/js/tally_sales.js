@@ -173,7 +173,7 @@
     items.forEach(function (it) { rates[it.line.line_id] = it.rate; discs[it.line.line_id] = it.disc; });
     return {
       quotation: quote.id, challans: Object.keys(picked).filter(function (k) { return picked[k]; }), rates: rates, discounts: discs, date: dateIso, narration: $("#s-narr").value,
-      dispatch: dispatchValues(), buyer: buyerValues(),
+      dispatch: dispatchValues(), buyer: buyerValues(), sales_type: S.salesType,
       charges: charges.filter(function (c) { return c.charge && parseFloat(c.amount) > 0; }).map(function (c) { return { charge: c.charge.id, effect: c.effect, amount: c.amount }; })
     };
   }
@@ -229,6 +229,8 @@
     if (e.key === "Escape" && /INPUT|TEXTAREA/.test((e.target || {}).tagName || "") && !document.querySelector(".lookup.open") && !document.querySelector(".dlg-bg.open") && !e.defaultPrevented) { e.preventDefault(); e.stopPropagation(); quit(); }
   }, true);
   T.keys["ctrl+a"] = accept; T.keys["f2"] = function () { dateEl.focus(); };
+  var typeLink = document.getElementById("side-type");     // F8: voucher type dobara chunna (sirf jab ek se zyada type ho)
+  if (typeLink) T.keys["f8"] = function () { location.href = typeLink.href; };
   T.keys["escape"] = quit;      // list band karne ke baad wala Esc bhi bhara hua data bina pooche na phenke
   // Daayi taraf se popup dobara kholo
   [["#side-dispatch", showDispatch], ["#side-party", showBuyer]].forEach(function (pair) {

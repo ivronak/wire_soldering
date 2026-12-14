@@ -8,7 +8,7 @@
     {% set v = r.voucher %}
     <tr class="{{ 'row' if vurl(v) else '' }}" {% if vurl(v) %}data-href="{{ vurl(v) }}"{% endif %}{% if v.source_type == 'manual' and not v.reverses_voucher_id and can_do('tally.voucher_new', 'GET') %} data-copy="{{ url_for('tally.voucher_new', vslug=v.voucher_type|lower, copy=v.id) }}"{% endif %}{% if v.source_type == 'manual' and can_do('tally.voucher_delete') %} data-delete="{{ url_for('tally.voucher_delete', voucher_id=v.id) }}" data-no="{{ v.voucher_no }}"{% endif %} style="{{ 'font-style:italic;opacity:.7' if v.status == 'Reversed' else '' }}">
       <td>{{ fmt(v.voucher_date) }}</td><td><b>{{ r.particulars }}</b>{% if r.more %} <span class="rep-sub">...</span>{% endif %}{% if v.status == 'Reversed' %} <span class="rep-sub">(cancelled)</span>{% endif %}</td>
-      <td>{{ v.voucher_type }}</td><td>{{ v.voucher_no }}</td><td class="n">{{ inr(r.dr, true) }}</td><td class="n">{{ inr(r.cr, true) }}</td>
+      <td>{{ (sales_types.get(v.source_id) if v.source_type == 'sales_invoice') or v.voucher_type }}</td><td>{{ v.voucher_no }}</td><td class="n">{{ inr(r.dr, true) }}</td><td class="n">{{ inr(r.cr, true) }}</td>
     </tr>
   {% else %}
     <tr><td colspan="6" class="rep-sub" style="padding:14px 6px">No vouchers in this period.</td></tr>

@@ -9,7 +9,7 @@ from app.accounts import tally_reports as TR
 from app.accounts.fy import current_fy, fy_bounds
 from app.accounts.posting import VOUCHER_TYPES
 from app.extensions import db
-from app.models import ChartOfAccountsGroup, Ledger, Voucher
+from app.models import ChartOfAccountsGroup, Ledger, SalesInvoice, SalesVoucherType, Voucher
 from app.production_orders.scheduler import today_ist
 from app.tally.routes import COMPANY, allowed, shell_config, tally_bp
 
@@ -46,7 +46,9 @@ def r_daybook():
     today, date_from, date_to = _period()
     vtype = request.args.get("type") if request.args.get("type") in VOUCHER_TYPES else None
     rows, total = TR.day_book_rows(date_from, date_to, vtype)
-    return render_template("tally_r_daybook.html", rows=rows, total=total, vtype=vtype, vtypes=list(VOUCHER_TYPES),
+    # Sales bill ke saamne uska voucher type (Bill Sales, Cash Sales...) dikhana hai; invoice id -> naam
+    sales_types = dict(db.session.query(SalesInvoice.id, SalesVoucherType.name).join(SalesVoucherType, SalesInvoice.sales_type_id == SalesVoucherType.id).all())
+    return render_template("tally_r_daybook.html", rows=rows, total=total, vtype=vtype, vtypes=list(VOUCHER_TYPES), sales_types=sales_types,
                            **_ctx("Day Book", date_from, date_to, today))
 
 
@@ -168,7 +170,9 @@ def voucher_view(voucher_id):
         endpoint = {"sales_invoice": "tally.sales_cancel", "sales_return": "tally.credit_cancel", "purchase_invoice": "tally.purchase_cancel", "purchase_return": "tally.debit_cancel"}.get(v.source_type)
         if endpoint and allowed(endpoint, "POST"):
             cancel_url = url_for(endpoint, **({"invoice_id": v.source_id} if endpoint in ("tally.sales_cancel", "tally.purchase_cancel") else {"return_id": v.source_id}))
-    return render_template("tally_voucher_view.html", v=v, items=TR.voucher_items(v), source=source_text(v), config=shell_config(back="history"), cancel_url=cancel_url,
+    invoice = db.session.get(SalesInvoice, v.source_id) if v.source_type == "sales_invoice" else None
+    type_name = invoice.sales_type.name if invoice is not None and invoice.sales_type else v.voucher_type
+    return render_template("tally_voucher_view.html", type_name=type_name, v=v,items=TR.voucher_items(v), source=source_text(v), config=shell_config(back="history"), cancel_url=cancel_url,
                            inr=lambda amount: TR.inr(round(float(amount) * 100)), fmt=_fmt, can_alter=_voucher_url(v) is not None and "/alter" in (_voucher_url(v) or ""),
                            today_iso=today.isoformat())
 

@@ -337,6 +337,12 @@ Stock adjustment approve = maal kam to Dr "Stock Adjustment" (naya system ledger
 **Kya:** Haath ke voucher (Payment / Receipt / Journal / Contra) Delete ho sakte hain: har list, report aur balance se gayab (Cancel kiya hua ho to uska reversal bhi saath). Asli me row nahi mit-ti: voucher `status='Deleted'`, number dobara istemal nahi hota, purani lines `voucher_edit_log` (action "Deleted") me bachti hain. Bill / invoice wale auto voucher yahan se delete nahi hote.
 **Kyun:** Hardik: "jaisa Tally me hota hai waisa rakhna". "No hard delete" niyam bhi bana rehta hai.
 
+### Decision: Sales voucher type ek database master hai, hisaab sabka ek
+**Date:** 2026-12-14
+**Kya:** `sales_voucher_types` (Sales, Bill Sales, Cash Sales, GST Sales, Local Sales = client ke TallyPrime ke naam). Type sirf naam aur bill number series (khaali prefix = common INV) badalta hai; posting / GST ledger sabme same. Band karte hain (`is_active`), delete nahi; kam se kam ek chalu. Voucher.voucher_type "Sales" hi rehta hai, type invoice par (`sales_invoices.sales_type_id`).
+**Kyun:** Niyam "no hardcoded list"; reports aur Trial Balance ko chhede bina Tally jaisa F8.
+**Baaki sawaal (client se):** har type ki alag number series chahiye ya nahi, aur kya Cash Sales me party cash honi chahiye.
+
 ### Decision: Party (vendor / customer) Tally se bhi banta hai, ek hi list
 **Date:** 2026-12-11
 **Kya:** Tally ke Ledger Creation se Sundry Creditors / Debtors (ya unke sub-group) me ledger banane par ERP ki Vendor / Customer row bhi banti hai; ERP ke Vendors / Customers form bhi chalte hain (button band nahi kiya; client chahe to baad me). Nayi Tally detail (mailing name, pincode, credit period, bill-by-bill...) `ledgers` table par, baaki pehle jaisi vendors / customers table par. Same naam, GSTIN ya mobile dobara nahi (GSTIN / mobile vendor aur customer ke beech chal sakta hai). Delete = chhupana (soft), hard delete nahi.

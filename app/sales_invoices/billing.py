@@ -45,9 +45,10 @@ def challan_totals(challans):
     return out
 
 
-def next_invoice_no(invoice_date):
-    # INV-<saal>-<agla number>: sabse bada number dekhte hain (count nahi), taaki gap hone par bhi number repeat na ho
-    prefix = f"INV-{invoice_date.year}-"
+def next_invoice_no(invoice_date, code=None):
+    # INV-<saal>-<agla number>: sabse bada number dekhte hain (count nahi), taaki gap hone par bhi number repeat na ho.
+    # code = Sales voucher type ka prefix (uski apni series); khaali = "INV"
+    prefix = f"{code or 'INV'}-{invoice_date.year}-"
     last = 0
     for (number,) in db.session.query(SalesInvoice.invoice_no).filter(SalesInvoice.invoice_no.like(prefix + "%")).all():
         try:
@@ -75,7 +76,7 @@ def _post(invoice):
     post_sales_invoice(invoice, created_by_id=auth_service.actor_id())
 
 
-def create_invoice(quotation, challans, invoice_date, rates, discounts, remarks=None, charges=None):
+def create_invoice(quotation, challans, invoice_date, rates, discounts, remarks=None, charges=None, sales_type=None):
     """challans = chune hue (bill nahi bane) challan. rates / discounts = {quotation_line_id: float} (na ho to quotation wali).
     charges = [{"charge_id", "amount", "effect"}] jo user ne invoice drawer me rakhe (badle / hataye / naye). None = user ne kuch nahi bheja,
     to purana default: quotation ke charges sirf pehle invoice par. Khaali list [] = user ne saare charges hata diye.
@@ -91,7 +92,7 @@ def create_invoice(quotation, challans, invoice_date, rates, discounts, remarks=
     if not totals:
         raise BillingError("The chosen challans have no goods.")
 
-    invoice = SalesInvoice(invoice_no=next_invoice_no(invoice_date), quotation_id=quotation.id, invoice_date=invoice_date, due_date=due_date_for(quotation, invoice_date),
+    invoice = SalesInvoice(invoice_no=next_invoice_no(invoice_date, sales_type.prefix if sales_type else None), sales_type=sales_type, quotation_id=quotation.id,invoice_date=invoice_date, due_date=due_date_for(quotation, invoice_date),
                            tax_type="inter" if quotation.is_inter_state else "intra", status="Posted", remarks=remarks,
                            created_by_id=auth_service.actor_id())       # W1: kisne banaya (login user, apne aap)
     db.session.add(invoice)
