@@ -10,13 +10,14 @@ from app.models import State
 from app.production_orders.scheduler import today_ist
 from app.tally.gst import company_gst
 from app.tally.reports import _ctx
-from app.tally.routes import tally_bp
+from app.tally.routes import current_period, tally_bp
 
 
 def _report():
     today = today_ist()
     year = request.args.get("fy", "")
-    start = int(year) if year.isdigit() and 2017 <= int(year) <= 2100 else fy_start_year(today)     # GST 2017 se
+    # ?fy na ho to Alt+F2 wale period ka saal (GST 2017 se)
+    start = int(year) if year.isdigit() and 2017 <= int(year) <= 2100 else fy_start_year(current_period(today)[0])
     company = company_gst()
     state = db.session.get(State, int(company["state_id"])) if company["state_id"] else None
     data = A.build(start, state.gst_state_code if state else "")

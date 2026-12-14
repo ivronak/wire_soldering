@@ -13,7 +13,7 @@
 {% endblock %}
 
 {% block bar %}
-  <span><b>Esc</b>: Back</span><span><b>Enter</b>: Drill down</span><span><b>F2</b>: Period</span><span><b>Alt+G</b>: Go To</span>{% block extra_bar %}{% endblock %}
+  <span><b>Esc</b>: Back</span><span><b>Enter</b>: Drill down</span><span><b>F2</b>: Period</span><span class="t-year" style="cursor:pointer"><b>Alt+F2</b>: Change Year</span><span><b>Alt+G</b>: Go To</span>{% block extra_bar %}{% endblock %}
 {% endblock %}
 
 {% block page_js %}
@@ -26,6 +26,9 @@
     }, CTX.single);
   };
   Tally.rows("tr.row");
+  // Alt+F2: sab reports ka Current Period (F2 sirf is report ka)
+  Tally.keys["alt+f2"] = Tally.changePeriod;
+  document.querySelector(".t-year").addEventListener("click", Tally.changePeriod);
 </script>
 {% block extra_js %}{% endblock %}
 {% endblock %}

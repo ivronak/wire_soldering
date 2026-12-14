@@ -51,7 +51,9 @@ Yeh file **live progress tracker** hai. Har module/step complete hote hi yahan u
 > - **4.3 POORA:** Tally view > Reports > **GST Annual Computation** (April se March): sales liability, ITC, mahine-wise (Enter = us mahine ka GSTR-3B), HSN summary bikri + kharid, ledger se milaan, **Excel (auditor)** Alt+X. Koi nayi table / migration nahi. Ye GSTR-9 ki file NAHI hai, auditor / CA ke liye computation hai; CA se ek baar milwana. **Step 4 (GST return) poora.**
 > - 4.3 commit `2d4ebdc`.
 > - **5.1 POORA:** Balance Sheet me **Alt+F1** = Detailed / Condensed: har party, bank, loan ka ledger (alag rang), P&L A/c ka Opening Balance / Current Period; Stock-in-hand band rehta hai. **Left / Right arrow** se Liabilities / Assets taraf chuno (P&L me bhi; pehle Enter hamesha baayi taraf kholta tha). Koi migration nahi.
-> - **Aage:** 5.2 Saal badalna (Alt+F2).
+> - 5.1 commit `06eb965`.
+> - **5.2 POORA:** **Alt+F2** (Gateway ya kisi report par; "Current Period" / neeche wale button par click bhi) = poore Tally view ka period. Saari reports, Gateway ka Current Period aur GST reports usi par khulti hain; F2 pehle jaisa sirf us ek report ka. Session me rehta hai: dobara login par chalu saal. Koi migration nahi.
+> - **Aage:** 5.3 Ledger report (naam se list, mahine-wise aur bill-wise).
 
 > **2026-12-11 - Asli TallyPrime ki study POORI** (client laptop, doosri Claude session se): notes `tally_study_notes.md`, maang ki list me section 4B. **Agla:** Step 1 = Tally se party ledger (Sundry Creditors / Debtors me create, field kram notes ke section 5 jaisa, bank detail, bill-by-bill, GSTIN / mobile duplicate check, Branch / Divisions group). Code abhi nahi badla.
 

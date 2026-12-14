@@ -308,6 +308,10 @@ Yeh file **kyun** wala context store karti hai — jab bhi koi bada decision liy
 
 ## Key Decisions
 
+### Decision: Alt+F2 ka Current Period session me (2026-12-14, 5.2)
+- **Kya:** Alt+F2 se chuna period login session me (`session["tally_period"]`), database me nahi. Chalu saal chuno to choice hat jaati hai (aaj tak). F2 = sirf us report ka period (URL).
+- **Kyun:** Har user apna saal dekhe, ek ka badlav doosre par na pade; login par hamesha chalu saal se shuru, taaki purane saal me atka na rahe.
+
 ### Decision: Balance Sheet detail = Alt+F1, stock band (2026-12-14, 5.1)
 - **Kya:** Default view pehle jaisa (Condensed). Alt+F1 = Detailed (`?detail=1`), sab ledger khule, par Stock-in-hand ke andar nahi. Do-taraf sheet me Left / Right arrow se taraf chunte hain.
 - **Kyun:** Client: bank ko dene layak detail me har party / bank / loan dikhe, stock band rahe. Alt+F1 asli TallyPrime ki key hai.

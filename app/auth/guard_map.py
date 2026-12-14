@@ -53,6 +53,7 @@ JSON_ENDPOINTS = {
     "tally.ledger_create", "tally.ledger_update", "tally.ledger_toggle", "tally.group_create", "tally.group_update", "tally.group_delete",
     "tally.sales_type_create", "tally.sales_type_update", "tally.company_gst_save", "tally.gstr1_filed", "tally.gstr3b_filed", "tally.gstr2b_upload", "tally.gstr2b_remove",
     "tally.gst_rate_save", "tally.gst_rate_remove", "tally.hsn_create", "tally.hsn_update", "tally.hsn_remove",
+    "tally.set_period",
 }
 
 # Page key jo blueprint ke default se alag hai (endpoint -> keys, level). level None = method se (GET=View, POST=Edit)
@@ -85,6 +86,8 @@ OVERRIDES = {
     "tally.group_update": (("chart_of_accounts",), E), "tally.group_delete": (("chart_of_accounts",), E),
     "tally.sales_type_new": (("chart_of_accounts",), E), "tally.sales_type_create": (("chart_of_accounts",), E),
     "tally.sales_type_alter": (("chart_of_accounts",), E), "tally.sales_type_update": (("chart_of_accounts",), E),
+    # 5.2: Alt+F2 sirf apne dekhne ka period badalta hai (data nahi), isliye Tally view ka View kaafi
+    "tally.set_period": (("tally",), V),
     # Company ki GST detail: dekhna = Chart of accounts View, save = Edit
     "tally.company_gst_form": (("chart_of_accounts",), None), "tally.company_gst_save": (("chart_of_accounts",), E),
     # 3.6: GST rate tareekh se = Tax rates wali permission

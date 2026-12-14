@@ -7,7 +7,7 @@
 {# Gateway: left me Current Period / Date / Company, beech me menu. Items sirf wahi jinki permission hai (can_do) #}
 <div class="gw">
   <div class="left">
-    <div><div class="lt">Current Period</div><div class="lb"><b>{{ period }}</b></div></div>
+    <div class="t-year" style="cursor:pointer" title="Change (Alt+F2)"><div class="lt">Current Period</div><div class="lb"><b>{{ period }}</b></div></div>
     <div><div class="lt">Current Date</div><div class="lb"><b>{{ today.strftime('%A') }}, {{ today.day }} {{ today.strftime('%b, %Y') }}</b></div></div>
     <div><div class="lt">Name of Company</div><div class="lb"><b>{{ company }}</b></div></div>
   </div>
@@ -25,7 +25,7 @@
 {% endblock %}
 
 {% block bar %}
-  <span><b>Q</b>: Quit</span><span><b>Alt+G</b>: Go To</span><span><b>Enter</b>: Select</span><span><b>F4-F9</b>: Vouchers</span>
+  <span><b>Q</b>: Quit</span><span><b>Alt+G</b>: Go To</span><span class="t-year" style="cursor:pointer"><b>Alt+F2</b>: Change Year</span><span><b>Enter</b>: Select</span><span><b>F4-F9</b>: Vouchers</span>
 {% endblock %}
 
 {% block side %}
@@ -62,6 +62,8 @@
 <script>
   // Gateway: Up / Down / Enter, pehla akshar dabane se item par. Q = ERP par wapas.
   Tally.rows(".menu a", { hotkeys: true });
+  Tally.keys["alt+f2"] = Tally.changePeriod;
+  document.querySelectorAll(".t-year").forEach(function (el) { el.addEventListener("click", Tally.changePeriod); });
   document.addEventListener("keydown", function (e) {
     if (e.key.toLowerCase() === "q" && !e.ctrlKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test((e.target || {}).tagName || "")) {
       location.href = "{{ url_for('dashboard.dashboard_page') }}";

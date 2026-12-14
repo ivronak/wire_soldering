@@ -1,7 +1,9 @@
 # Accounts T2: Tally-style shell (Gateway of Tally). URL /tally. Permission key "tally" (Accounts -> "Tally view").
 # Abhi ye sirf Gateway menu + keyboard layer (Alt+G, F4-F9, Esc) deta hai; asli screens aage ke steps me (T3 masters, T4 vouchers, T5 reports).
 # Tab tak menu ke items purane Accounts pages par jaate hain, taaki shell se kuch toot na jaye. Menu item sirf tab dikhta hai jab user ke paas us page ki permission ho.
-from flask import Blueprint, render_template, url_for
+from datetime import date
+
+from flask import Blueprint, jsonify, render_template, request, session, url_for
 
 from app.accounts.fy import current_fy, fy_bounds
 from app.auth import guard_map, service as auth_service
@@ -86,6 +88,24 @@ def allowed(endpoint, method="GET"):
     return auth_service.user_can_any(user, rule.keys, rule.level)
 
 
+# ---------------- 5.2: Current Period (Alt+F2) ----------------
+# Tally jaisa: ek baar saal / period chuno to saari reports usi par khulti hain. Session me rakhte hain (login par wapas chalu saal).
+# F2 alag hai: wo sirf us ek report ka period badalta hai (URL me from / to).
+
+def saved_period():
+    """Alt+F2 se chuna hua (from, to), ya None = chalu saal."""
+    try:
+        first, last = [date.fromisoformat(text) for text in session["tally_period"]]
+    except (KeyError, TypeError, ValueError):
+        return None
+    return (first, last) if first <= last else None
+
+
+def current_period(today):
+    """Reports ka default (from, to): chuna hua period, warna 1 April se aaj tak."""
+    return saved_period() or (fy_bounds(current_fy(today))[0], today)
+
+
 def shell_config(back=None):
     """Har Tally page ke liye JS config: Go To list + F-key links + Esc ka back URL (None = Gateway)."""
     entries = [m for m in MENU if len(m) == 3 and m[1] != "dashboard.dashboard_page"] + EXTRA_GOTO
@@ -105,13 +125,34 @@ def shell_config(back=None):
         keys["AF6"] = url_for("tally.credit_new")
     if allowed("tally.r_stockjournal"):     # Alt+F7 = Stock Journal (TallyPrime jaisa)
         keys["AF7"] = url_for("tally.r_stockjournal")
-    return {"goto": goto, "keys": keys, "back": back or url_for("tally.gateway"), "gateway": url_for("tally.gateway")}
+    today = today_ist()
+    first, last = saved_period() or fy_bounds(current_fy(today))
+    period = {"from": first.isoformat(), "to": last.isoformat(), "today": today.isoformat(), "url": url_for("tally.set_period")}
+    return {"goto": goto, "keys": keys, "back": back or url_for("tally.gateway"), "gateway": url_for("tally.gateway"), "period": period}
+
+
+@tally_bp.route("/tally/period", methods=["POST"])
+def set_period():
+    today = today_ist()
+    try:
+        first, last = date.fromisoformat(request.form.get("from", "")), date.fromisoformat(request.form.get("to", ""))
+    except ValueError:
+        return jsonify(success=False, error="Enter valid dates."), 400
+    if first > last or first.year < 2000 or last.year > 2100:
+        return jsonify(success=False, error="Enter a valid period."), 400
+    year_first, year_last = fy_bounds(current_fy(today))
+    if first == year_first and last in (today, year_last):
+        session.pop("tally_period", None)      # chalu saal = default (aaj tak); aaj ki tareekh par atka na rahe
+    else:
+        session["tally_period"] = [first.isoformat(), last.isoformat()]
+    shown = saved_period() or (year_first, year_last)      # pages isi ko Current Period dikhate hain
+    return jsonify(success=True, **{"from": shown[0].isoformat(), "to": shown[1].isoformat()})
 
 
 @tally_bp.route("/tally")
 def gateway():
     today = today_ist()
-    first, last = fy_bounds(current_fy(today))
+    first, last = saved_period() or fy_bounds(current_fy(today))
     from app.tally.returns import waiting_for_me      # Gateway par "Return Requests (2)" dikhane ke liye
     return render_template("tally_gateway.html", active_nav="tally", menu=MENU, fkeys=FKEYS, company=COMPANY, today=today,
                            waiting_returns=len(waiting_for_me()),

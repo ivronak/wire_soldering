@@ -11,7 +11,7 @@ from app.accounts.posting import VOUCHER_TYPES
 from app.extensions import db
 from app.models import ChartOfAccountsGroup, Ledger, SalesInvoice, SalesVoucherType, Voucher
 from app.production_orders.scheduler import today_ist
-from app.tally.routes import COMPANY, allowed, shell_config, tally_bp
+from app.tally.routes import COMPANY, allowed, current_period, shell_config, tally_bp
 
 
 def _iso(name, default):
@@ -23,8 +23,8 @@ def _iso(name, default):
 
 def _period():
     today = today_ist()
-    start, _end = fy_bounds(current_fy(today))
-    date_from, date_to = _iso("from", start), _iso("to", today)
+    start, end = current_period(today)                                  # Alt+F2 wala period (5.2)
+    date_from, date_to = _iso("from", start), _iso("to", end)           # URL ka from / to = F2, sirf is report ke liye
     if date_from > date_to:
         date_from = date_to
     return today, date_from, date_to

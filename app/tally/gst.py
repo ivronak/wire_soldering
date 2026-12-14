@@ -14,7 +14,7 @@ from app.extensions import db
 from app.models import AppSetting, GstRateChange, HsnRate, Product, State, TaxRate
 from app.production_orders.scheduler import today_ist
 from app.tally.reports import _ctx, _voucher_url
-from app.tally.routes import allowed, shell_config, tally_bp
+from app.tally.routes import allowed, saved_period, shell_config, tally_bp
 from app.timeutil import format_ist, utc_now
 from app.validators import GSTIN_RE
 
@@ -305,7 +305,9 @@ def _period_months(company):
     try:
         picked = datetime.strptime(request.args.get("month") or request.form.get("month") or "", "%Y-%m").date()
     except ValueError:
-        picked = today
+        # Alt+F2 se purana saal chuna ho to us period ka aakhri mahina; aaj period ke andar ho to chalu mahina
+        saved = saved_period()
+        picked = min(max(today, saved[0]), saved[1]) if saved else today
     if company["period"] == "Quarterly":
         first = picked.month - (picked.month - 1) % 3
         return [(picked.year, first + i) for i in range(3)]

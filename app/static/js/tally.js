@@ -136,9 +136,30 @@
   var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   T.showDate = function (iso) { var p = iso.split("-"); return +p[2] + "-" + MON[+p[1] - 1] + "-" + p[0]; };
 
+  // Alt+F2 (5.2): poore Tally view ka Current Period. Gateway aur reports ise T.keys["alt+f2"] par lagate hain.
+  T.changePeriod = function () {
+    var p = cfg.period; if (!p) return;
+    T.period(p.from, p.to, p.today, function (f, t) {
+      var body = new FormData(); body.append("from", f); body.append("to", t);
+      fetch(p.url, { method: "POST", body: body }).then(function (r) { return r.json(); }).then(function (res) {
+        if (!res.success) { T.message("Error", res.error || "Could not change the period."); return; }
+        sessionStorage.setItem("tallyPeriod", res.from + "|" + res.to);
+        // is report ka apna period / mahina / saal hata do, taaki naya Current Period lage
+        var u = new URL(location.href); ["from", "to", "month", "fy"].forEach(function (k) { u.searchParams.delete(k); }); location.replace(u.toString());
+      }).catch(function () { T.message("Error", "Could not reach the server."); });
+    }, false, "Change Current Period");
+  };
+  // Period badalne ke baad Esc se pichhle page par aao aur wo browser ki purani copy ho, to dobara load karo
+  window.addEventListener("pageshow", function (e) {
+    var nav = performance.getEntriesByType ? performance.getEntriesByType("navigation")[0] : null;
+    if (!cfg.period || !(e.persisted || (nav && nav.type === "back_forward"))) return;
+    var saved = sessionStorage.getItem("tallyPeriod");
+    if (saved && saved !== cfg.period.from + "|" + cfg.period.to) location.reload();
+  });
+
   // F2 Period: From / To dialog. Enter = agla / apply, Esc = cancel. cb(fromIso, toIso)
-  T.period = function (fromIso, toIso, todayIso, cb, single) {
-    openDialog("Change Period", '<div style="text-align:left;display:grid;grid-template-columns:60px 1fr;gap:6px;align-items:center">' +
+  T.period = function (fromIso, toIso, todayIso, cb, single, title) {
+    openDialog(title || "Change Period",'<div style="text-align:left;display:grid;grid-template-columns:60px 1fr;gap:6px;align-items:center">' +
       (single ? "" : '<span>From</span><input class="t-in" id="dlg-in" autocomplete="off" />') + '<span>' + (single ? "As on" : "To") + '</span><input class="t-in" id="dlg-in2" autocomplete="off" /></div>' +
       '<div class="v-sub" style="margin-top:8px">Type a date such as 1-4-26 or 15-12. Enter to apply.</div>', [function () {
       var a = $("#dlg-in"), b = $("#dlg-in2");
