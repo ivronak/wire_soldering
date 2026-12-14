@@ -22,7 +22,10 @@ Yeh file **live progress tracker** hai. Har module/step complete hote hi yahan u
 > - **2.5 POORA (commit baaki):** Tally Sales voucher (F8) me order chunte hi **Dispatch Details** (challan se gaadi / LR / transporter pehle se) phir **Party Details** popup; side panel se dobara khulte hain. Bill ke print par chhapta hai. Columns `sales_invoices.dispatch_details / party_details`, migration `c5a1d7e9f3b4` local DB par lag chuki. Party me sirf Mailing name + Address badalte hain (GSTIN / State master se). Test 10/10 + browser.
 > - 2.5 commit `05f722d`.
 > - **2.6 POORA (commit baaki, 2026-12-14):** Tally me F8 par pehle **Sales voucher type** ki list (Sales, Bill Sales, Cash Sales, GST Sales, Local Sales). Create / Alter → **Sales Voucher Type** se naya / naam / number prefix / band. Prefix do to alag series (CS-2026-001), khaali to INV. Day Book aur voucher display me type ka naam. Table `sales_voucher_types` + `sales_invoices.sales_type_id`, migration `d2f8a4c6e1b7` local DB par lag chuki. ERP se bane bill me type khaali ("Sales" dikhta hai). Test 23/23 + browser.
-> - Step 2 ke baaki: 2.7 rate-wise GST ledger, 2.8 Stock Journal / wastage.
+> - 2.6 commit `6c4e3de`.
+> - **2.7 POORA (commit baaki):** GST ab har rate ke apne ledger me (Output CGST 9%, Input IGST 18%...), ledger pehli zaroorat par apne aap "Duties & Taxes" me banta hai (`app/accounts/gst_ledgers.py`). Sales, Purchase, Credit note, Debit note chaaron posting aur Tally screen ki GST line. Purane voucher nahi badle. Migration nahi chahiye. Test 20/20 + asli save ke 4 raaste + browser.
+> - **Purana bug mila (abhi theek nahi kiya):** line discount wale sales bill / credit note me `subtotal = items_total - discount_total` discount do baar ghatata hai (`sales_invoices/billing.py`, `sales_returns/returns.py`), farak Round Off me chala jaata hai. Customer ka total sahi hai.
+> - Step 2 ka baaki: 2.8 Stock Journal / wastage.
 
 > **2026-12-11 - Asli TallyPrime ki study POORI** (client laptop, doosri Claude session se): notes `tally_study_notes.md`, maang ki list me section 4B. **Agla:** Step 1 = Tally se party ledger (Sundry Creditors / Debtors me create, field kram notes ke section 5 jaisa, bank detail, bill-by-bill, GSTIN / mobile duplicate check, Branch / Divisions group). Code abhi nahi badla.
 

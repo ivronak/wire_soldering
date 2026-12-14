@@ -54,7 +54,7 @@
     fetch(P.urls.preview, { method: "POST", body: new URLSearchParams({ payload: JSON.stringify(payload()) }) }).then(function (r) { return r.json(); }).then(function (res) {
       if (!res.success) { $("#p-tax").textContent = res.error; return; }
       var k = 0; lines.forEach(function (r) { if (r.tax && r.rate !== "") { $(".a", r.el).textContent = inr(res.lines[k++]); } else $(".a", r.el).textContent = "-"; });
-      $("#p-tax").innerHTML = "Items " + inr(res.items_total) + (res.charges_net ? " &nbsp; Charges " + inr(res.charges_net) : "") + " &nbsp; " + (res.inter ? "IGST " + inr(res.tax_total) : "CGST " + inr(res.cgst) + " &nbsp; SGST " + inr(res.sgst));
+      $("#p-tax").innerHTML = "Items " + inr(res.items_total) + (res.charges_net ? " &nbsp; Charges " + inr(res.charges_net) : "") + " &nbsp; " + res.gst.map(function (g) { return g.name + " " + inr(g.amount); }).join(" &nbsp; ");
       $("#p-total").textContent = inr(res.grand_total);
     });
   }

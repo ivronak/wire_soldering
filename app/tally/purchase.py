@@ -8,6 +8,7 @@ from datetime import datetime
 from flask import jsonify, render_template, request, url_for
 from werkzeug.datastructures import MultiDict
 
+from app.accounts.gst_ledgers import preview_lines
 from app.accounts.statement import dr_cr_text
 from app.auth import service as auth_service
 from app.extensions import db
@@ -20,7 +21,7 @@ from app.purchase_returns.routes import read_return_form, return_cancel_error, s
 from app.return_requests import service as return_service
 from app.tally.returns import prefill
 from app.tally.routes import shell_config, tally_bp
-from app.tax import calc_tax, line_value, split_tax
+from app.tax import calc_tax, line_value
 
 
 def _json_error(message, status=400):
@@ -114,8 +115,8 @@ def purchase_preview():
                 continue
             tax_lines.append((line_value(qty, rate), pct))
         result = calc_tax(tax_lines, _net_charges(body.get("charges")))
-        cgst, sgst = split_tax(result["tax_total"])
-        return jsonify(success=True, items_total=result["items_total"], charges_net=result["charges_net"], tax_total=result["tax_total"], cgst=cgst, sgst=sgst,
+        gst_rows = preview_lines("input", bool(body.get("inter")), result["tax_total"], tax_lines, _net_charges(body.get("charges")))
+        return jsonify(success=True, items_total=result["items_total"], charges_net=result["charges_net"], tax_total=result["tax_total"], gst=gst_rows,
                        grand_total=result["grand_total"], inter=bool(body.get("inter")), lines=[l["value"] for l in result["lines"]])
     except (TypeError, ValueError):
         return _json_error("Enter valid numbers.")
@@ -200,8 +201,8 @@ def debit_preview():
             rate, disc, pct = _num(row.get("rate")) or 0, _num(row.get("disc")) or 0, _num(row.get("pct")) or 0
             tax_lines.append((round(qty * rate * (1 - disc / 100), 2), pct))
         result = calc_tax(tax_lines, _net_charges(body.get("charges")))
-        cgst, sgst = split_tax(result["tax_total"])
-        return jsonify(success=True, items_total=result["items_total"], charges_net=result["charges_net"], tax_total=result["tax_total"], cgst=cgst, sgst=sgst,
+        gst_rows = preview_lines("input", bool(body.get("inter")), result["tax_total"], tax_lines, _net_charges(body.get("charges")))
+        return jsonify(success=True, items_total=result["items_total"], charges_net=result["charges_net"], tax_total=result["tax_total"], gst=gst_rows,
                        grand_total=result["grand_total"], inter=bool(body.get("inter")))
     except (TypeError, ValueError):
         return _json_error("Enter valid numbers.")

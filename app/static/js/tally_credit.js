@@ -42,7 +42,7 @@
     if (!inv) return;
     fetch(C.urls.preview, { method: "POST", body: new URLSearchParams({ payload: JSON.stringify(payload()) }) }).then(function (r) { return r.json(); }).then(function (res) {
       if (!res.success) { $("#c-tax").textContent = res.error; return; }
-      $("#c-tax").innerHTML = "Items " + inr(res.items_total) + " &nbsp; " + (res.inter ? "IGST " + inr(res.tax_total) : "CGST " + inr(res.cgst) + " &nbsp; SGST " + inr(res.sgst));
+      $("#c-tax").innerHTML = "Items " + inr(res.items_total) + " &nbsp; " + res.gst.map(function (g) { return g.name + " " + inr(g.amount); }).join(" &nbsp; ");
       $("#c-total").textContent = inr(res.grand_total);
     });
   }

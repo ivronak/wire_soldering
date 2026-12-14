@@ -44,7 +44,7 @@
     var pl = payload(); pl.lines = Object.keys(pl.lines).map(function (k) { return pl.lines[k]; });
     fetch(D.urls.preview, { method: "POST", body: new URLSearchParams({ payload: JSON.stringify(pl) }) }).then(function (r) { return r.json(); }).then(function (res) {
       if (!res.success) { $("#d-tax").textContent = res.error; return; }
-      $("#d-tax").innerHTML = "Items " + inr(res.items_total) + (res.charges_net ? " &nbsp; Charges " + inr(res.charges_net) : "") + " &nbsp; " + (res.inter ? "IGST " + inr(res.tax_total) : "CGST " + inr(res.cgst) + " &nbsp; SGST " + inr(res.sgst));
+      $("#d-tax").innerHTML = "Items " + inr(res.items_total) + (res.charges_net ? " &nbsp; Charges " + inr(res.charges_net) : "") + " &nbsp; " + res.gst.map(function (g) { return g.name + " " + inr(g.amount); }).join(" &nbsp; ");
       $("#d-total").textContent = inr(res.grand_total);
     });
   }

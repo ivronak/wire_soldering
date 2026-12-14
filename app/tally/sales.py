@@ -7,6 +7,7 @@ from datetime import datetime
 
 from flask import jsonify, render_template, request, url_for
 
+from app.accounts.gst_ledgers import preview_lines
 from app.accounts.statement import dr_cr_text
 from app.auth import service as auth_service
 from app.extensions import db
@@ -18,7 +19,7 @@ from app.sales_invoices.routes import drawer_data, todo_rows
 from app.sales_returns.returns import ReturnError, cancel_return, create_return, returnable_invoices, returnable_qty, returned_qty
 from app.tally.returns import prefill
 from app.tally.routes import shell_config, tally_bp
-from app.tax import calc_tax, line_value, split_tax
+from app.tax import calc_tax, line_value
 
 
 def _json_error(message, status=400):
@@ -178,9 +179,9 @@ def sales_preview():
                 loss.append(qline.product.name)
         net_charges = sum(-c["amount"] if c["effect"] == "minus" else c["amount"] for c in charges)
         result = calc_tax(tax_lines, round(net_charges, 2))
-        cgst, sgst = split_tax(result["tax_total"])
+        gst_rows = preview_lines("output", quotation.is_inter_state, result["tax_total"], tax_lines, round(net_charges, 2))
         return jsonify(success=True, lines=lines, items_total=result["items_total"], charges_net=result["charges_net"], tax_total=result["tax_total"],
-                       cgst=cgst, sgst=sgst, inter=quotation.is_inter_state, grand_total=result["grand_total"], loss=loss)
+                       gst=gst_rows, inter=quotation.is_inter_state, grand_total=result["grand_total"], loss=loss)
     except BillingError as error:
         return _json_error(str(error))
 
@@ -357,8 +358,8 @@ def credit_preview():
             net = round(g - round(g * (line.discount_percent or 0) / 100, 2), 2)
             tax_lines.append((net, line.tax_rate.rate_percent if line.tax_rate else 0))
         result = calc_tax(tax_lines, 0)
-        cgst, sgst = split_tax(result["tax_total"])
-        return jsonify(success=True, items_total=result["items_total"], tax_total=result["tax_total"], cgst=cgst, sgst=sgst, inter=invoice.is_inter_state,
+        gst_rows = preview_lines("output", invoice.tax_type == "inter", result["tax_total"], tax_lines)
+        return jsonify(success=True, items_total=result["items_total"], tax_total=result["tax_total"], gst=gst_rows, inter=invoice.tax_type == "inter",
                        grand_total=result["grand_total"])
     except ReturnError as error:
         return _json_error(str(error))

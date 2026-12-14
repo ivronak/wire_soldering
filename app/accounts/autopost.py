@@ -4,10 +4,10 @@
 # Sign rule: party ledger me customer ka lena = Dr. Flow doc: accounts_flow_2026_11_25.md §4.
 from datetime import date
 
+from app.accounts.gst_ledgers import gst_parts, rate_ledger
 from app.accounts.posting import VoucherError, post_voucher, reverse_voucher, system_ledger
 from app.extensions import db
 from app.models import ChartOfAccountsGroup, DeliveryChallan, FGMovement, Ledger, OpeningStock, StockAdjustment, StockMovement, Voucher
-from app.tax import split_tax
 
 SRC_INVOICE = "sales_invoice"
 SRC_RECEIPT = "sales_receipt"
@@ -27,6 +27,13 @@ def _add(lines, ledger, side, amount):
     if cents < 0:
         side = "Cr" if side == "Dr" else "Dr"
     lines.append((ledger, side, abs(cents) / 100))
+
+
+def _add_gst(lines, direction, side, inter, tax_total, line_rates, charges_net=0):
+    # GST har rate ke apne ledger me (gst_ledgers.py)
+    for head, rate, amount in gst_parts(inter, tax_total, line_rates, charges_net):
+        if round(amount * 100):
+            _add(lines, rate_ledger(direction, head, rate), side, amount)
 
 
 def _post(voucher_type, voucher_date, lines, **kw):
@@ -90,19 +97,15 @@ def post_receipt(receipt, created_by_id=None):
 
 
 def post_sales_invoice(invoice, created_by_id=None):
-    """Invoice Posted: Dr Customer (total); Cr Sales (subtotal), Charges, Output GST (CGST+SGST ya IGST), Round-off (agar farak).
+    """Invoice Posted: Dr Customer (total); Cr Sales (subtotal), Charges, rate-wise Output GST (CGST+SGST ya IGST), Round-off (agar farak).
     Saath me COGS: Dr Cost of goods sold, Cr Stock-in-hand (cost_total). Ek hi voucher, Dr = Cr."""
     customer = invoice.quotation.customer
     lines = []
     _add(lines, customer.ledger, "Dr", invoice.total_amount)
     _add(lines, system_ledger("sales"), "Cr", invoice.subtotal)
     _add(lines, system_ledger("sales_charges"), "Cr", invoice.charges_total)          # minus charges ho to apne aap Dr
-    if invoice.tax_type == "inter":
-        _add(lines, system_ledger("output_igst"), "Cr", invoice.tax_total)
-    else:
-        cgst, sgst = split_tax(invoice.tax_total)
-        _add(lines, system_ledger("output_cgst"), "Cr", cgst)
-        _add(lines, system_ledger("output_sgst"), "Cr", sgst)
+    _add_gst(lines, "output", "Cr", invoice.tax_type == "inter", invoice.tax_total,
+             [(line.net_value, line.tax_rate.rate_percent if line.tax_rate else 0) for line in invoice.lines], invoice.charges_total)
     # Paise ka farak (float) round-off me jaata hai taaki voucher hamesha balanced rahe
     credit_side = round(invoice.subtotal + invoice.charges_total + invoice.tax_total, 2)
     _add(lines, system_ledger("round_off"), "Cr", round(invoice.total_amount - credit_side, 2))
@@ -127,12 +130,8 @@ def post_sales_return(ret, created_by_id=None):
     lines = []
     _add(lines, customer.ledger, "Cr", ret.total_amount)
     _add(lines, system_ledger("sales_return"), "Dr", ret.subtotal)
-    if ret.invoice.tax_type == "inter":
-        _add(lines, system_ledger("output_igst"), "Dr", ret.tax_total)
-    else:
-        cgst, sgst = split_tax(ret.tax_total)
-        _add(lines, system_ledger("output_cgst"), "Dr", cgst)
-        _add(lines, system_ledger("output_sgst"), "Dr", sgst)
+    _add_gst(lines, "output", "Dr", ret.invoice.tax_type == "inter", ret.tax_total,
+             [(g["net"], g["invoice_line"].tax_rate.rate_percent if g["invoice_line"].tax_rate else 0) for g in ret.groups])
     debit_side = round(ret.subtotal + ret.tax_total, 2)
     _add(lines, system_ledger("round_off"), "Dr", round(ret.total_amount - debit_side, 2))
     stock_value = _returned_stock_value(ret)
@@ -150,12 +149,8 @@ def post_purchase_invoice(invoice, created_by_id=None):
     _add(lines, vendor.ledger, "Cr", invoice.total_amount)
     _add(lines, system_ledger("stock_in_hand"), "Dr", invoice.subtotal)
     _add(lines, system_ledger("purchase_charges"), "Dr", invoice.charges_total)
-    if invoice.tax_type == "inter":
-        _add(lines, system_ledger("input_igst"), "Dr", invoice.tax_total)
-    else:
-        cgst, sgst = split_tax(invoice.tax_total)
-        _add(lines, system_ledger("input_cgst"), "Dr", cgst)
-        _add(lines, system_ledger("input_sgst"), "Dr", sgst)
+    _add_gst(lines, "input", "Dr", invoice.tax_type == "inter", invoice.tax_total,
+             [(line.taxable_amount, line.tax_percent) for line in invoice.lines], invoice.charges_total if invoice.gst_on_charges else 0)
     debit_side = round(invoice.subtotal + invoice.charges_total + invoice.tax_total, 2)
     _add(lines, system_ledger("round_off"), "Dr", round(invoice.total_amount - debit_side, 2))
     return _post("Purchase", invoice.invoice_date, lines, narration="Purchase bill %s (%s) - %s" % (invoice.pi_no, invoice.vendor_invoice_no, vendor.name),
@@ -169,12 +164,8 @@ def post_purchase_return(ret, created_by_id=None):
     _add(lines, vendor.ledger, "Dr", ret.total_amount)
     _add(lines, system_ledger("stock_in_hand"), "Cr", ret.subtotal)
     _add(lines, system_ledger("purchase_charges"), "Cr", ret.charges_total)
-    if ret.invoice.tax_type == "inter":
-        _add(lines, system_ledger("input_igst"), "Cr", ret.tax_total)
-    else:
-        cgst, sgst = split_tax(ret.tax_total)
-        _add(lines, system_ledger("input_cgst"), "Cr", cgst)
-        _add(lines, system_ledger("input_sgst"), "Cr", sgst)
+    _add_gst(lines, "input", "Cr", ret.invoice.tax_type == "inter", ret.tax_total,
+             [(line.taxable_amount, line.invoice_line.tax_percent) for line in ret.lines], ret.charges_total if ret.gst_on_charges else 0)
     credit_side = round(ret.subtotal + ret.charges_total + ret.tax_total, 2)
     _add(lines, system_ledger("round_off"), "Cr", round(ret.total_amount - credit_side, 2))
     return _post("Debit note", ret.return_date, lines, narration="Debit note %s - %s" % (ret.pr_no, vendor.name),

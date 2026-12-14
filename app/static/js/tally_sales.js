@@ -184,7 +184,7 @@
     fetch(S.urls.preview, { method: "POST", body: new URLSearchParams({ payload: JSON.stringify(payload()) }) }).then(function (r) { return r.json(); }).then(function (res) {
       if (!res.success) { $("#s-loss").textContent = res.error; return; }
       res.lines.forEach(function (l) { items.forEach(function (it) { if (it.line.line_id === l.line) $(".a", it.el).textContent = inr(l.net); }); });
-      $("#s-tax").innerHTML = "Items " + inr(res.items_total) + (res.charges_net ? " &nbsp; Charges " + inr(res.charges_net) : "") + " &nbsp; " + (res.inter ? "IGST " + inr(res.tax_total) : "CGST " + inr(res.cgst) + " &nbsp; SGST " + inr(res.sgst));
+      $("#s-tax").innerHTML = "Items " + inr(res.items_total) + (res.charges_net ? " &nbsp; Charges " + inr(res.charges_net) : "") + " &nbsp; " + res.gst.map(function (g) { return g.name + " " + inr(g.amount); }).join(" &nbsp; ");
       $("#s-total").textContent = inr(res.grand_total);
       $("#s-loss").textContent = res.loss.length ? "Below cost: " + res.loss.join(", ") + ". The Owner must approve this invoice before it is posted." : "";
     });
