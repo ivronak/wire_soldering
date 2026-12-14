@@ -134,8 +134,33 @@ def r_gstr1():
     entries = data["entries"]
     rows = [{"key": key, "name": name, **G.totals([e for e in entries if e["section"] == key])} for key, name in G.SECTIONS]
     return render_template("tally_r_gstr1.html", rows=rows, total=G.totals(entries), problems=len(data["problems"]),
+                           bad_hsn=sum(1 for r in G.hsn_summary(entries) if not r["hsn_ok"]),
                            manual=len(G.manual_tax_vouchers(ctx["date_from"], ctx["date_to"])), can_file=allowed("tally.gstr1_filed", "POST"),
                            prev_month=_neighbour(months, -1), next_month=_neighbour(months, 1), **ctx)
+
+
+def _link(doc):
+    voucher = G.document_voucher(doc)
+    return _voucher_url(voucher) if voucher else None
+
+
+@tally_bp.route("/tally/r/gstr1/hsn")
+def r_gstr1_hsn():
+    # 3.3: HSN Summary (Table 12). ?to=b2b&hsn=..&uqc=..&rate=.. ho to us line ke bill
+    months, data, info, ctx = _report()
+    rows = G.hsn_summary(data["entries"])
+    pick = tuple(request.args.get(name) for name in ("to", "hsn", "uqc", "rate"))
+    row, docs = None, []
+    if pick[0]:
+        row = next((r for r in rows if (r["kind"], r["hsn"], r["uqc"], "%g" % r["rate"]) == pick), None)
+        if row is None:
+            abort(404)
+        docs = [dict(d, href=_link(d["entry"]["doc"])) for d in row["docs"]]
+    tables = []
+    for kind, name in (("b2b", "B2B Supplies"), ("b2c", "B2C Supplies")):
+        mine = [r for r in rows if r["kind"] == kind]
+        tables.append({"name": name, "rows": mine, "total": {key: sum(r[key] for r in mine) for key in G.AMOUNT_KEYS}})
+    return render_template("tally_r_gstr1_hsn.html", tables=tables, row=row, docs=docs, total=G.totals(data["entries"]), **ctx)
 
 
 @tally_bp.route("/tally/r/gstr1/<section>")
@@ -145,13 +170,9 @@ def r_gstr1_section(section):
         abort(404)
     months, data, info, ctx = _report()
 
-    def link(doc):
-        voucher = G.document_voucher(doc)
-        return _voucher_url(voucher) if voucher else None
-
     entries = [e for e in data["entries"] if e["section"] == section]
-    rows = [dict(e, href=link(e["doc"])) for e in entries]
-    problems = [{"doc": doc, "why": why, "href": link(doc)} for doc, why in data["problems"]] if section == "problems" else []
+    rows = [dict(e, href=_link(e["doc"])) for e in entries]
+    problems = [{"doc": doc, "why": why, "href": _link(doc)} for doc, why in data["problems"]] if section == "problems" else []
     vouchers = [{"voucher": v, "href": _voucher_url(v)} for v in G.manual_tax_vouchers(ctx["date_from"], ctx["date_to"])] if section == "manual" else []
     return render_template("tally_r_gstr1_section.html", section=section, section_name=names[section], rows=rows, total=G.totals(entries),
                            by_rate=G.rate_wise(entries) if section.startswith("b2cs") else [], problems=problems, vouchers=vouchers, **ctx)

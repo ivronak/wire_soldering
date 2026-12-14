@@ -36,6 +36,10 @@ def paise(value):
     return int(round((value or 0) * 100))
 
 
+# Unit master ka code -> GST portal ka UQC (sarkari code list). Jo unit yahan na ho wo "OTH" (screen par dikhta hai).
+UQC = {"KG": "KGS", "KGS": "KGS", "GM": "GMS", "GMS": "GMS", "PCS": "PCS", "NOS": "NOS", "MTR": "MTR", "BOX": "BOX", "ROLL": "ROL", "SET": "SET", "LTR": "LTR"}
+
+
 # ---------------- Mahina ----------------
 
 def next_month(month):
@@ -104,6 +108,16 @@ def _rate_of(line):
     return line.tax_rate.rate_percent if line.tax_rate else 0
 
 
+def _lines(rows, charges_net=0):
+    # rows = [(product, qty, tax se pehle ki value, GST %)]. HSN Summary ke liye; charges ka hissa har line ki taxable me (bill jaisa hi)
+    calc = calc_tax([(net, rate) for _product, _qty, net, rate in rows], charges_net)["lines"]
+    out = []
+    for (product, qty, _net, rate), line in zip(rows, calc):
+        unit = product.base_unit.code.upper() if product.base_unit else ""
+        out.append({"hsn": (product.hsn_code or "").strip(), "item": product.name, "uqc": UQC.get(unit, "OTH"), "qty": qty, "rate": rate, "taxable": paise(line["taxable"])})
+    return out
+
+
 def _party(invoice):
     # Bill ke din ki copy (Tally se bane bill) ho to wahi, warna customer master
     customer, saved = invoice.quotation.customer, invoice.party_details or {}
@@ -121,13 +135,15 @@ def _invoice_doc(invoice, state_codes):
             "type": invoice.sales_type.name if invoice.sales_type else "Sales", "party": party, "gstin": gstin, "state": state,
             "state_code": state_codes.get(state, ""), "inter": invoice.tax_type == "inter", "value": paise(invoice.total_amount),
             "slabs": _slabs(invoice.tax_type == "inter", invoice.tax_total, [(l.net_value, _rate_of(l)) for l in invoice.lines], invoice.charges_total),
+            "lines": _lines([(l.product, l.qty, l.net_value, _rate_of(l)) for l in invoice.lines], invoice.charges_total),
             "posted_at": posted, "cancelled_at": cancelled, "original": None}
 
 
 def _credit_doc(ret, original):
     return dict(original, kind="credit", source=SRC_RETURN, id=ret.id, no=ret.return_no, date=ret.return_date, type="Credit note", value=paise(ret.total_amount),
                 slabs=_slabs(original["inter"], ret.tax_total, [(g["net"], _rate_of(g["invoice_line"])) for g in ret.groups]),
-                posted_at=ret.created_at or datetime.min, cancelled_at=(ret.cancelled_at or datetime.min) if ret.status == "Cancelled" else None,
+                lines=_lines([(g["invoice_line"].product, g["qty"], g["net"], _rate_of(g["invoice_line"])) for g in ret.groups]),
+                posted_at=ret.created_at or datetime.min,cancelled_at=(ret.cancelled_at or datetime.min) if ret.status == "Cancelled" else None,
                 original=original)
 
 
@@ -168,7 +184,7 @@ def _entries(doc, month, amend, note):
     for section, slabs in ((category, taxed), ("nil", nil)):
         if not slabs:
             continue
-        entry = {"section": section, "doc": doc, "month": month, "note": note,
+        entry = {"section": section, "doc": doc, "month": month, "note": note, "sign": sign,
                  "slabs": [dict(rate=s["rate"], **{k: sign * s[k] for k in ("taxable", "igst", "cgst", "sgst")}) for s in slabs]}
         for key in ("taxable", "igst", "cgst", "sgst"):
             entry[key] = sum(s[key] for s in entry["slabs"])
@@ -229,6 +245,43 @@ def rate_wise(entries):
             for key in ("taxable", "igst", "cgst", "sgst"):
                 row[key] += slab[key]
     return [rows[key] for key in sorted(rows)]
+
+
+def _hsn_parts(entry):
+    # Entry ke har rate-slab ko us rate ki lines me value ke anupaat me baanto; aakhri line ko "baaki", taaki HSN ka jod = return ka jod
+    for slab in entry["slabs"]:
+        lines = [l for l in entry["doc"]["lines"] if abs(l["rate"] - slab["rate"]) < 0.001] or entry["doc"]["lines"]
+        weight = sum(l["taxable"] for l in lines)
+        given = dict.fromkeys(("taxable", "igst", "cgst", "sgst"), 0)
+        for index, line in enumerate(lines):
+            part = {}
+            for key in given:
+                part[key] = slab[key] - given[key] if index == len(lines) - 1 else (int(round(slab[key] * line["taxable"] / weight)) if weight else 0)
+                given[key] += part[key]
+            yield line, slab["rate"], entry["sign"] * line["qty"], part
+
+
+def hsn_summary(entries):
+    """3.3, Table 12: B2B / B2C alag, har HSN + UQC + rate ki ek line. Har line apne bill ("docs") saath rakhti hai."""
+    rows = {}
+    for entry in entries:
+        kind = "b2b" if (entry["doc"]["original"] or entry["doc"])["gstin"] else "b2c"
+        for line, rate, qty, part in _hsn_parts(entry):
+            row = rows.setdefault((kind, line["hsn"], line["uqc"], rate),
+                                  {"kind": kind, "hsn": line["hsn"], "uqc": line["uqc"], "rate": rate, "items": [], "docs": [], "qty": 0.0,
+                                   "taxable": 0, "igst": 0, "cgst": 0, "sgst": 0})
+            if line["item"] not in row["items"]:
+                row["items"].append(line["item"])
+            row["qty"] = round(row["qty"] + qty, 4)
+            for key, value in part.items():
+                row[key] += value
+            row["docs"].append(dict(part, entry=entry, item=line["item"], qty=qty, tax=part["igst"] + part["cgst"] + part["sgst"]))
+    out = [rows[key] for key in sorted(rows)]
+    for row in out:
+        row["tax"] = row["igst"] + row["cgst"] + row["sgst"]
+        row["amount"] = row["taxable"] + row["tax"]
+        row["hsn_ok"] = row["hsn"].isdigit() and len(row["hsn"]) >= 4
+    return out
 
 
 def manual_tax_vouchers(date_from, date_to):

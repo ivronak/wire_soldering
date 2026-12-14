@@ -87,7 +87,7 @@ OVERRIDES = {
     # Company ki GST detail: dekhna = Chart of accounts View, save = Edit
     "tally.company_gst_form": (("chart_of_accounts",), None), "tally.company_gst_save": (("chart_of_accounts",), E),
     # GSTR-1: dekhna = Accounts reports View; "Mark as Filed" = GST Details jaisa Edit
-    "tally.r_gstr1": (("accounts_reports",), None), "tally.r_gstr1_section": (("accounts_reports",), None), "tally.gstr1_filed": (("chart_of_accounts",), E),
+    "tally.r_gstr1": (("accounts_reports",), None), "tally.r_gstr1_section": (("accounts_reports",), None), "tally.r_gstr1_hsn": (("accounts_reports",), None),"tally.gstr1_filed": (("chart_of_accounts",), E),
     # Tally voucher entry (T4): form kholna (GET) bhi naya / badalne ka kaam -> Vouchers ka Edit
     "tally.voucher_menu": (("vouchers",), E), "tally.voucher_new": (("vouchers",), E), "tally.voucher_alter": (("vouchers",), E),
     "tally.voucher_create": (("vouchers",), E), "tally.voucher_bills": (("vouchers",), E),

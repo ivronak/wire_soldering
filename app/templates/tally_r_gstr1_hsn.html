@@ -1,0 +1,47 @@
+{% extends "tally_report_base.html" %}
+{# 3.3: GSTR-1 ki HSN Summary (Table 12), Tally ke columns. Line par Enter = us HSN ke bill; bill par Enter = voucher. #}
+{% block subtitle %} <span class="rep-sub">- HSN Summary - 12{% if row %} - {{ row.hsn or 'HSN missing' }} @ {{ '%g'|format(row.rate) }}% ({{ 'B2B' if row.kind == 'b2b' else 'B2C' }}){% endif %}</span>{% endblock %}
+{% block report %}
+{% if row %}
+  <table class="rep">
+    <thead><tr><th style="width:90px">Date</th><th>Particulars</th><th style="width:130px">Vch No.</th><th class="n">Qty</th><th class="n">Taxable Amt</th><th class="n">IGST</th><th class="n">CGST</th><th class="n">SGST/UTGST</th></tr></thead>
+    <tbody>
+    {% for d in docs %}
+      {% set doc = d.entry.doc %}
+      <tr class="row" {% if d.href %}data-href="{{ d.href }}"{% endif %}>
+        <td>{{ fmt(doc.date) }}</td><td><b>{{ doc.party }}</b><div class="rep-sub">{{ d.item }}{% if d.entry.note %} · {{ d.entry.note }}{% endif %}</div></td><td>{{ doc.no }}</td>
+        <td class="n">{{ '%g'|format(d.qty) }} {{ row.uqc }}</td><td class="n">{{ inr(d.taxable) }}</td><td class="n">{{ inr(d.igst, true) }}</td><td class="n">{{ inr(d.cgst, true) }}</td><td class="n">{{ inr(d.sgst, true) }}</td>
+      </tr>
+    {% endfor %}
+    <tr><td></td><td><b>Total</b></td><td></td><td class="n"><b>{{ '%g'|format(row.qty) }} {{ row.uqc }}</b></td><td class="n"><b>{{ inr(row.taxable) }}</b></td><td class="n"><b>{{ inr(row.igst, true) }}</b></td><td class="n"><b>{{ inr(row.cgst, true) }}</b></td><td class="n"><b>{{ inr(row.sgst, true) }}</b></td></tr>
+    </tbody>
+  </table>
+{% else %}
+  {% for t in tables %}
+    <div style="font-weight:700; margin:{{ '0' if loop.first else '14px' }} 0 4px">{{ t.name }}</div>
+    <table class="rep">
+      <thead><tr><th style="width:90px">HSN/SAC</th><th>Description</th><th style="width:50px">UQC</th><th class="n">Qty</th><th class="n">Total Amt</th><th class="n" style="width:60px">Rate</th><th class="n">Taxable Amt</th><th class="n">IGST</th><th class="n">CGST</th><th class="n">SGST/UTGST</th><th class="n">Tax Amt</th></tr></thead>
+      <tbody>
+      {% for r in t.rows %}
+        <tr class="row" data-href="{{ url_for('tally.r_gstr1_hsn', month=gst.month, to=r.kind, hsn=r.hsn, uqc=r.uqc, rate='%g'|format(r.rate)) }}">
+          <td>{% if r.hsn_ok %}{{ r.hsn }}{% else %}<b style="color:#B91C1C">{{ r.hsn or 'Missing' }}</b>{% endif %}</td>
+          <td>{{ r['items']|join(', ')|truncate(60) }}</td><td>{{ r.uqc }}</td><td class="n">{{ '%g'|format(r.qty) }}</td><td class="n">{{ inr(r.amount) }}</td><td class="n">{{ '%g'|format(r.rate) }}%</td>
+          <td class="n">{{ inr(r.taxable) }}</td><td class="n">{{ inr(r.igst, true) }}</td><td class="n">{{ inr(r.cgst, true) }}</td><td class="n">{{ inr(r.sgst, true) }}</td><td class="n">{{ inr(r.tax, true) }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="11" class="rep-sub">Nothing here for {{ gst.label }}.</td></tr>
+      {% endfor %}
+      {% if t.rows %}<tr><td></td><td><b>Total</b></td><td></td><td></td><td class="n"><b>{{ inr(t.total.amount) }}</b></td><td></td><td class="n"><b>{{ inr(t.total.taxable) }}</b></td><td class="n"><b>{{ inr(t.total.igst, true) }}</b></td><td class="n"><b>{{ inr(t.total.cgst, true) }}</b></td><td class="n"><b>{{ inr(t.total.sgst, true) }}</b></td><td class="n"><b>{{ inr(t.total.tax, true) }}</b></td></tr>{% endif %}
+      </tbody>
+    </table>
+  {% endfor %}
+  <div class="rep-sub" style="margin-top:8px">Both tables together: taxable {{ inr(total.taxable) }}, tax {{ inr(total.tax) }}, the same as the GSTR-1 total. An HSN in red is missing or shorter than 4 digits; set it on the Product. With turnover above 5 crore the portal asks for 6 digits.</div>
+{% endif %}
+{% endblock %}
+{% block extra_js %}
+<script>
+  Tally.keys["f2"] = function () {
+    Tally.period(CTX.from, CTX.to, CTX.today, function (f) { location.href = location.pathname + "?month=" + f.slice(0, 7); });
+  };
+</script>
+{% endblock %}
