@@ -61,7 +61,9 @@ Yeh file **live progress tracker** hai. Har module/step complete hote hi yahan u
 > - **5.5 POORA:** Tally view me **Stock Summary** (Gateway par **S**). Stock group (raw material category, finished goods category, Review hold, Scrap) -> item -> month-wise -> us mahine ke aane / jaane. **F5** item-wise, **F6** monthly, **F4** group chuno. Period F2 / Alt+F2 wala. Permission: Stock valuation ya Accounts reports. Koi migration nahi. Code: `app/accounts/stock_summary.py`, `app/tally/stock.py`, `tally_r_stock*.html`.
 > - (5.5 commit `7ef0713`.)
 > - **5.6 POORA:** Stock Summary par **F7 = Show Profit**: Outwards (qty, rate, value), Consumption, Gross Profit, Perc %, Closing. Item par Enter = uske bill / credit note aur har ek ka profit, Enter = voucher. Consumption = material + fixed cost (ERP ke Sales > Profit jaisa). Permission: Profit + (Stock valuation ya Accounts reports). Saath me 5.5 ka sudhaar: Finished goods ki closing value me ab fixed cost bhi judta hai (pehle sirf material tha, Balance Sheet se kam dikhta). Koi migration nahi.
-> - **Aage:** 5.7 Cash / Bank Book month-wise.
+> - (5.6 commit `cafa26d`.)
+> - **5.7 POORA:** **Cash / Bank Book** ab Tally jaisi **Cash/Bank Books** report: Cash-in-hand, Bank Accounts, Bank OD ke ledger aur closing balance (Debit / Credit). Ledger par Enter = Monthly Summary -> mahine par Enter = vouchers. Har ledger ke Monthly Summary me ab **bar graph** bhi. Koi migration nahi. Dhyan: Bank OD aur Bank Accounts ke sub-group wale ledger ko Payment / Receipt / Contra abhi bank nahi maante (purana rule).
+> - **Aage:** 5.8 PO / Quotation / stock view Tally me.
 
 > **2026-12-11 - Asli TallyPrime ki study POORI** (client laptop, doosri Claude session se): notes `tally_study_notes.md`, maang ki list me section 4B. **Agla:** Step 1 = Tally se party ledger (Sundry Creditors / Debtors me create, field kram notes ke section 5 jaisa, bank detail, bill-by-bill, GSTIN / mobile duplicate check, Branch / Divisions group). Code abhi nahi badla.
 

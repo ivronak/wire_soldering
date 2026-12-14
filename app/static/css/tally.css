@@ -134,6 +134,14 @@ html.tally-page, body.tally-body { height: 100%; margin: 0; overflow: hidden; ba
 .tally .rep-tabs { display: flex; gap: 14px; margin-bottom: 6px; font-size: 12.5px; }
 .tally .rep-tabs a { color: var(--accent-text, #0A3CA6); text-decoration: underline; }
 .tally .rep-tabs a.on { color: var(--ink, #0B1220); font-weight: 700; text-decoration: none; }
+/* 5.7: ledger Monthly Summary ka bar graph */
+.tally .month-graph { display: flex; gap: 8px; margin: 14px 6px 4px; font-size: 11px; text-align: center; }
+.tally .month-graph .mg-col { flex: 1; max-width: 56px; }
+.tally .month-graph .mg-pair { height: 90px; display: flex; align-items: flex-end; justify-content: center; gap: 2px; border-bottom: 1px solid var(--t-line); margin-bottom: 2px; }
+.tally .month-graph .mg-pair span { width: 10px; }
+.tally .mg-dr { background: var(--accent-text, #0A3CA6); }
+.tally .mg-cr { background: #9AA4B8; }
+.tally .mg-key { display: inline-block; width: 9px; height: 9px; }
 .tally table.pl td { white-space: nowrap; }
 .tally table.pl td.grpc { font-weight: 700; }
 .tally table.pl td.ledc { font-style: italic; }

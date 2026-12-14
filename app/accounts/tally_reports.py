@@ -6,7 +6,7 @@ from datetime import timedelta
 from sqlalchemy import func
 
 from app.accounts import reports as rpt
-from app.accounts.manual import is_cash_bank
+from app.accounts.manual import CASH_BANK_GROUPS, is_cash_bank
 from app.accounts.posting import paise
 from app.extensions import db
 from app.models import (ChartOfAccountsGroup, Customer, Ledger, PurchaseInvoice, Quotation, SalesInvoice, Vendor, Voucher, VoucherBillRef, VoucherEntry,
@@ -154,6 +154,21 @@ def ledger_vouchers(ledger, date_from, date_to):
 def ledger_balances(date_to):
     """{ledger_id: Dr - Cr paise} date_to tak — ledger ki naam wali list me baaki rakam ke liye."""
     return {ledger_id: dr - cr for ledger_id, (dr, cr) in dr_cr_movements(None, date_to).items()}
+
+
+def cash_bank_book(date_to):
+    """5.7: Tally ki "Cash/Bank Books". [{group, total, rows: [(ledger, balance)]}] — balance Dr - Cr paise me, date_to tak.
+    Group ke andar ke sub-group ke ledger bhi ginte hain. Band (inactive) ledger tabhi aata hai jab us par baaki ho."""
+    tree, balances, sections = Tree(), ledger_balances(date_to), []
+    by_name = {g.name: g for g in tree.groups.values()}
+    for name in CASH_BANK_GROUPS + ("Bank OD A/c",):          # Tally me Bank OD bhi Bank Book me aata hai
+        group = by_name.get(name)
+        if group is None:
+            continue
+        rows = [(l, balances.get(l.id, 0)) for l in tree.subtree_ledgers(group.id) if l.is_active or balances.get(l.id, 0)]
+        if rows:
+            sections.append({"group": group, "rows": rows, "total": sum(cents for _l, cents in rows)})
+    return sections
 
 
 def ledger_monthly(ledger, date_from, date_to):

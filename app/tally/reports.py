@@ -196,11 +196,14 @@ def r_ledger_pick():
     return _ledger_pick("Ledger Vouchers", Ledger.query.filter_by(is_active=True).order_by(Ledger.name).all())
 
 
+# 5.7: Tally jaisi Cash/Bank Books — group aur ledger ke closing balance. Ledger -> Monthly Summary -> us mahine ke vouchers
 @tally_bp.route("/tally/r/cashbook")
 def r_cashbook():
-    from app.accounts.manual import is_cash_bank
-    ledgers = [l for l in Ledger.query.filter_by(is_active=True).order_by(Ledger.name).all() if is_cash_bank(l)]
-    return _ledger_pick("Cash / Bank Book", ledgers)
+    today, date_from, date_to = _period()
+    sections = TR.cash_bank_book(date_to)
+    balances = [cents for section in sections for _ledger, cents in section["rows"]]
+    return render_template("tally_r_cashbook.html", sections=sections, dr_total=sum(c for c in balances if c > 0), cr_total=-sum(c for c in balances if c < 0),
+                           **_ctx("Cash/Bank Books", date_from, date_to, today))
 
 
 @tally_bp.route("/tally/account_books")

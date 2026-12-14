@@ -1,0 +1,25 @@
+{% extends "tally_report_base.html" %}
+{# 5.7: Cash/Bank Books. Ledger par Enter = uska Monthly Summary, group par Enter = Group Summary #}
+{% block report %}
+<table class="rep">
+  <thead>
+    <tr><th rowspan="2">Particulars</th><th class="n" colspan="2">Closing Balance</th></tr>
+    <tr><th class="n" style="width:170px">Debit</th><th class="n" style="width:170px">Credit</th></tr>
+  </thead>
+  <tbody>
+  {% for s in sections %}
+    <tr class="row grp" data-href="{{ url_for('tally.r_group', group_id=s.group.id, **qs) }}">
+      <td>{{ s.group.name }}</td><td class="n">{{ inr(s.total, true) if s.total > 0 else '' }}</td><td class="n">{{ inr(-s.total, true) if s.total < 0 else '' }}</td>
+    </tr>
+    {% for ledger, cents in s.rows %}
+    <tr class="row" data-href="{{ url_for('tally.r_ledger_monthly', ledger_id=ledger.id, **qs) }}">
+      <td style="padding-left:20px">{{ ledger.name }}</td><td class="n">{{ inr(cents, true) if cents > 0 else '' }}</td><td class="n">{{ inr(-cents, true) if cents < 0 else '' }}</td>
+    </tr>
+    {% endfor %}
+  {% else %}
+    <tr><td colspan="3"><i>No cash or bank ledgers yet.</i></td></tr>
+  {% endfor %}
+  <tr class="tot"><td>Grand Total</td><td class="n">{{ inr(dr_total) }}</td><td class="n">{{ inr(cr_total) }}</td></tr>
+  </tbody>
+</table>
+{% endblock %}

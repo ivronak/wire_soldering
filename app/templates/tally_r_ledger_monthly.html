@@ -13,4 +13,20 @@
   <tr class="tot"><td>Grand Total</td><td class="n">{{ inr(dr_total) }}</td><td class="n">{{ inr(cr_total) }}</td><td class="n">{{ dr_cr(closing) }}</td></tr>
   </tbody>
 </table>
+{# 5.7: Tally jaisa mahine ka bar graph. Sabse badi rakam = poori unchai #}
+{% set peak = (rows|map(attribute='dr')|list + rows|map(attribute='cr')|list)|max %}
+{% if peak %}
+<div class="month-graph">
+  {% for r in rows %}
+  <div class="mg-col">
+    <div class="mg-pair">
+      <span class="mg-dr" style="height:{{ (r.dr / peak * 100)|round(1) }}%" title="{{ r.label }} Debit {{ inr(r.dr) }}"></span>
+      <span class="mg-cr" style="height:{{ (r.cr / peak * 100)|round(1) }}%" title="{{ r.label }} Credit {{ inr(r.cr) }}"></span>
+    </div>
+    {{ r.label[:3] }}
+  </div>
+  {% endfor %}
+</div>
+<div class="rep-sub"><span class="mg-key mg-dr"></span> Debit &nbsp; <span class="mg-key mg-cr"></span> Credit</div>
+{% endif %}
 {% endblock %}
