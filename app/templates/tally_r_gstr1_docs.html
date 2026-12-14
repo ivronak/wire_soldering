@@ -1,0 +1,44 @@
+{% extends "tally_report_base.html" %}
+{# 3.4: GSTR-1 ka Document Summary (Table 13), Tally ke columns. Series par Enter = uske saare number; number par Enter = voucher. #}
+{% block subtitle %} <span class="rep-sub">- Document Summary - 13{% if row %} - {{ row.series }}{% endif %}</span>{% endblock %}
+{% block report %}
+{% if row %}
+  <table class="rep">
+    <thead><tr><th style="width:140px">Vch No.</th><th style="width:90px">Date</th><th>Party</th><th style="width:150px">Status</th><th class="n" style="width:130px">Amount</th></tr></thead>
+    <tbody>
+    {% for d in docs %}
+      <tr class="row" {% if d.href %}data-href="{{ d.href }}"{% endif %}>
+        <td>{{ d.no }}</td><td>{{ fmt(d.date) }}</td><td><b>{{ d.party }}</b></td>
+        <td>{% if d.cancelled %}<b style="color:#B91C1C">Cancelled</b>{% elif d.waiting %}Waiting approval{% else %}Issued{% endif %}</td><td class="n">{{ inr(d.amount) }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+{% else %}
+  <table class="rep">
+    <thead><tr><th>Nature of Document</th><th style="width:150px">Vch No. From</th><th style="width:150px">To</th><th class="n" style="width:110px">Voucher Count</th><th class="n" style="width:90px">Cancelled</th><th class="n" style="width:100px">Nett Issued</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr class="row" data-href="{{ url_for('tally.r_gstr1_documents', month=gst.month, series=r.series) }}">
+        <td>{{ r.nature }}
+          {% if r.waiting %}<div class="rep-sub">{{ r.waiting }} still waiting for approval</div>{% endif %}
+          {% if r.gaps %}<div class="rep-sub">Not in this period: {{ r.gaps[:8]|join(', ') }}{% if r.gaps|length > 8 %} and {{ r.gaps|length - 8 }} more{% endif %}</div>{% endif %}
+        </td>
+        <td>{{ r.first }}</td><td>{{ r.last }}</td><td class="n">{{ r.count }}</td><td class="n">{{ r.cancelled or '' }}</td><td class="n">{{ r.net }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="6" class="rep-sub">No sales bills or credit notes in {{ gst.label }}.</td></tr>
+    {% endfor %}
+    {% if rows %}<tr><td><b>Total</b></td><td></td><td></td><td class="n"><b>{{ rows|sum(attribute='count') }}</b></td><td class="n"><b>{{ rows|sum(attribute='cancelled') or '' }}</b></td><td class="n"><b>{{ rows|sum(attribute='net') }}</b></td></tr>{% endif %}
+    </tbody>
+  </table>
+  <div class="rep-sub" style="margin-top:8px">Each bill number series is listed separately. Cancelled bills stay in the count and are shown under Cancelled.</div>
+{% endif %}
+{% endblock %}
+{% block extra_js %}
+<script>
+  Tally.keys["f2"] = function () {
+    Tally.period(CTX.from, CTX.to, CTX.today, function (f) { location.href = location.pathname + "?month=" + f.slice(0, 7); });
+  };
+</script>
+{% endblock %}

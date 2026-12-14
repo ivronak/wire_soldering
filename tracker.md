@@ -35,7 +35,9 @@ Yeh file **live progress tracker** hai. Har module/step complete hote hi yahan u
 >   - Dhyan: ERP screen se bane bill me party GSTIN ki copy save nahi hoti, isliye customer ka GSTIN badalne par purane mahine ki report bhi badlegi.
 > - 3.2 commit `bbe83f4`.
 > - **3.3 POORA (commit baaki):** GSTR-1 ke andar **HSN Summary - 12**: B2B / B2C alag, HSN + UQC + rate ki line, Tally ke columns, line se bill aur voucher. Jod return ke jod ke barabar. Khaali / 4 se chhota HSN laal. UQC unit code se (`UQC` map, `app/accounts/gstr1.py`; naya unit = OTH). HSN product master ki aaj ki value se aata hai (bill par copy nahi).
-> - **Aage:** 3.4 Document Summary.
+> - 3.3 commit `a29fa6f`.
+> - **3.4 POORA (commit baaki):** GSTR-1 ke andar **Document Summary - 13**: har number series (INV, CS..., CN) ka From, To, ginti, Cancelled, Nett issued; series se saare number aur voucher. Waiting approval aur doosre mahine ki tareekh wale number alag likhe aate hain. Delivery challan aur purchase debit note isme nahi.
+> - **Aage:** 3.5 JSON aur Excel.
 
 > **2026-12-11 - Asli TallyPrime ki study POORI** (client laptop, doosri Claude session se): notes `tally_study_notes.md`, maang ki list me section 4B. **Agla:** Step 1 = Tally se party ledger (Sundry Creditors / Debtors me create, field kram notes ke section 5 jaisa, bank detail, bill-by-bill, GSTIN / mobile duplicate check, Branch / Divisions group). Code abhi nahi badla.
 

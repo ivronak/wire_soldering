@@ -19,6 +19,7 @@
   <tr><td><b>Total</b></td><td class="n"><b>{{ total.count or '' }}</b></td><td class="n"><b>{{ inr(total.taxable, true) }}</b></td><td class="n"><b>{{ inr(total.igst, true) }}</b></td>
     <td class="n"><b>{{ inr(total.cgst, true) }}</b></td><td class="n"><b>{{ inr(total.sgst, true) }}</b></td><td class="n"><b>{{ inr(total.tax, true) }}</b></td><td class="n"><b>{{ inr(total.amount, true) }}</b></td></tr>
   <tr class="row" data-href="{{ url_for('tally.r_gstr1_hsn', month=gst.month) }}"><td>HSN Summary - 12{% if bad_hsn %} <b style="color:#B91C1C">({{ bad_hsn }} without a proper HSN)</b>{% endif %}</td><td colspan="7"></td></tr>
+  <tr class="row" data-href="{{ url_for('tally.r_gstr1_documents', month=gst.month) }}"><td>Document Summary - 13</td><td colspan="7"></td></tr>
   {% if problems %}
     <tr class="row" data-href="{{ url_for('tally.r_gstr1_section', section='problems', month=gst.month) }}"><td><b>Needs correction (not included)</b></td><td class="n"><b>{{ problems }}</b></td><td colspan="6"></td></tr>
   {% endif %}
@@ -27,7 +28,7 @@
   {% endif %}
   </tbody>
 </table>
-<div class="rep-sub" style="margin-top:8px">Sales bills and credit notes of the period. B2C (Large) means an inter-state bill without GSTIN above 1,00,000 (2,50,000 before August 2024). Document Summary (13) is not part of this screen yet.</div>
+<div class="rep-sub" style="margin-top:8px">Sales bills and credit notes of the period. B2C (Large) means an inter-state bill without GSTIN above 1,00,000 (2,50,000 before August 2024).</div>
 {% endblock %}
 {% block extra_bar %}{% if can_file %}<span><b>Alt+M</b>: {{ 'Remove filed mark' if gst.filed else 'Mark as Filed' }}</span>{% endif %}{% endblock %}
 {% block extra_js %}

@@ -163,6 +163,20 @@ def r_gstr1_hsn():
     return render_template("tally_r_gstr1_hsn.html", tables=tables, row=row, docs=docs, total=G.totals(data["entries"]), **ctx)
 
 
+@tally_bp.route("/tally/r/gstr1/documents")
+def r_gstr1_documents():
+    # 3.4: Document Summary (Table 13). ?series=INV-2026 ho to us series ke saare number
+    months, data, info, ctx = _report()
+    rows = G.document_summary(months)
+    row, docs = None, []
+    if request.args.get("series"):
+        row = next((r for r in rows if r["series"] == request.args["series"]), None)
+        if row is None:
+            abort(404)
+        docs = [dict(d, href=_link(d)) for d in row["docs"]]
+    return render_template("tally_r_gstr1_docs.html", rows=rows, row=row, docs=docs, **ctx)
+
+
 @tally_bp.route("/tally/r/gstr1/<section>")
 def r_gstr1_section(section):
     names = dict(G.SECTIONS, problems="Needs correction (not included)", manual="Accounting vouchers with Output GST (not included)")

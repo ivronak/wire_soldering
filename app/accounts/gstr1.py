@@ -284,6 +284,41 @@ def hsn_summary(entries):
     return out
 
 
+def document_summary(months):
+    """3.4, Table 13: har number series (INV-2026, CS-2026, CN-2026) kahan se kahan tak, kitne bane, kitne cancel.
+    Cancel aur Waiting approval wale bhi ginte hain (number use ho chuka). File hue mahine me jaisa file hua tha waisa hi."""
+    filed, wanted, end = filed_months(), set(months), month_end(max(months))
+    sources = ((1, "Invoices for outward supply", SRC_INVOICE, SalesInvoice, "invoice_no", "invoice_date"),
+               (2, "Credit Note", SRC_RETURN, SalesReturn, "return_no", "return_date"))
+    series = {}
+    for order, nature, source, model, number_field, date_field in sources:
+        for record in model.query.filter(getattr(model, date_field) <= end).all():
+            day, number = getattr(record, date_field), getattr(record, number_field)
+            reported = _report_month(filed, record.created_at or datetime.min, (day.year, day.month))
+            if reported not in wanted:
+                continue
+            prefix, _dash, tail = number.rpartition("-")
+            cancelled = record.is_deleted
+            if record.status == "Cancelled":
+                cancelled = cancelled or reported not in filed or (record.cancelled_at or datetime.min) <= filed[reported][0]
+            party = record.quotation.customer.name if source == SRC_INVOICE else record.customer.name
+            row = series.setdefault((order, prefix), {"nature": nature, "series": prefix or number, "docs": []})
+            row["docs"].append({"no": number, "seq": int(tail) if tail.isdigit() else None, "width": len(tail), "date": day, "party": party, "source": source,
+                                "id": record.id, "amount": paise(record.total_amount), "cancelled": cancelled, "waiting": record.status == "Waiting approval"})
+    out = []
+    for key in sorted(series):
+        row = series[key]
+        docs = row["docs"] = sorted(row["docs"], key=lambda d: (d["seq"] or 0, d["no"]))
+        numbers = {d["seq"] for d in docs if d["seq"] is not None}
+        gaps = sorted(set(range(min(numbers), max(numbers) + 1)) - numbers) if numbers else []
+        row.update(first=docs[0]["no"], last=docs[-1]["no"], count=len(docs), cancelled=sum(1 for d in docs if d["cancelled"]),
+                   waiting=sum(1 for d in docs if d["waiting"] and not d["cancelled"]),
+                   gaps=["%s-%0*d" % (row["series"], docs[0]["width"], n) for n in gaps])     # doosre mahine ki tareekh wale number
+        row["net"] = row["count"] - row["cancelled"]
+        out.append(row)
+    return out
+
+
 def manual_tax_vouchers(date_from, date_to):
     # Haath ke voucher jo Output GST ledger chhute hain: ye return me nahi aate, accountant ko dikhana zaroori
     return (Voucher.query.join(VoucherEntry, VoucherEntry.voucher_id == Voucher.id).join(Ledger, Ledger.id == VoucherEntry.ledger_id)
