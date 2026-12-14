@@ -11,6 +11,7 @@
 #   * Ledger sign rule (project): Cr = plus, Dr = minus. Customer se paisa LENA hai => Dr => current_balance ghatta hai.
 from datetime import datetime, timedelta
 
+from app.accounts import gst_rates
 from app.accounts.autopost import SRC_INVOICE, post_sales_invoice, reverse_or_adjust
 from app.costing.full_cost import batch_full_cost
 from app.extensions import db
@@ -108,7 +109,8 @@ def create_invoice(quotation, challans, invoice_date, rates, discounts, remarks=
         if discount < 0 or discount > 100:
             raise BillingError(f"{qline.product.name}: discount must be between 0 and 100.")
         db.session.add(SalesInvoiceLine(invoice_id=invoice.id, quotation_line_id=qline.id, qty=round(totals[qline]["qty"], 4), rate=rate,
-                                        discount_percent=discount, tax_rate_id=qline.tax_rate_id, unit_cost=totals[qline]["cost"]))
+                                        discount_percent=discount, tax_rate_id=gst_rates.line_rate_id(qline, invoice_date),     # 3.6: bill ki tareekh wala GST
+                                        unit_cost=totals[qline]["cost"]))
 
     # Charges: user ne drawer se jo bheja wahi lagta hai (quotation se bhare hue ko badal / hata / naya jod sakta hai).
     # Kuch nahi bheja (charges=None) to purana rule: quotation ke charges sirf pehle (abhi tak koi active invoice nahi) invoice par

@@ -8,6 +8,7 @@ from werkzeug.security import safe_join
 from werkzeug.utils import secure_filename
 
 from app.extensions import db
+from app.accounts import gst_rates
 from app.auth import service as auth_service
 from app.models import Charge, Customer, PaymentTerm, Product, ProductCategories, Quotation, QuotationCharge, QuotationLine, QuotationRevision, TaxRate
 from app.tax import line_value
@@ -74,8 +75,9 @@ def form_context():
     sellable = sellable_products()
     # Point 9: cost ka figure page ke JS me nahi bhejte (salesperson ko sirf plus / minus dikhta hai, /quotations/margin se). Product ke category + attributes
     # cascading picker (Category -> Alloy -> Thickness -> Flux -> Spool) ke liye. Customer ko dikhne wali cheez me product code nahi aata (print me hata diya).
+    gst = {p.id: gst_rates.rate_for(p, today_ist()) for p in sellable}         # 3.6: aaj lagu rate
     products = [{"id": p.id, "code": p.code, "name": p.name, "unit": p.base_unit.code if p.base_unit else "",
-                 "tax_rate_id": p.tax_rate_id, "tax_label": p.tax_rate.label if p.tax_rate else "", "tax_pct": p.tax_rate.rate_percent if p.tax_rate else 0,
+                 "tax_rate_id": gst[p.id].id if gst[p.id] else None, "tax_label": gst[p.id].label if gst[p.id] else "", "tax_pct": gst[p.id].rate_percent if gst[p.id] else 0,
                  "last_rate": last_rate.get(p.id), "category_id": p.category_id, "attributes": p.attributes or {}} for p in sellable]
     used_category_ids = {p["category_id"] for p in products}
     categories = [c for c in ProductCategories.query.order_by(ProductCategories.name).all() if c.id in used_category_ids]
@@ -208,7 +210,8 @@ def read_form(customer=None):
         rate = request.form.get(f"rate_{index}", type=float)
         discount = request.form.get(f"discount_{index}", type=float) or 0.0
         # GST hamesha Product master ka (Tax Master se chuna hua) — form se nahi badalta. Line par id copy hota hai, taaki baad me product ka tax badle to purani quotation na badle.
-        tax_rate_id = product.tax_rate_id
+        rate_row = gst_rates.rate_for(product, quote_date)     # 3.6: quotation ki tareekh wala
+        tax_rate_id = rate_row.id if rate_row else 0
         if qty is None or qty <= 0:
             return None, f"{product.name}: quantity must be more than zero."
         if rate is None or rate <= 0:

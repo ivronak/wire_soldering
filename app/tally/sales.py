@@ -7,6 +7,7 @@ from datetime import datetime
 
 from flask import jsonify, render_template, request, url_for
 
+from app.accounts import gst_rates
 from app.accounts.gst_ledgers import preview_lines
 from app.accounts.statement import dr_cr_text
 from app.auth import service as auth_service
@@ -161,6 +162,10 @@ def sales_preview():
     try:
         quotation, challans, rates, discounts, charges = _read_sales(body)
         totals = challan_totals(challans)
+        try:
+            bill_day = datetime.strptime(str(body.get("date") or ""), "%Y-%m-%d").date()      # 3.6: GST bill ki tareekh se
+        except ValueError:
+            bill_day = today_ist()
         lines, tax_lines, loss = [], [], []
         for qline in quotation.lines:
             if qline not in totals:
@@ -171,7 +176,7 @@ def sales_preview():
             if rate < 0 or disc < 0 or disc > 100:
                 raise BillingError("%s: check the rate and discount." % qline.product.name)
             net = round(line_value(qty, rate) - round(line_value(qty, rate) * disc / 100, 2), 2)
-            gst = qline.tax_rate.rate_percent if qline.tax_rate else 0
+            gst = gst_rates.line_percent(qline, bill_day)
             lines.append({"line": qline.id, "qty": qty, "net": net, "gst": gst})
             tax_lines.append((net, gst))
             unit_net = round(rate * (1 - disc / 100), 4)

@@ -862,3 +862,8 @@ Logo file: `mockups/assets/wire_soldering_logo.png` (coil/W mark, ink + copper).
 - **Date:** 2026-12-14
 - **Kya:** Export GSTR-1 screen se. JSON ke field naam community sources se (GSTN ka official sample nahi mila), version "GST3.2.4" - portal / offline tool par jaancha nahi. Amendment JSON me jaan-boojh kar nahi (portal par haath se, Excel me milte hain). "Needs correction" ya kharab HSN ho to JSON nahi banta. Excel apne chhote writer `app/xlsx.py` se, koi nayi library nahi.
 - **Kyun:** Galat file portal par chadhne se behtar hai file na banna; nayi dependency live server par install karni padti.
+
+### Decision: GST rate "is tareekh se lagu" (3.6)
+- **Date:** 2026-12-14
+- **Kya:** Rate ki history product par hai (Tally ke stock item jaisi), tax rate master par nahi. Sales bill apni tareekh ka rate leta hai aur line par copy karta hai, isliye bane hue bill nahi badalte. Jis product par tareekh wala rate ho uska GST Product master se nahi badalta. Kisi document par laga tax rate ka % lock hai (naya slab banao). Kharid par rate haath se.
+- **Kyun:** GST badalne par aam taur par maal ek slab se doosre me jaata hai. Pehle slab ka % badalne se purane bill ka GST bhi badal jaata tha.

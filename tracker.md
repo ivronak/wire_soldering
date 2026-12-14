@@ -39,7 +39,9 @@ Yeh file **live progress tracker** hai. Har module/step complete hote hi yahan u
 > - **3.4 POORA (commit baaki):** GSTR-1 ke andar **Document Summary - 13**: har number series (INV, CS..., CN) ka From, To, ginti, Cancelled, Nett issued; series se saare number aur voucher. Waiting approval aur doosre mahine ki tareekh wale number alag likhe aate hain. Delivery challan aur purchase debit note isme nahi.
 > - 3.4 commit `194f0fb`.
 > - **3.5 POORA (commit baaki):** GSTR-1 screen se **JSON (portal)** Alt+J aur **Excel (CA)** Alt+X. JSON tab hi banta hai jab GST Details bhare hon, "Needs correction" khaali ho aur HSN theek ho. Amendment JSON me nahi (screen par chetavni, Excel me sheet). **JSON portal / offline tool par upload karke jaancha NAHI; Excel asli Excel me khol kar nahi dekha.** Nayi library nahi (`app/xlsx.py`).
-> - **Aage:** 3.6 GST rate ki tareekh.
+> - 3.5 commit `d27a2de`.
+> - **3.6 POORA (commit baaki):** Tally view > Masters > **GST Rates**: har product ka aaj ka rate, aur "Applicable from" tareekh ke saath naya rate (aane wala ya purani tareekh), history aur Remove. Sales bill apni tareekh wala rate leta hai (ERP invoice drawer aur Tally sales voucher dono); bane hue bill nahi badalte. Kisi document par laga tax rate ka % ab badal nahi sakta. Naya table `gst_rate_changes` (migration `e4b7c1a9d2f3`, local DB par lagaya, backup `instance/erp.db.bak_before_3_6`; **live par deploy ke waqt `flask db upgrade`**). Kharid par rate supplier ke bill se haath se.
+> - **Aage:** 3.7 HSN se GST rate apne aap.
 
 > **2026-12-11 - Asli TallyPrime ki study POORI** (client laptop, doosri Claude session se): notes `tally_study_notes.md`, maang ki list me section 4B. **Agla:** Step 1 = Tally se party ledger (Sundry Creditors / Debtors me create, field kram notes ke section 5 jaisa, bank detail, bill-by-bill, GSTIN / mobile duplicate check, Branch / Divisions group). Code abhi nahi badla.
 

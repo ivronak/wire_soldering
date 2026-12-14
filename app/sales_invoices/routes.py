@@ -7,6 +7,7 @@ from flask import Blueprint, flash, redirect, render_template, request, url_for
 from app.extensions import db
 from app.models import Charge, Quotation, SalesInvoice
 from app.production_orders.scheduler import today_ist
+from app.accounts import gst_rates
 from app.sales_invoices.billing import BillingError, active_invoices, approve_loss, cancel_invoice, challan_totals, create_invoice, unbilled_challans
 
 sales_invoices_bp = Blueprint("sales_invoices", __name__, template_folder="templates")
@@ -42,7 +43,7 @@ def drawer_data(rows):
             info = r["totals"].get(line)
             lines.append({"line_id": line.id, "product": line.product.name, "code": line.product.code,
                           "unit": line.product.base_unit.code if line.product.base_unit else "",
-                          "rate": line.rate, "discount": line.discount_percent or 0, "gst": line.tax_rate.rate_percent if line.tax_rate else 0,
+                          "rate": line.rate, "discount": line.discount_percent or 0, "gst": gst_rates.line_percent(line, today_ist()), "rates": gst_rates.dated_percents(line),     # 3.6: aaj ka % + tareekh ke hisaab se
                           "cost": info["cost"] if info else 0})
         # Drawer me pehle se bhare charges: quotation ke, sirf pehle invoice par. User inhe badal / hata sakta hai aur naya jod sakta hai
         charges = [{"charge_id": c.charge_id, "amount": c.amount, "effect": c.effect} for c in q.charge_lines] if r["first"] else []

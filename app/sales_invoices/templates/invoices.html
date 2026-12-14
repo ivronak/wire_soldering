@@ -164,7 +164,7 @@
           <thead><tr><th>Product</th><th class="num">Qty</th><th class="num">Rate (₹)</th><th class="num">Disc. %</th><th class="num">GST</th><th class="num">Amount (₹)</th></tr></thead>
           <tbody id="i-lines"></tbody>
         </table>
-        <p class="ql-hint">Rate, discount and GST come from the quotation. You can change the rate or discount here.</p>
+        <p class="ql-hint">Rate and discount come from the quotation, and you can change them here. GST is taken for the invoice date.</p>
       </div>
       <div>
         <p class="form-section-title mb-2">Charges <span class="normal-case font-normal text-ink-faint">· after discount, before GST · from the Charges master</span></p>
@@ -286,7 +286,11 @@
       document.getElementById('qty_' + l.line_id).textContent = q ? fmt(q) + ' ' + l.unit : '—';
       document.getElementById('amt_' + l.line_id).textContent = q ? money(net) : '—';
       document.getElementById('row_' + l.line_id).style.opacity = q ? 1 : 0.4;
-      if (q) { rows.push({ net: net, gst: l.gst }); itemsNet += net; gross += g; if (l.cost > 0 && Math.round(l.cost * 100) / 100 > Math.round(rate * (1 - disc / 100) * 100) / 100) lossRows.push(l.product); }
+      // GST % bill ki tareekh se: us din tak lagu aakhri rate (l.rates purani se nayi)
+      var day = document.getElementById('invoice_date').value, gst = l.rates[0][1];
+      l.rates.forEach(function (r) { if (r[0] <= day) gst = r[1]; });
+      document.getElementById('gst_' + l.line_id).textContent = gst + '%';
+      if (q) { rows.push({ net: net, gst: gst });itemsNet += net; gross += g; if (l.cost > 0 && Math.round(l.cost * 100) / 100 > Math.round(rate * (1 - disc / 100) * 100) / 100) lossRows.push(l.product); }
     });
     var charges = chargeRows(), chargesNet = 0;
     charges.forEach(function (c) { chargesNet += (c.effect === 'minus' ? -c.amount : c.amount); });
@@ -324,7 +328,7 @@
       tr.innerHTML = '<td><b>' + l.product + '</b><div class="ql-hint">' + l.code + '</div></td><td class="num pt-3" id="qty_' + l.line_id + '"></td>' +
         '<td><input class="ql-input num" type="number" step="any" min="0" name="rate_' + l.line_id + '" id="rate_' + l.line_id + '" value="' + l.rate + '"></td>' +
         '<td><input class="ql-input num" type="number" step="any" min="0" max="100" name="discount_' + l.line_id + '" id="discount_' + l.line_id + '" value="' + l.discount + '"></td>' +
-        '<td class="num pt-3">' + l.gst + '%</td><td class="num pt-3 font-semibold" id="amt_' + l.line_id + '"></td>';
+        '<td class="num pt-3" id="gst_' + l.line_id + '"></td><td class="num pt-3 font-semibold" id="amt_' + l.line_id + '"></td>';
       tr.querySelectorAll('input').forEach(function (inp) { inp.addEventListener('input', recalc); });
       body.appendChild(tr);
     });
@@ -336,6 +340,7 @@
   }
   function closeAll() { iModal.classList.add('hidden'); aModal.classList.add('hidden'); xModal.classList.add('hidden'); }
   document.getElementById('i-add-charge').addEventListener('click', function () { addChargeRow(null); });
+  document.getElementById('invoice_date').addEventListener('change', recalc);
   document.querySelectorAll('.btn-invoice').forEach(function (b) { b.addEventListener('click', function () { openInvoice(b.getAttribute('data-q')); }); });
   ['i-close', 'i-cancel', 'i-backdrop', 'a-close', 'a-backdrop', 'x-close', 'x-backdrop'].forEach(function (id) { document.getElementById(id).addEventListener('click', closeAll); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeAll(); });

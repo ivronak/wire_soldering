@@ -1,8 +1,12 @@
 from flask import render_template, Blueprint, redirect, url_for, request, flash
 from app.models import TaxRate
 from app.extensions import db
+from app.accounts import gst_rates
 
 tax_rates_bp = Blueprint("tax_rates", __name__, template_folder='templates')
+
+LOCKED = ("This tax rate is already used on documents, so its percentage cannot change. "
+          "Add a new tax rate, then set it from a date in Tally view > GST Rates.")
 
 @tax_rates_bp.route('/tax_rates')
 def tax_rates_list():
@@ -30,6 +34,9 @@ def tax_rates_add():
     existing = TaxRate.query.filter_by(code=code).first()
     if existing:
         if existing.is_deleted:
+            if rate_percent != existing.rate_percent and gst_rates.slab_in_use(existing.id):
+                flash(LOCKED, "error")
+                return redirect(url_for('tax_rates.tax_rates_list'))
 
             existing.is_deleted = False
             existing.code = code
@@ -81,6 +88,11 @@ def tax_rates_edit(r_id):
         flash("A Tax Rate with this code already exists.", "error")
         return redirect(url_for('tax_rates.tax_rates_list'))
 
+
+    # 3.6: bill par laga hua % badalne se purane bill ka GST badal jaata; uske liye naya tax rate + tareekh
+    if rate_percent != r.rate_percent and gst_rates.slab_in_use(r.id):
+        flash(LOCKED, "error")
+        return redirect(url_for('tax_rates.tax_rates_list'))
 
     r.code = code
     r.rate_percent = rate_percent

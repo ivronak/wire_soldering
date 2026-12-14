@@ -5,11 +5,12 @@ from datetime import date, datetime
 
 from flask import Response, abort, jsonify, render_template, request, url_for
 
+from app.accounts import gst_rates as R
 from app.accounts import gstr1 as G
 from app.accounts import gstr1_export as X
 from app.auth import service as auth_service
 from app.extensions import db
-from app.models import AppSetting, State
+from app.models import AppSetting, GstRateChange, Product, State, TaxRate
 from app.production_orders.scheduler import today_ist
 from app.tally.reports import _ctx, _voucher_url
 from app.tally.routes import allowed, shell_config, tally_bp
@@ -92,6 +93,93 @@ def company_gst_save():
     auth_service.audit("company_gst.save", "app_settings", None, {"before": before, "after": values})
     db.session.commit()
     return jsonify(success=True, message="GST details saved.", redirect=url_for("tally.gateway"))
+
+
+# ---------------- 3.6: GST rate "is tareekh se lagu" (Tally me stock item ki GST Rate history) ----------------
+
+def _day_text(day):
+    return "From the beginning" if day == R.BASE_DATE else day.strftime("%d-%m-%Y")
+
+
+def _percent(tax_rate):
+    return ("%g%%" % tax_rate.rate_percent) if tax_rate else ""
+
+
+@tally_bp.route("/tally/gst/rates")
+def gst_rates_list():
+    today = today_ist()
+    rows = []
+    for product in Product.query.filter_by(is_deleted=False, is_active=True).order_by(Product.name).all():
+        dated = R.changes(product.id)
+        coming = next((c for c in dated if c.applicable_from > today), None)
+        rows.append({"product": product, "now": _percent(R.rate_for(product, today)),
+                     "next": "%s from %s" % (_percent(coming.tax_rate), _day_text(coming.applicable_from)) if coming else ""})
+    return render_template("tally_gst_rates.html", rows=rows, config=shell_config(back=url_for("tally.gateway")))
+
+
+def _product(product_id):
+    product = db.session.get(Product, product_id)
+    if product is None or product.is_deleted:
+        abort(404)
+    return product
+
+
+@tally_bp.route("/tally/gst/rates/<int:product_id>")
+def gst_rates_item(product_id):
+    product = _product(product_id)
+    today = today_ist()
+    dated = R.changes(product.id)
+    active = R._on(dated, today) if dated else None
+    history = [{"id": c.id, "from": _day_text(c.applicable_from), "rate": _percent(c.tax_rate), "slab": c.tax_rate.code,
+                "note": "Applies today" if active is c else ("Coming" if c.applicable_from > today else ""),
+                "removable": c.applicable_from != R.BASE_DATE} for c in dated]
+    rates = TaxRate.query.filter_by(is_deleted=False, is_active=True).order_by(TaxRate.rate_percent, TaxRate.code).all()
+    return render_template("tally_gst_rate_item.html", product=product, history=history, now=_percent(R.rate_for(product, today)),
+                           can_edit=allowed("tally.gst_rate_save", "POST"),
+                           rates=[{"id": t.id, "label": "%s - %s" % (_percent(t), t.label), "right": t.code} for t in rates],
+                           save_url=url_for("tally.gst_rate_save", product_id=product.id),
+                           config=shell_config(back=url_for("tally.gst_rates_list")))
+
+
+@tally_bp.route("/tally/gst/rates/<int:product_id>", methods=["POST"])
+def gst_rate_save(product_id):
+    product = _product(product_id)
+    from_text = (request.form.get("applicable_from") or "").strip()
+    day = _parse_date(from_text)
+    if day is None:
+        return _error("Write the date as DD-MM-YYYY, for example 01-04-2027.")
+    if day <= R.BASE_DATE:
+        return _error("The date must be after 01-07-2017, when GST started.")
+    raw = request.form.get("tax_rate_id") or ""
+    rate = db.session.get(TaxRate, int(raw)) if raw.isdigit() else None
+    if rate is None or rate.is_deleted or not rate.is_active:
+        return _error("Choose the GST rate from the list.")
+    current = R.rate_for(product, day)
+    if current is not None and current.id == rate.id:
+        return _error("The rate on that date is already %s." % _percent(rate))
+    change = R.set_change(product, day, rate)
+    kept = R.bills_on_or_after(product.id, day, rate.id)
+    auth_service.audit("gst_rate.save", "gst_rate_change", change.id, {"product": product.code, "from": day.isoformat(), "rate": rate.rate_percent})
+    db.session.commit()
+    message = "%s from %s saved for %s." % (_percent(rate), day.strftime("%d-%m-%Y"), product.name)
+    if kept:
+        message += " %d bill(s) dated on or after it keep their old rate." % kept
+    return jsonify(success=True, message=message, redirect=url_for("tally.gst_rates_item", product_id=product.id))
+
+
+@tally_bp.route("/tally/gst/rates/change/<int:change_id>/remove", methods=["POST"])
+def gst_rate_remove(change_id):
+    change = db.session.get(GstRateChange, change_id)
+    if change is None or change.is_deleted:
+        abort(404)
+    if change.applicable_from == R.BASE_DATE:
+        return _error("The starting rate cannot be removed. Remove the later changes instead.")
+    auth_service.audit("gst_rate.remove", "gst_rate_change", change.id,
+                       {"product": change.product.code, "from": change.applicable_from.isoformat(), "rate": change.tax_rate.rate_percent})
+    R.remove_change(change)
+    db.session.commit()
+    return jsonify(success=True, message="Rate change removed. Bills already made are not changed.",
+                   redirect=url_for("tally.gst_rates_item", product_id=change.product_id))
 
 
 # ---------------- 3.2: GSTR-1 report ----------------

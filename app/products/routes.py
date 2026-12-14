@@ -4,6 +4,8 @@ from flask import render_template, Blueprint, redirect, url_for, request, flash
 from sqlalchemy import or_
 from app.models import Product, ProductCategories, Unit, TaxRate, RawMaterial, VariantRecipeItem, WorkStage, ProductRoutingStage, ProductPackingItem
 from app.extensions import db
+from app.accounts import gst_rates
+from app.production_orders.scheduler import today_ist
 from datetime import datetime
 
 products_bp = Blueprint("products", __name__, template_folder='templates')
@@ -130,6 +132,7 @@ def products_list():
         categories=categories,
         units=units,
         tax_rates=tax_rates,
+        gst_now={p.id: gst_rates.rate_for(p, today_ist()) for p in products},       # 3.6: list me aaj lagu rate
         recipe_materials=recipe_materials,
         packing_materials=packing_materials,
         routing_stages=WorkStage.query.filter(WorkStage.is_deleted == False, WorkStage.is_active == True).order_by(WorkStage.sort_order, WorkStage.id).all(),
@@ -218,6 +221,7 @@ def products_add():
             existing.attributes = attributes
             existing.base_unit_id = base_unit_id
             existing.tax_rate_id = tax_rate_id
+            gst_rates.clear(existing.id)      # hata hua product wapas aaya: naya rate hi chale, purani tareekh wali lines nahi
             existing.hsn_code = hsn_code
             existing.min_stock = min_stock
             existing.max_stock = max_stock
@@ -392,7 +396,11 @@ def products_edit(p_id):
     p.category_id = category_id
     p.attributes = attributes
     p.base_unit_id = base_unit_id
-    p.tax_rate_id = tax_rate_id
+    # 3.6: tareekh wale rate wale product ka GST yahan se nahi badalta (master ka field "shuru se" wala rate hai)
+    if not gst_rates.changes(p.id):
+        p.tax_rate_id = tax_rate_id
+    elif tax_rate_id != gst_rates.rate_for(p, today_ist()).id:
+        flash("The GST rate of this product is set by date, so it was not changed. Change it in Tally view > GST Rates.", "error")
     p.hsn_code = hsn_code
     p.min_stock = min_stock
     p.max_stock = max_stock

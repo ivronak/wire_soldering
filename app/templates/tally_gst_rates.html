@@ -1,0 +1,29 @@
+{% extends "tally_base.html" %}
+{# 3.6: har stock item ka aaj ka GST rate aur aane wala badlav. Line par Enter = us item ki rate history. #}
+{% block title %}GST Rates{% endblock %}
+{% block win_title %}GST Rates{% endblock %}
+{% block win_close %}{{ url_for('tally.gateway') }}{% endblock %}
+
+{% block body %}
+<table class="rep">
+  <thead><tr><th>Name of Item</th><th style="width:110px">HSN/SAC</th><th class="n" style="width:110px">Rate today</th><th style="width:220px">Next change</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr class="row" data-href="{{ url_for('tally.gst_rates_item', product_id=r.product.id) }}">
+      <td>{{ r.product.name }}</td><td>{{ r.product.hsn_code or '' }}</td><td class="n">{{ r.now }}</td><td>{{ r.next }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="4" class="rep-sub">No stock items yet.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+<div class="rep-sub" style="margin-top:8px">A sales bill takes the rate that applies on its own date. On purchases the rate is chosen from the supplier's bill.</div>
+{% endblock %}
+
+{% block bar %}<span><b>Esc</b>: Back</span><span><b>Enter</b>: Rate history</span><span><b>Alt+G</b>: Go To</span>{% endblock %}
+
+{% block page_js %}
+<script>
+  Tally.rows("tr.row");
+</script>
+{% endblock %}

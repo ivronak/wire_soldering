@@ -177,6 +177,21 @@ class TaxRate(CreatedAtMixin, db.Model):
     
 
 
+class GstRateChange(CreatedAtMixin, db.Model):
+    # 3.6: product ka GST "is tareekh se lagu". Koi line na ho to Product master ka rate hi chalta hai.
+    # Pehla badlav daalte waqt purana rate bhi ek line (shuru se) ban jaata hai. Hisaab app/accounts/gst_rates.py me.
+    __tablename__ = "gst_rate_changes"
+
+    id = db.Column(db.Integer, primary_key=True)
+    product_id = db.Column(db.Integer, db.ForeignKey("products.id"), nullable=False, index=True)
+    applicable_from = db.Column(db.Date, nullable=False)
+    tax_rate_id = db.Column(db.Integer, db.ForeignKey("tax_rates.id"), nullable=False)
+    is_deleted = db.Column(db.Boolean, default=False, nullable=False)     # hatane par bhi row rehti hai
+
+    product = db.relationship("Product", foreign_keys=[product_id])
+    tax_rate = db.relationship("TaxRate", foreign_keys=[tax_rate_id])
+
+
 class ProductCategories(CreatedAtMixin, db.Model):
     __tablename__ = "product_categories"
 

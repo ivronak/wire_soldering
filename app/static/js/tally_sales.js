@@ -19,7 +19,7 @@
   function commitDate() {
     var iso = T.parseDate($("#s-date").value, S.today);
     if (iso && iso > S.today) { T.message("Error", "The voucher date cannot be in the future."); iso = null; }
-    if (iso) { dateIso = iso; dirty = true; }
+    if (iso) { dateIso = iso; dirty = true; schedule(); }     // tareekh badli to GST rate bhi badal sakta hai
     showDate();
   }
 
@@ -116,7 +116,7 @@
       var it = { line: line, qty: qty, rate: prev ? prev.rate : String(line.rate), disc: prev ? prev.disc : String(line.discount) };
       var tr = document.createElement("tr"); it.el = tr;
       tr.innerHTML = '<td><b>' + T.esc(line.product) + '</b> <span class="v-sub">' + T.esc(line.code) + '</span></td><td class="n">' + qty + " " + T.esc(line.unit) +
-        '</td><td class="n"><input class="t-in num r" value="' + it.rate + '"></td><td class="n"><input class="t-in num d" value="' + it.disc + '"></td><td class="n">' + line.gst + '</td><td class="n a">-</td>';
+        '</td><td class="n"><input class="t-in num r" value="' + it.rate + '"></td><td class="n"><input class="t-in num d" value="' + it.disc + '"></td><td class="n g">' + line.gst + '</td><td class="n a">-</td>';
       $("#s-rows").appendChild(tr); items.push(it);
       var ri = $(".r", tr), di = $(".d", tr);
       [ri, di].forEach(function (inp) {
@@ -183,7 +183,7 @@
     if (!quote || !items.length) { totalsReset(); return; }
     fetch(S.urls.preview, { method: "POST", body: new URLSearchParams({ payload: JSON.stringify(payload()) }) }).then(function (r) { return r.json(); }).then(function (res) {
       if (!res.success) { $("#s-loss").textContent = res.error; return; }
-      res.lines.forEach(function (l) { items.forEach(function (it) { if (it.line.line_id === l.line) $(".a", it.el).textContent = inr(l.net); }); });
+      res.lines.forEach(function (l) { items.forEach(function (it) { if (it.line.line_id === l.line) { $(".a", it.el).textContent = inr(l.net); $(".g", it.el).textContent = l.gst; } }); });     // GST % bill ki tareekh wala
       $("#s-tax").innerHTML = "Items " + inr(res.items_total) + (res.charges_net ? " &nbsp; Charges " + inr(res.charges_net) : "") + " &nbsp; " + res.gst.map(function (g) { return g.name + " " + inr(g.amount); }).join(" &nbsp; ");
       $("#s-total").textContent = inr(res.grand_total);
       $("#s-loss").textContent = res.loss.length ? "Below cost: " + res.loss.join(", ") + ". The Owner must approve this invoice before it is posted." : "";

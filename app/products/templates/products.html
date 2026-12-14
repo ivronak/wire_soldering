@@ -400,7 +400,7 @@
                       data-base-unit="{{ p.base_unit.code if p.base_unit else '' }}"
                       data-hsn="{{ p.hsn_code or '' }}"
                       data-id="{{ p.id }}"
-                      data-tax-rate="{{ (p.tax_rate.code ~ ' — ' ~ p.tax_rate.rate_percent ~ '%') if p.tax_rate else '' }}"
+                      data-tax-rate="{{ (gst_now[p.id].code ~ ' — ' ~ gst_now[p.id].rate_percent ~ '%') if gst_now[p.id] else '' }}"
                       data-min-stock="{{ p.min_stock if p.min_stock is not none else '' }}"
                       data-max-stock="{{ p.max_stock if p.max_stock is not none else '' }}">
                       <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
@@ -422,7 +422,7 @@
                       data-description="{{ p.description or '' }}"
                       data-base-unit-id="{{ p.base_unit_id or '' }}"
                       data-hsn="{{ p.hsn_code or '' }}"
-                      data-tax-rate-id="{{ p.tax_rate_id or '' }}"
+                      data-tax-rate-id="{{ gst_now[p.id].id if gst_now[p.id] else '' }}"
                       data-min-stock="{{ p.min_stock if p.min_stock is not none else '' }}"
                       data-max-stock="{{ p.max_stock if p.max_stock is not none else '' }}"
                       data-unit-weight="{{ p.unit_weight if p.unit_weight is not none else '' }}"
