@@ -52,7 +52,7 @@ JSON_ENDPOINTS = {
     "tally.purchase_preview", "tally.purchase_create", "tally.purchase_cancel", "tally.debit_preview", "tally.debit_create", "tally.debit_cancel",
     "tally.ledger_create", "tally.ledger_update", "tally.ledger_toggle", "tally.group_create", "tally.group_update", "tally.group_delete",
     "tally.sales_type_create", "tally.sales_type_update", "tally.company_gst_save", "tally.gstr1_filed",
-    "tally.gst_rate_save", "tally.gst_rate_remove",
+    "tally.gst_rate_save", "tally.gst_rate_remove", "tally.hsn_create", "tally.hsn_update", "tally.hsn_remove",
 }
 
 # Page key jo blueprint ke default se alag hai (endpoint -> keys, level). level None = method se (GET=View, POST=Edit)
@@ -90,6 +90,9 @@ OVERRIDES = {
     # 3.6: GST rate tareekh se = Tax rates wali permission
     "tally.gst_rates_list": (("tax_rates",), None), "tally.gst_rates_item": (("tax_rates",), None),
     "tally.gst_rate_save": (("tax_rates",), E), "tally.gst_rate_remove": (("tax_rates",), E),
+    # 3.7: HSN code -> GST rate list = wahi Tax rates permission
+    "tally.hsn_list": (("tax_rates",), None), "tally.hsn_item": (("tax_rates",), None), "tally.hsn_new": (("tax_rates",), E),
+    "tally.hsn_create": (("tax_rates",), E), "tally.hsn_update": (("tax_rates",), E), "tally.hsn_remove": (("tax_rates",), E),
     # GSTR-1: dekhna = Accounts reports View; "Mark as Filed" = GST Details jaisa Edit
     "tally.r_gstr1": (("accounts_reports",), None), "tally.r_gstr1_section": (("accounts_reports",), None), "tally.r_gstr1_hsn": (("accounts_reports",), None), "tally.r_gstr1_documents": (("accounts_reports",), None),
     "tally.r_gstr1_export": (("accounts_reports",), None),

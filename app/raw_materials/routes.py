@@ -1,6 +1,7 @@
 from flask import render_template, Blueprint, redirect, url_for, request, flash, jsonify
 from app.models import RawMaterial, RmCategories, Unit, TaxRate, RMQCParameter
 from app.extensions import db
+from app.accounts import hsn
 
 raw_materials_bp = Blueprint("raw_materials", __name__, template_folder='templates')
 
@@ -31,6 +32,7 @@ def raw_materials_list():
         units = units,
         categories = categories,
         tax_rates=tax_rates,
+        hsn_map=hsn.lookup(),        # 3.7: HSN likhte hi tax rate
         active_nav = 'raw_materials',
         total_count = total_count,
         result_count = total_count,

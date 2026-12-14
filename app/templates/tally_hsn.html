@@ -1,0 +1,43 @@
+{% extends "tally_base.html" %}
+{# 3.7: HSN code -> GST rate ki list. Neeche wo HSN jo item par likhe hain par list me nahi. Line par Enter = kholo. #}
+{% block title %}HSN Codes{% endblock %}
+{% block win_title %}HSN Codes and GST Rates{% endblock %}
+{% block win_close %}{{ url_for('tally.gateway') }}{% endblock %}
+
+{% block body %}
+<table class="rep">
+  <thead><tr><th style="width:120px">HSN/SAC</th><th>Description</th><th class="n" style="width:100px">GST rate</th><th class="n" style="width:80px">Items</th><th style="width:190px">Note</th></tr></thead>
+  <tbody>
+  {% if can_edit %}
+    <tr class="row" data-href="{{ url_for('tally.hsn_new') }}"><td colspan="5"><b>Create new HSN code</b></td></tr>
+  {% endif %}
+  {% for r in rows %}
+    <tr class="row" data-href="{{ url_for('tally.hsn_item', entry_id=r.entry.id) }}">
+      <td>{{ r.entry.hsn_code }}</td><td>{{ r.entry.description or '' }}</td><td class="n">{{ r.rate }}</td><td class="n">{{ r['items'] }}</td>
+      <td>{% if r.differs %}{{ r.differs }} item(s) at another rate{% endif %}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="5" class="rep-sub">No HSN code in the list yet.</td></tr>
+  {% endfor %}
+  {% if missing %}
+    <tr><td colspan="5" class="rep-sub" style="padding-top:14px">On your items, but not in the list</td></tr>
+    {% for m in missing %}
+      <tr{% if can_edit %} class="row" data-href="{{ url_for('tally.hsn_new', code=m.hsn) }}"{% endif %}>
+        <td>{{ m.hsn }}</td><td></td><td class="n">{{ m.rates|join(', ') }}</td><td class="n">{{ m['items'] }}</td>
+        <td>{% if can_edit %}Enter to add{% endif %}</td>
+      </tr>
+    {% endfor %}
+  {% endif %}
+  </tbody>
+</table>
+<div class="rep-sub" style="margin-top:8px">When an HSN code is typed on a product or raw material, the tax rate is picked from this list. A 4-digit code also covers the longer codes that start with it.</div>
+{% endblock %}
+
+{% block bar %}<span><b>Esc</b>: Back</span><span><b>Enter</b>: Open</span><span><b>Alt+G</b>: Go To</span>{% endblock %}
+
+{% block page_js %}
+<script>
+  Tally.rows("tr.row");
+  Tally.showMsg();
+</script>
+{% endblock %}

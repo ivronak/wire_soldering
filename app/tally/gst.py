@@ -8,9 +8,10 @@ from flask import Response, abort, jsonify, render_template, request, url_for
 from app.accounts import gst_rates as R
 from app.accounts import gstr1 as G
 from app.accounts import gstr1_export as X
+from app.accounts import hsn as H
 from app.auth import service as auth_service
 from app.extensions import db
-from app.models import AppSetting, GstRateChange, Product, State, TaxRate
+from app.models import AppSetting, GstRateChange, HsnRate, Product, State, TaxRate
 from app.production_orders.scheduler import today_ist
 from app.tally.reports import _ctx, _voucher_url
 from app.tally.routes import allowed, shell_config, tally_bp
@@ -180,6 +181,120 @@ def gst_rate_remove(change_id):
     db.session.commit()
     return jsonify(success=True, message="Rate change removed. Bills already made are not changed.",
                    redirect=url_for("tally.gst_rates_item", product_id=change.product_id))
+
+
+# ---------------- 3.7: HSN code -> GST rate ki list ----------------
+
+def _rate_choices():
+    rates = TaxRate.query.filter_by(is_deleted=False, is_active=True).order_by(TaxRate.rate_percent, TaxRate.code).all()
+    return [{"id": t.id, "label": "%s - %s" % (_percent(t), t.label), "right": t.code} for t in rates]
+
+
+def _hsn_items():
+    """Har item ke saath uski list wali line (by HSN). Return: (entries, {entry id: [item, ...]}, list me na mile item)."""
+    entries = H.entries()
+    by_code = {entry.hsn_code: entry for entry in entries}
+    under, outside = {entry.id: [] for entry in entries}, []
+    for item in H.items():
+        entry = H.match(item["hsn"], by_code)
+        item["percent"] = _percent(item["rate"])
+        if entry is None:
+            outside.append(item)
+        else:
+            item["differs"] = item["rate"] is None or item["rate"].rate_percent != entry.tax_rate.rate_percent
+            under[entry.id].append(item)
+    return entries, under, outside
+
+
+@tally_bp.route("/tally/gst/hsn")
+def hsn_list():
+    entries, under, outside = _hsn_items()
+    rows = [{"entry": e, "rate": _percent(e.tax_rate), "items": len(under[e.id]), "differs": sum(1 for i in under[e.id] if i["differs"])} for e in entries]
+    missing = {}
+    for item in outside:
+        row = missing.setdefault(item["hsn"], {"hsn": item["hsn"], "items": 0, "rates": []})
+        row["items"] += 1
+        if item["percent"] and item["percent"] not in row["rates"]:
+            row["rates"].append(item["percent"])
+    return render_template("tally_hsn.html", rows=rows, missing=[missing[code] for code in sorted(missing)],
+                           can_edit=allowed("tally.hsn_create", "POST"), config=shell_config(back=url_for("tally.gateway")))
+
+
+def _hsn_form(entry, code="", items=()):
+    save_url = url_for("tally.hsn_update", entry_id=entry.id) if entry else url_for("tally.hsn_create")
+    return render_template("tally_hsn_item.html", entry=entry, code=entry.hsn_code if entry else code, items=items,
+                           rate_name="%s - %s" % (_percent(entry.tax_rate), entry.tax_rate.label) if entry else "",
+                           rates=_rate_choices(), save_url=save_url,
+                           can_edit=allowed("tally.hsn_create", "POST"), config=shell_config(back=url_for("tally.hsn_list")))
+
+
+def _hsn_entry(entry_id):
+    entry = db.session.get(HsnRate, entry_id)
+    if entry is None or entry.is_deleted:
+        abort(404)
+    return entry
+
+
+@tally_bp.route("/tally/gst/hsn/new")
+def hsn_new():
+    return _hsn_form(None, code=H.normal(request.args.get("code"))[:8])
+
+
+@tally_bp.route("/tally/gst/hsn/<int:entry_id>")
+def hsn_item(entry_id):
+    entry = _hsn_entry(entry_id)
+    entries, under, outside = _hsn_items()
+    return _hsn_form(entry, items=under[entry.id])
+
+
+def _hsn_save(entry):
+    code = H.normal(request.form.get("hsn_code"))
+    if not H.valid(code):
+        return _error("The HSN code must be 4, 6 or 8 digits.")
+    description = " ".join((request.form.get("description") or "").split())[:100]
+    raw = request.form.get("tax_rate_id") or ""
+    rate = db.session.get(TaxRate, int(raw)) if raw.isdigit() else None
+    if not H.usable(rate):
+        return _error("Choose the GST rate from the list.")
+    twin = HsnRate.query.filter_by(hsn_code=code, is_deleted=False).first()
+    if twin is not None and (entry is None or twin.id != entry.id):
+        return _error("HSN %s is already in the list." % code)
+    before = None
+    if entry is None:
+        entry = HsnRate()
+        db.session.add(entry)
+    else:
+        before = {"hsn": entry.hsn_code, "rate": entry.tax_rate.rate_percent}
+    entry.hsn_code, entry.description, entry.tax_rate_id = code, description, rate.id
+    db.session.flush()
+    auth_service.audit("hsn_rate.save", "hsn_rate", entry.id, {"before": before, "after": {"hsn": code, "rate": rate.rate_percent}})
+    db.session.commit()
+    entries, under, outside = _hsn_items()
+    differs = sum(1 for i in under[entry.id] if i["differs"])
+    message = "HSN %s saved at %s." % (code, _percent(rate))
+    if differs:
+        message += " %d item(s) under it have another rate. They are not changed." % differs
+    return jsonify(success=True, message=message, redirect=url_for("tally.hsn_list"))
+
+
+@tally_bp.route("/tally/gst/hsn/new", methods=["POST"])
+def hsn_create():
+    return _hsn_save(None)
+
+
+@tally_bp.route("/tally/gst/hsn/<int:entry_id>", methods=["POST"])
+def hsn_update(entry_id):
+    return _hsn_save(_hsn_entry(entry_id))
+
+
+@tally_bp.route("/tally/gst/hsn/<int:entry_id>/remove", methods=["POST"])
+def hsn_remove(entry_id):
+    entry = _hsn_entry(entry_id)
+    entry.is_deleted = True
+    auth_service.audit("hsn_rate.remove", "hsn_rate", entry.id, {"hsn": entry.hsn_code, "rate": entry.tax_rate.rate_percent})
+    db.session.commit()
+    return jsonify(success=True, message="HSN %s removed from the list. Items and bills are not changed." % entry.hsn_code,
+                   redirect=url_for("tally.hsn_list"))
 
 
 # ---------------- 3.2: GSTR-1 report ----------------

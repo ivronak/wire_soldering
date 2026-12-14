@@ -192,6 +192,20 @@ class GstRateChange(CreatedAtMixin, db.Model):
     tax_rate = db.relationship("TaxRate", foreign_keys=[tax_rate_id])
 
 
+class HsnRate(CreatedAtMixin, db.Model):
+    # 3.7: HSN code -> GST rate ki apni list. Product / Raw material form me HSN likhte hi rate isse chunta hai.
+    # Hisaab app/accounts/hsn.py me. Code me koi rate likha hua nahi, user bharta hai.
+    __tablename__ = "hsn_rates"
+
+    id = db.Column(db.Integer, primary_key=True)
+    hsn_code = db.Column(db.String(8), nullable=False, index=True)
+    description = db.Column(db.String(100), nullable=True)
+    tax_rate_id = db.Column(db.Integer, db.ForeignKey("tax_rates.id"), nullable=False)
+    is_deleted = db.Column(db.Boolean, default=False, nullable=False)     # hatane par bhi row rehti hai
+
+    tax_rate = db.relationship("TaxRate", foreign_keys=[tax_rate_id])
+
+
 class ProductCategories(CreatedAtMixin, db.Model):
     __tablename__ = "product_categories"
 

@@ -4,7 +4,7 @@ from flask import render_template, Blueprint, redirect, url_for, request, flash
 from sqlalchemy import or_
 from app.models import Product, ProductCategories, Unit, TaxRate, RawMaterial, VariantRecipeItem, WorkStage, ProductRoutingStage, ProductPackingItem
 from app.extensions import db
-from app.accounts import gst_rates
+from app.accounts import gst_rates, hsn
 from app.production_orders.scheduler import today_ist
 from datetime import datetime
 
@@ -133,6 +133,8 @@ def products_list():
         units=units,
         tax_rates=tax_rates,
         gst_now={p.id: gst_rates.rate_for(p, today_ist()) for p in products},       # 3.6: list me aaj lagu rate
+        gst_dated={p.id for p in products if gst_rates.changes(p.id)},              # 3.7: inka rate HSN se nahi badalta
+        hsn_map=hsn.lookup(),                                                        # 3.7: HSN likhte hi rate
         recipe_materials=recipe_materials,
         packing_materials=packing_materials,
         routing_stages=WorkStage.query.filter(WorkStage.is_deleted == False, WorkStage.is_active == True).order_by(WorkStage.sort_order, WorkStage.id).all(),

@@ -423,6 +423,7 @@
                       data-base-unit-id="{{ p.base_unit_id or '' }}"
                       data-hsn="{{ p.hsn_code or '' }}"
                       data-tax-rate-id="{{ gst_now[p.id].id if gst_now[p.id] else '' }}"
+                      data-gst-dated="{{ '1' if p.id in gst_dated else '' }}"
                       data-min-stock="{{ p.min_stock if p.min_stock is not none else '' }}"
                       data-max-stock="{{ p.max_stock if p.max_stock is not none else '' }}"
                       data-unit-weight="{{ p.unit_weight if p.unit_weight is not none else '' }}"
@@ -593,9 +594,14 @@
       <div>
         <div class="flex items-center justify-between gap-2 mb-1">
           <label for="product-tax-rate" class="text-[12.5px] font-semibold text-ink">Tax rate *</label>
-          {% if can_do('tax_rates.tax_rates_list', 'GET') %}
-          <a href="{{ url_for('tax_rates.tax_rates_list') }}" class="text-[12px] font-semibold text-accent-text hover:underline">Manage tax rates →</a>
-          {% endif %}
+          <span class="flex gap-3">
+            {% if can_do('tally.hsn_list', 'GET') %}
+            <a href="{{ url_for('tally.hsn_list') }}" class="text-[12px] font-semibold text-accent-text hover:underline">HSN codes →</a>
+            {% endif %}
+            {% if can_do('tax_rates.tax_rates_list', 'GET') %}
+            <a href="{{ url_for('tax_rates.tax_rates_list') }}" class="text-[12px] font-semibold text-accent-text hover:underline">Manage tax rates →</a>
+            {% endif %}
+          </span>
         </div>
         <select id="product-tax-rate" name="tax_rate_id" required
           class="w-full px-2.5 py-2 text-[14px] border border-slate-300 rounded bg-white focus:ring-1 focus:ring-accent focus:border-accent">
@@ -605,6 +611,7 @@
           <option value="{{ t.id }}">{{ t.code }} — {{ t.rate_percent }}%</option>
           {% endfor %}
         </select>
+        <p id="product-hsn-note" class="text-[11.5px] text-ink-faint mt-1" aria-live="polite"></p>
       </div>
       {# In-house product (jaise Flux): output FG me nahi, is Raw Material ke stock me jaata hai (client meeting 2, #9) #}
       <div>
@@ -837,6 +844,10 @@
 {% endblock %}
 
 {% block page_js %}
+<script src="{{ url_for('static', filename='js/hsn_rate.js') }}"></script>
+<script>
+  wireHsnRate('product-hsn', 'product-tax-rate', 'product-hsn-note', {{ hsn_map|tojson }});   // 3.7
+</script>
 <script>
   var modal = document.getElementById('product-modal');
   var viewModal = document.getElementById('view-modal');
@@ -1067,6 +1078,7 @@
     document.getElementById('product-description').value = btn.getAttribute('data-description') || '';
     document.getElementById('product-base-unit').value = btn.getAttribute('data-base-unit-id') || '';
     document.getElementById('product-hsn').value = btn.getAttribute('data-hsn') || '';
+    document.getElementById('product-hsn').dataset.dated = btn.getAttribute('data-gst-dated') || '';
     document.getElementById('product-tax-rate').value = btn.getAttribute('data-tax-rate-id') || '';
     document.getElementById('product-min-stock').value = btn.getAttribute('data-min-stock') || '';
     document.getElementById('product-max-stock').value = btn.getAttribute('data-max-stock') || '';

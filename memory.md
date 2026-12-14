@@ -308,6 +308,10 @@ Yeh file **kyun** wala context store karti hai — jab bhi koi bada decision liy
 
 ## Key Decisions
 
+### Decision: HSN se GST rate = apni HSN list, sirf form me chunna (2026-12-14, 3.7)
+- **Kya:** `hsn_rates` table user bharta hai; Product / Raw material form me HSN likhte hi Tax rate dropdown chunta hai. Server par ya purane item / bill me apne aap kuch nahi badalta. Alag rate wale item list me sirf dikhte hain.
+- **Kyun:** Sarkari HSN rate badalte rehte hain, isliye code me hardcode nahi aur koi paid service nahi. Rate chupke se badalna = galat bill ka khatra; user save se pehle dekh leta hai. Tareekh wale badlav GST Rates (3.6) se hi.
+
 ### Decision: Opening stock aur packing box ab accounts me bhi (2026-12-10)
 **Kya:** Opening stock Post = Dr Stock-in-hand, Cr Opening Balance Adjustment. Dispatch ke box = Dr "Packing Material Expense" (naya system ledger, Direct Expenses), Cr Stock-in-hand. Raqam hamesha stock movement rows se; document cancel = voucher ulta.
 **Kyun:** Walkthrough me books ka stock 18,600 tha aur inventory 22,115 - ye do jagah stock badalta tha par accounts ko khabar nahi hoti thi.

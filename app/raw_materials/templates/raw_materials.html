@@ -349,9 +349,14 @@
       <div>
         <div class="flex items-center justify-between gap-2 mb-1">
           <label for="rm-tax-rate" class="text-[12.5px] font-semibold text-ink">Tax rate</label>
-          {% if can_do('tax_rates.tax_rates_list', 'GET') %}
-          <a href="{{ url_for('tax_rates.tax_rates_list') }}" class="text-[12px] font-semibold text-accent-text hover:underline">Manage tax rates →</a>
-          {% endif %}
+          <span class="flex gap-3">
+            {% if can_do('tally.hsn_list', 'GET') %}
+            <a href="{{ url_for('tally.hsn_list') }}" class="text-[12px] font-semibold text-accent-text hover:underline">HSN codes →</a>
+            {% endif %}
+            {% if can_do('tax_rates.tax_rates_list', 'GET') %}
+            <a href="{{ url_for('tax_rates.tax_rates_list') }}" class="text-[12px] font-semibold text-accent-text hover:underline">Manage tax rates →</a>
+            {% endif %}
+          </span>
         </div>
         <select id="rm-tax-rate" name="tax_rate_id"
           class="w-full px-2.5 py-2 text-[14px] border border-slate-300 rounded bg-white focus:ring-1 focus:ring-accent focus:border-accent">
@@ -360,6 +365,7 @@
           <option value="{{ t.id }}">{{ t.code }} — {{ t.rate_percent }}%</option>
           {% endfor %}
         </select>
+        <p id="rm-hsn-note" class="text-[11.5px] text-ink-faint mt-1" aria-live="polite"></p>
       </div>
       <hr class="border-slate-200 !my-4" />
       <p class="form-section-title">Recipe role</p>
@@ -494,6 +500,10 @@
 {% endblock %}
 
 {% block page_js %}
+<script src="{{ url_for('static', filename='js/hsn_rate.js') }}"></script>
+<script>
+  wireHsnRate('rm-hsn', 'rm-tax-rate', 'rm-hsn-note', {{ hsn_map|tojson }});   // 3.7
+</script>
 <script>
   var modal = document.getElementById('rm-modal');
   var viewModal = document.getElementById('view-modal');
