@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/favicon.png') }}" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tax invoice {{ inv.invoice_no }}</title>
+  {# 6.3: TallyPrime jaisa Tax Invoice (A4). Saada kaala border, bina rang: Tally ke print jaisa. Cost / margin yahan kabhi nahi chhapta. #}
+  <style>
+    @page { size: A4; margin: 10mm; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #EEF1F6; color: #000; font: 11.5px/1.35 Arial, "Helvetica Neue", sans-serif; }
+    .toolbar { display: flex; gap: 10px; justify-content: center; padding: 10px; font-size: 13px; }
+    .toolbar a, .toolbar button { padding: 5px 14px; border: 1px solid #C7D0DE; background: #fff; color: #0B1220; text-decoration: none; cursor: pointer; font: inherit; }
+    .sheet { width: 210mm; max-width: 100%; margin: 0 auto 16px; background: #fff; padding: 10mm; box-shadow: 0 1px 8px rgba(11,18,32,.15); }
+    .top { position: relative; text-align: center; margin-bottom: 4px; }
+    .top h1 { margin: 0; font-size: 15px; }
+    .top .einv { position: absolute; right: 0; top: 0; font-weight: 700; }
+    .irn { margin: 0 0 4px; word-break: break-all; }
+    table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    td, th { border: 1px solid #000; padding: 2px 5px; vertical-align: top; text-align: left; overflow-wrap: break-word; }
+    th { font-weight: 400; text-align: center; }
+    .n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .c { text-align: center; }
+    .lbl { font-size: 10px; display: block; }
+    .val { font-weight: 700; min-height: 1.35em; }
+    .head > tbody > tr > td { padding: 0; }
+    .party { padding: 3px 5px; border-bottom: 1px solid #000; }
+    .party:last-child { border-bottom: 0; }
+    .party .name { font-weight: 700; display: block; }
+    .pre { white-space: pre-line; }
+    .grid td { border-width: 0 0 1px 0; height: 30px; }
+    .grid td + td { border-left-width: 1px; }
+    .grid tr:last-child td { border-bottom: 0; }
+    /* Item table: beech ki horizontal line nahi, sirf column ki (Tally jaisa) */
+    .items { margin-top: -1px; }
+    .items tbody td { border-width: 0 1px; }
+    .items thead th, .items tfoot td { border-width: 1px; }
+    .items thead { display: table-header-group; }          /* naye panne par column ke naam dobara */
+    .items tfoot { display: table-row-group; }             /* Total sirf aakhir me, har panne par nahi */
+    .closing { break-inside: avoid; margin-top: -1px; }    /* shabdon wali rakam se sign tak ek saath */
+    .closing > .box:first-child { border-top: 1px solid #000; }   /* naye panne par gaya to upar ki line rahe */
+    .items tr { break-inside: avoid; }
+    .items .name { font-weight: 700; }
+    .items .note { display: block; font-style: italic; padding-left: 10px; }
+    .items .tax td { font-weight: 700; font-style: italic; }
+    .items .space td { height: 120px; }
+    .box { border: 1px solid #000; border-top: 0; padding: 3px 5px; }
+    .box .eoe { float: right; font-style: italic; }
+    .hsn { margin-top: -1px; break-inside: avoid; }
+    .sign { display: flex; border: 1px solid #000; border-top: 0; break-inside: avoid; }
+    .sign > div { flex: 1; padding: 3px 5px; }
+    .sign .for { border-left: 1px solid #000; text-align: right; display: flex; flex-direction: column; justify-content: space-between; min-height: 70px; }
+    .foot { text-align: center; margin-top: 5px; }
+    @media print {
+      body { background: #fff; }
+      .toolbar { display: none; }
+      .sheet { width: auto; margin: 0; padding: 0; box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <a href="{{ url_for('sales_invoices.invoices_list', tab='done') }}" id="back">Back</a>
+    <button type="button" onclick="window.print()">Print (Alt+P)</button>
+    <a href="{{ url_for('sales_invoices.invoices_print', invoice_id=inv.id) }}">Letterhead format</a>
+  </div>
+
+  <div class="sheet">
+    <div class="top">
+      <h1>Tax Invoice</h1>
+      {% if d.irn %}<span class="einv">e-Invoice</span>{% endif %}
+    </div>
+    {% if d.irn %}<p class="irn">IRN : <b>{{ d.irn }}</b></p>{% endif %}
+
+    {# Baayan dabba: company, Consignee, Buyer. Daayan: bill ki detail wali grid #}
+    <table class="head">
+      <tbody><tr>
+        <td>
+          <div class="party">
+            <span class="name">{{ d.company.name }}</span>
+            {{ d.company.address }}<br />
+            GSTIN/UIN: {{ d.company.gstin }}<br />
+            State Name : {{ d.company.state }}, Code : {{ d.company.state_code }}<br />
+            Contact : {{ d.company.phone }}<br />
+            E-Mail : {{ d.company.email }}
+          </div>
+          {% for heading in ["Consignee (Ship to)", "Buyer (Bill to)"] %}
+          <div class="party">
+            <span class="lbl">{{ heading }}</span>
+            <span class="name">{{ d.buyer.name }}</span>
+            {% if d.buyer.address %}<span class="pre">{{ d.buyer.address }}</span><br />{% endif %}
+            {% if d.buyer.gstin %}GSTIN/UIN : {{ d.buyer.gstin }}<br />{% endif %}
+            State Name : {{ d.buyer.state }}{% if d.buyer.state_code %}, Code : {{ d.buyer.state_code }}{% endif %}
+          </div>
+          {% endfor %}
+        </td>
+        <td>
+          <table class="grid">
+            <tbody>
+            {% for left, right in d.grid %}
+              <tr>
+                <td><span class="lbl">{{ left[0] }}</span><div class="val">{{ left[1] }}</div></td>
+                <td><span class="lbl">{{ right[0] }}</span><div class="val">{{ right[1] }}</div></td>
+              </tr>
+            {% endfor %}
+              <tr><td colspan="2"><span class="lbl">Terms of Delivery</span><div class="val pre">{{ d.delivery_terms }}</div></td></tr>
+            </tbody>
+          </table>
+        </td>
+      </tr></tbody>
+    </table>
+
+    <table class="items">
+      <colgroup><col style="width:6%" /><col style="width:32%" /><col style="width:11%" /><col style="width:13%" /><col style="width:12%" /><col style="width:6%" /><col style="width:6%" /><col style="width:14%" /></colgroup>
+      <thead><tr><th>Sl No.</th><th>Description of Goods</th><th>HSN/SAC</th><th>Quantity</th><th>Rate</th><th>per</th><th>Disc. %</th><th>Amount</th></tr></thead>
+      <tbody>
+        {% for i in d["items"] %}
+        <tr>
+          <td class="c">{{ loop.index }}</td>
+          <td><span class="name">{{ i.name }}</span><span class="note">{{ i.note }}</span></td>
+          <td class="c">{{ i.hsn }}</td>
+          <td class="n"><b>{{ i.qty }} {{ i.unit }}</b></td>
+          <td class="n">{{ i.rate }}</td>
+          <td class="c">{{ i.unit }}</td>
+          <td class="n">{{ i.disc }}</td>
+          <td class="n"><b>{{ i.amount }}</b></td>
+        </tr>
+        {% endfor %}
+        {% for c in d.charges %}
+        <tr class="tax"><td></td><td class="n">{{ c.name }}</td><td></td><td></td><td></td><td></td><td></td><td class="n">{{ c.amount }}</td></tr>
+        {% endfor %}
+        {% for name, amount in d.taxes %}
+        <tr class="tax"><td></td><td class="n">{{ name }}</td><td></td><td></td><td></td><td></td><td></td><td class="n">{{ amount }}</td></tr>
+        {% endfor %}
+        {% if d["items"]|length < 6 %}<tr class="space"><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>{% endif %}
+      </tbody>
+      <tfoot><tr><td></td><td class="n">Total</td><td></td><td class="n"><b>{{ d.total_qty }}</b></td><td></td><td></td><td></td><td class="n"><b>₹ {{ d.total }}</b></td></tr></tfoot>
+    </table>
+
+    <div class="closing">
+    <div class="box"><span class="eoe">E. &amp; O.E</span>Amount Chargeable (in words)<br /><b>{{ d.total_words }}</b></div>
+
+    <table class="hsn">
+      <thead>
+        <tr>
+          <th rowspan="2" style="width:{{ '40%' if d.inter else '28%' }}">HSN/SAC</th><th rowspan="2">Taxable Value</th>
+          {% if d.inter %}<th colspan="2">IGST</th>{% else %}<th colspan="2">CGST</th><th colspan="2">SGST/UTGST</th>{% endif %}
+          <th rowspan="2">Total Tax Amount</th>
+        </tr>
+        <tr>{% for _ in range(1 if d.inter else 2) %}<th>Rate</th><th>Amount</th>{% endfor %}</tr>
+      </thead>
+      <tbody>
+        {% for r in d.hsn %}
+        <tr>
+          <td>{{ r.hsn }}</td><td class="n">{{ inr(r.taxable) }}</td>
+          {% if d.inter %}<td class="n">{{ '%g'|format(r.rate) }}%</td><td class="n">{{ inr(r.igst) }}</td>
+          {% else %}<td class="n">{{ '%g'|format(r.rate / 2) }}%</td><td class="n">{{ inr(r.cgst) }}</td><td class="n">{{ '%g'|format(r.rate / 2) }}%</td><td class="n">{{ inr(r.sgst) }}</td>{% endif %}
+          <td class="n">{{ inr(r.tax) }}</td>
+        </tr>
+        {% endfor %}
+        <tr style="font-weight:700">
+          <td class="n">Total</td><td class="n">{{ inr(d.hsn_total.taxable) }}</td>
+          {% if d.inter %}<td></td><td class="n">{{ inr(d.hsn_total.igst) }}</td>
+          {% else %}<td></td><td class="n">{{ inr(d.hsn_total.cgst) }}</td><td></td><td class="n">{{ inr(d.hsn_total.sgst) }}</td>{% endif %}
+          <td class="n">{{ inr(d.hsn_total.tax) }}</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="box">Tax Amount (in words) : <b>{{ d.tax_words }}</b></div>
+    {% if d.remarks %}<div class="box">Remarks: {{ d.remarks }}</div>{% endif %}
+    {% if d.terms %}<div class="box">Terms &amp; Conditions<br /><span class="pre">{{ d.terms }}</span></div>{% endif %}
+
+    <div class="sign">
+      <div><u>Declaration</u><br />We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct.</div>
+      <div class="for"><b>for {{ d.company.name }}</b><span>Authorised Signatory</span></div>
+    </div>
+    <div class="foot">This is a Computer Generated Invoice</div>
+    </div>
+  </div>
+
+  <script>
+    // Alt+P = print, Esc = peeche (Tally jaisa)
+    document.addEventListener("keydown", function (e) {
+      if (e.altKey && (e.key === "p" || e.key === "P")) { e.preventDefault(); window.print(); }
+      else if (e.key === "Escape") { e.preventDefault(); goBack(); }
+    });
+    function goBack() {
+      if (history.length > 1) history.back(); else location.href = document.getElementById("back").href;
+    }
+    document.getElementById("back").addEventListener("click", function (e) { e.preventDefault(); goBack(); });
+  </script>
+</body>
+</html>

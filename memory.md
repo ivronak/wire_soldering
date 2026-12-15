@@ -308,6 +308,11 @@ Yeh file **kyun** wala context store karti hai — jab bhi koi bada decision liy
 
 ## Key Decisions
 
+### Decision: Tally jaisa Tax Invoice doosra format hai, letterhead print default hi rahega (2026-12-15, 6.3)
+- **Kya:** `/invoices/<id>/print?format=tally` alag template; bina `format` ke purana Nrupex letterhead print. Tally view se Alt+P Tally wala kholta hai. Consignee = Buyer (alag ship-to data nahi). Company naam / GSTIN: Tally ke "GST Details" me bhara ho to wahi, warna letterhead wali values.
+- **Kyun:** Chalu print ko bina pooche nahi badla. Default badalna ho to user se poochh kar `invoices_print` me ulta karo.
+- **Dhyan:** HSN / GST ka hisaab `accounts/gstr1.py` se hi aata hai, bill me alag se calculation mat likho. Company ka letterhead ab do jagah hai (`templates/print_base.html` aur `sales_invoices/tax_invoice.py`), badle to dono badlo.
+
 ### Decision: Excel export report ke page se hi banta hai (2026-12-15, 6.2)
 - **Kya:** `?export=xlsx` par `app/tally/export.py` wahi report page padh kar Excel banata hai (`tally_bp` ka after_request). Har report ka alag export code nahi. PDF = browser print ka "Save as PDF".
 - **Kyun:** Figures screen aur file me kabhi alag nahi honge, permission wahi rehti hai, naya report apne aap export hota hai. **Dhyan:** report me raqam wale cell par class `n` rakho (tabhi Excel me number banega); screen-only cheez par `no-print` ya `no-export`.

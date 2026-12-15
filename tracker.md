@@ -8,7 +8,7 @@ Yeh file **live progress tracker** hai. Har module/step complete hote hi yahan u
 
 ## Current Focus
 
-> **Abhi kahan hain (2026-12-15):** Tally checklist me Step 1-5 poore, 6.1 (report print) bhi, 6.2 (Excel / PDF) bhi. **Aage: 6.3 Tax Invoice Tally jaisa.** Ye sab local par hai, push / live deploy nahi hua. Live par deploy se pehle: `flask db upgrade`, aur discount wale purane bill / credit note jaanchna.
+> **Abhi kahan hain (2026-12-15):** Tally checklist me Step 1-5 poore, 6.1 (report print) bhi, 6.2 (Excel / PDF) bhi, 6.3 (Tax Invoice Tally jaisa) bhi. **Aage: 6.4 Email / WhatsApp (Alt+M).** Ye sab local par hai, push / live deploy nahi hua. Live par deploy se pehle: `flask db upgrade`, aur discount wale purane bill / credit note jaanchna.
 
 > **2026-12-11 - Tally Step 1 POORA (party master Tally se)** — local par bana aur test hua (64/64 + browser), commit ho gaya (`a8b90d5`), **live deploy BAAKI**. Migration `a7d2f9c4b1e8` local DB par lag chuki (backup `instance/erp.db.bak_before_party_*`).
 > - Ledger Creation me Sundry Creditors / Debtors (aur sub-group) chunne par party khaane; saath me Vendor / Customer row banti hai. Naya file `app/accounts/party.py`.
@@ -73,7 +73,10 @@ Yeh file **live progress tracker** hai. Har module/step complete hote hi yahan u
 > - **6.1 POORA:** Tally view ki har report screen par upar **P: Print (Alt+P)**. Browser ka print khulta hai (printer ya **Save as PDF**). Kagaz par sirf company, report ka naam, period aur table; menu, buttons, links aur screen ki madad wali lines nahi. Lambi report me har panne par column ke naam. Voucher / bill ki screen ka print isme nahi (Tax Invoice = 6.3). Koi migration nahi. Code: `tally_report_base.html`, `tally.css` (`@media print`, class `no-print`).
 > - (6.1 commit `38b0431`.)
 > - **6.2 POORA:** har report screen par **E: Export (Alt+E)** -> **Excel (.xlsx)** ya **PDF** (print window me "Save as PDF"). Excel me wahi figures jo screen par: raqam asli number (Dr / Cr, unit, % format ke saath), tareekh asli tareekh, voucher number / HSN text. Screen ke links, help lines aur bar graph nahi jate. Export wahi kar sakta hai jo report dekh sakta hai. Koi nayi library / migration nahi. Code: `app/tally/export.py`, `app/xlsx.py`. **Dhyan:** is computer par Excel nahi hai, file Excel me khol kar nahi dekhi. GSTR-1 / Annual ka purana Alt+X (CA wali Excel) waisa hi hai.
-> - **Aage:** 6.3 Tax Invoice Tally jaisa.
+> - (6.2 commit `ce7b021`.)
+> - **6.3 POORA:** Posted sales bill ka **TallyPrime jaisa Tax Invoice** (`/invoices/<id>/print?format=tally`): company + Consignee + Buyer ke dabbe, baayi taraf bill ki detail grid, items (Qty / Rate / per / Disc), CGST + SGST ya IGST, HSN summary, rakam aur tax shabdon me ("INR ... Only"), Declaration + sign. Tally view ke Sales voucher par **Alt+P** se khulta hai; letterhead wale print par "Tally format" link hai. **Purana letterhead print jaisa tha waisa hi default hai.** HSN ka bantwara GSTR-1 wale code se, to bill aur return me farak nahi. Code: `app/sales_invoices/tax_invoice.py`, `templates/invoice_tally_print.html`. Koi migration nahi.
+>   - **Dhyan:** Consignee = Buyer hi chhapta hai (alag "Ship to" address system me save nahi hota). IRN bhara ho to dikhta hai, QR / Ack No. 6.5 me. Round Off line nahi (system round nahi karta). Client ke asli PDF se aamne-saamne milaan abhi baaki.
+> - **Aage:** 6.4 Email / WhatsApp (Alt+M).
 
 > **2026-12-11 - Asli TallyPrime ki study POORI** (client laptop, doosri Claude session se): notes `tally_study_notes.md`, maang ki list me section 4B. **Agla:** Step 1 = Tally se party ledger (Sundry Creditors / Debtors me create, field kram notes ke section 5 jaisa, bank detail, bill-by-bill, GSTIN / mobile duplicate check, Branch / Divisions group). Code abhi nahi badla.
 

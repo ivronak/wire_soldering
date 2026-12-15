@@ -5,6 +5,8 @@
 {% set eyebrow = 'Tax invoice' %}
 {% set docno = inv.invoice_no %}
 {% set status = inv.status %}
+{# 6.3: wahi bill Tally ke dhaanche me #}
+{% block toolbar_extra %}<a href="{{ url_for('sales_invoices.invoices_print', invoice_id=inv.id, format='tally') }}">Tally format</a>{% endblock %}
 
 {% block sheet_body %}
     <section class="meta">

@@ -184,4 +184,7 @@ def invoices_print(invoice_id):
         # Loss wala (Waiting approval) invoice Owner ke approve se pehle customer ko nahi jaana chahiye
         flash("Only a posted invoice can be printed. A waiting invoice needs the Owner's approval first.", "error")
         return redirect(url_for("sales_invoices.invoices_list", tab="waiting" if invoice.status == "Waiting approval" else "cancelled"))
+    if request.args.get("format") == "tally":          # 6.3: TallyPrime jaisa Tax Invoice; bina format ke letterhead wala hi
+        from app.sales_invoices import tax_invoice     # andar import: tax_invoice Tally ke module se company GST leta hai
+        return render_template("invoice_tally_print.html", inv=invoice, d=tax_invoice.build(invoice), inr=tax_invoice.inr)
     return render_template("invoice_print.html", inv=invoice, q=invoice.quotation, summary=invoice.summary)

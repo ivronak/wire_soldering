@@ -231,7 +231,11 @@ def voucher_view(voucher_id):
             cancel_url = url_for(endpoint, **({"invoice_id": v.source_id} if endpoint in ("tally.sales_cancel", "tally.purchase_cancel") else {"return_id": v.source_id}))
     invoice = db.session.get(SalesInvoice, v.source_id) if v.source_type == "sales_invoice" else None
     type_name = invoice.sales_type.name if invoice is not None and invoice.sales_type else v.voucher_type
-    return render_template("tally_voucher_view.html", type_name=type_name, v=v,items=TR.voucher_items(v), source=source_text(v), config=shell_config(back="history"), cancel_url=cancel_url,
+    # 6.3: chalu Sales bill ka Tally jaisa Tax Invoice (Alt+P)
+    print_url = None
+    if invoice is not None and invoice.status == "Posted" and v.status == "Posted" and allowed("sales_invoices.invoices_print", "GET"):
+        print_url = url_for("sales_invoices.invoices_print", invoice_id=invoice.id, format="tally")
+    return render_template("tally_voucher_view.html", print_url=print_url, type_name=type_name,v=v,items=TR.voucher_items(v), source=source_text(v), config=shell_config(back="history"), cancel_url=cancel_url,
                            inr=lambda amount: TR.inr(round(float(amount) * 100)), fmt=_fmt, can_alter=_voucher_url(v) is not None and "/alter" in (_voucher_url(v) or ""),
                            today_iso=today.isoformat())
 
