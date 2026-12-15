@@ -168,3 +168,25 @@ html.tally-page, body.tally-body { height: 100%; margin: 0; overflow: hidden; ba
 .t-popup { position: fixed; inset: 0; z-index: 100; background: rgba(11,18,32,.35); padding: 18px; box-sizing: border-box; }
 .t-popup iframe { width: 100%; height: 100%; border: 0; background: #fff; box-shadow: 0 4px 24px rgba(11,18,32,.4); }
 body.popup .t-top, body.popup .t-side { display: none; }
+
+/* 6.1: Report print (Alt+P ya Ctrl+P). Screen ka dhancha (patti, side panel, buttons, chuni hui line) kagaz par nahi jata;
+   sirf report: company, naam, period aur table. Screen par kaam na aane wale links / madad ki line par class "no-print" hai. */
+@media print {
+  @page { margin: 12mm; }
+  html.tally-page, body.tally-body { height: auto; overflow: visible; background: #fff; color: #000; }
+  .tally .t-top, .tally .t-side, .tally .t-bar, .tally .t-title, .tally .lookup, .tally .dlg-bg, .tally .toast,
+  .tally .rep-tabs, .tally .no-print { display: none !important; }
+  .tally .t-body { display: block; height: auto; }
+  .tally .t-main { display: block; padding: 0; }
+  .tally .t-win { display: block; border: 0; box-shadow: none; }
+  .tally .t-content { overflow: visible; padding: 0; }
+  .tally .sel, .tally .sel td, .tally .sel * { background-color: transparent !important; color: #000 !important; }
+  .tally a { color: inherit; text-decoration: none; }
+  .tally table.rep { font-size: 9.5pt; }
+  .tally table.rep th { width: auto !important; }            /* screen wali fixed chaudai se table kagaz se bahar na jaye */
+  .tally table.rep td, .tally table.rep th { padding-left: 3px; padding-right: 3px; }
+  .tally table.rep thead { display: table-header-group; }    /* naye panne par column ke naam dobara */
+  .tally table.rep tr { break-inside: avoid; }
+  .tally table.pl td { white-space: normal; }
+  .tally .month-graph, .tally .month-graph * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

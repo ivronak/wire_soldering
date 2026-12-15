@@ -28,7 +28,7 @@
   </tbody>
 </table>
 {% if books_note %}
-<div class="rep-sub" style="margin-top:6px">Stock-in-hand in the accounts is {{ books_note }}. The accounts add stock at the purchase bill and remove it at the sales invoice, so goods received but not billed, or dispatched but not invoiced, show as a difference. Fixed cost on returned or already invoiced goods can differ too.</div>
+<div class="rep-sub no-print" style="margin-top:6px">Stock-in-hand in the accounts is {{ books_note }}. The accounts add stock at the purchase bill and remove it at the sales invoice, so goods received but not billed, or dispatched but not invoiced, show as a difference. Fixed cost on returned or already invoiced goods can differ too.</div>
 {% endif %}
 {% endblock %}
 

@@ -3,6 +3,8 @@
 {% block title %}{{ rtitle }}{% endblock %}
 {% block win_title %}{{ rtitle }}{% endblock %}
 {% block win_close %}{{ url_for('tally.gateway') }}{% endblock %}
+{# 6.1: Tally ki upar wali patti jaisa "P: Print" — sirf report screens par #}
+{% block top_actions %}<button type="button" id="t-print"><span class="u">P</span>: Print <small style="color:var(--ink-muted)">(Alt+P)</small></button>{% endblock %}
 
 {% block body %}
 <div class="rep-head">
@@ -26,6 +28,9 @@
     }, CTX.single);
   };
   Tally.rows("tr.row");
+  // 6.1: Alt+P = browser ka print (wahi preview aur "Save as PDF"). Kya chhapega, ye tally.css ka @media print tay karta hai
+  Tally.keys["alt+p"] = function () { window.print(); };
+  document.getElementById("t-print").addEventListener("click", function () { window.print(); });
   // Alt+F2: sab reports ka Current Period (F2 sirf is report ka)
   Tally.keys["alt+f2"] = Tally.changePeriod;
   document.querySelector(".t-year").addEventListener("click", Tally.changePeriod);

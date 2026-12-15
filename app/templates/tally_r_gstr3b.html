@@ -7,11 +7,11 @@
 {% block report %}
 <div class="rep-sub" style="margin-bottom:6px">
   {% if gst.company_gst.gstin %}GSTIN {{ gst.company_gst.gstin }} · {{ gst.company_gst.period }}
-  {% else %}<b>Company GST Details are not filled in.</b> <a href="{{ url_for('tally.company_gst_form') }}">Fill them in</a>{% endif %}
+  {% else %}<b>Company GST Details are not filled in.</b> <a class="no-print" href="{{ url_for('tally.company_gst_form') }}">Fill them in</a>{% endif %}
   · Status: <b>{% if gst.filed %}Filed (marked {{ gst.filed_on }}{% if gst.arn %}, ARN {{ gst.arn }}{% endif %}){% else %}Not filed{% endif %}</b>
   · GSTR-1: <a href="{{ url_for('tally.r_gstr1', month=gst.month) }}">{{ 'filed' if gst.gstr1_filed else 'not filed' }}</a>
-  · <a href="{{ url_for('tally.r_gstr2b', month=gst.month) }}">GSTR-2B</a>
-  · <a href="{{ url_for('tally.r_gstr3b', month=prev_month) }}">&laquo; Previous</a> | <a href="{{ url_for('tally.r_gstr3b', month=next_month) }}">Next &raquo;</a>
+  <span class="no-print">· <a href="{{ url_for('tally.r_gstr2b', month=gst.month) }}">GSTR-2B</a>
+  · <a href="{{ url_for('tally.r_gstr3b', month=prev_month) }}">&laquo; Previous</a> | <a href="{{ url_for('tally.r_gstr3b', month=next_month) }}">Next &raquo;</a></span>
 </div>
 <table class="rep">
   <thead><tr><th>Particulars</th><th class="n" style="width:130px">Taxable Amt</th><th class="n" style="width:110px">IGST</th><th class="n" style="width:110px">CGST</th><th class="n" style="width:110px">SGST/UTGST</th></tr></thead>

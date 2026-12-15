@@ -3,14 +3,14 @@
 {% block report %}
 <div class="rep-sub" style="margin-bottom:6px">
   {% if gst.company_gst.gstin %}GSTIN {{ gst.company_gst.gstin }}
-  {% else %}<b>Company GST Details are not filled in.</b> <a href="{{ url_for('tally.company_gst_form') }}">Fill them in</a>{% endif %}
-  · <a href="{{ url_for('tally.r_gstr2b', month=prev_month) }}">&laquo; Previous</a> | <a href="{{ url_for('tally.r_gstr2b', month=next_month) }}">Next &raquo;</a>
+  {% else %}<b>Company GST Details are not filled in.</b> <a class="no-print" href="{{ url_for('tally.company_gst_form') }}">Fill them in</a>{% endif %}
+  <span class="no-print">· <a href="{{ url_for('tally.r_gstr2b', month=prev_month) }}">&laquo; Previous</a> | <a href="{{ url_for('tally.r_gstr2b', month=next_month) }}">Next &raquo;</a>
   · <a href="{{ url_for('tally.r_gstr3b', month=gst.month) }}">GSTR-3B</a>
-  {% if can_upload %}· <a href="#" id="pick-file">Upload GSTR-2B file</a><input type="file" id="file-2b" accept=".json,.zip" hidden />{% endif %}
+  {% if can_upload %}· <a href="#" id="pick-file">Upload GSTR-2B file</a><input type="file" id="file-2b" accept=".json,.zip" hidden />{% endif %}</span>
 </div>
 {% for f in uploaded %}
   <div class="rep-sub">{{ f.month }}: <b>{{ f.item.file_name }}</b>, {{ f.count }} document(s), uploaded {{ f.on }}{% if f.by %} by {{ f.by }}{% endif %}
-    {% if can_upload %}· <a href="#" class="remove-file" data-url="{{ url_for('tally.gstr2b_remove', file_id=f.item.id) }}" data-text="{{ f.month }}">Remove</a>{% endif %}</div>
+    {% if can_upload %}<span class="no-print">· <a href="#" class="remove-file" data-url="{{ url_for('tally.gstr2b_remove', file_id=f.item.id) }}" data-text="{{ f.month }}">Remove</a></span>{% endif %}</div>
 {% endfor %}
 {% if gst.missing %}<div class="rep-sub" style="margin:6px 0"><b style="color:#B91C1C">No GSTR-2B file uploaded for {{ gst.missing }}.</b> Download the JSON from the GST portal and upload it here.</div>{% endif %}
 <table class="rep" style="margin-top:8px">

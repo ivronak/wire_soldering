@@ -2,7 +2,7 @@
 {% from "tally_r_macros.html" import sheet, sides_script with context %}
 {# Balance Sheet. Alt+F1 = Detailed (har party, bank, loan) <-> Condensed. #}
 {% block report %}
-<div class="rep-sub" style="margin-bottom:4px"><a href="{{ toggle_url }}" id="detail-toggle">{{ 'Condensed' if detail else 'Detailed' }} (Alt+F1)</a></div>
+<div class="rep-sub no-print" style="margin-bottom:4px"><a href="{{ toggle_url }}" id="detail-toggle">{{ 'Condensed' if detail else 'Detailed' }} (Alt+F1)</a></div>
 <table class="rep pl">
   <thead><tr><th>Liabilities</th><th class="n" style="width:90px"></th><th class="n" style="width:120px">{{ period }}</th><th class="vsep"></th><th>Assets</th><th class="n" style="width:90px"></th><th class="n" style="width:120px">{{ period }}</th></tr></thead>
   <tbody>{{ sheet(pairs, bs.left_total, bs.right_total) }}</tbody>

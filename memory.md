@@ -308,6 +308,10 @@ Yeh file **kyun** wala context store karti hai — jab bhi koi bada decision liy
 
 ## Key Decisions
 
+### Decision: Report print browser se, alag PDF banane wali library nahi (2026-12-15, 6.1)
+- **Kya:** Tally view ki reports me Alt+P = `window.print()`, layout `tally.css` ke `@media print` se. PDF ke liye print dialog ka "Save as PDF". Tally wala Title / Printer / Copies ka dabba nahi banaya, wo browser ka dialog deta hai.
+- **Kyun:** Nayi library nahi chahiye, aur jo screen par hai wahi figures chhapte hain. Naya screen-only link / madad ki line banao to us par `no-print` class lagao.
+
 ### Decision: Pichhla rate Posted bill se, margin sirf Profit permission wale ko (2026-12-14, 5.9)
 - **Kya:** Tally Sales voucher me item ke neeche pichhle bill ka rate (pehle isi party ka), Alt+L par 5 + 5 bill. Quotation ka rate nahi ginte, sirf Posted bill. Margin % wahi hisaab jo Stock Summary F7 ka (`invoice_parts` / `cost_of`), aur `profit` View ke bina browser ko bheja hi nahi jaata. Is screen ke data se line ki `cost` bhi hata di.
 - **Kyun:** Client: "bechte waqt dikhe ki pichhli baar kis rate / margin par diya tha". "Diya tha" = jo bill hua. Margin se cost ka andaza lagta hai, isliye server par hi rokna.

@@ -20,6 +20,7 @@
     <div class="brand"><img src="{{ url_for('static', filename='img/nrupex_logo.png') }}" alt="Nrupex" /></div>
     <a href="{{ url_for('tally.gateway') }}">Gateway</a>
     <button type="button" id="t-goto"><span class="u">G</span>: Go To <small style="color:var(--ink-muted)">(Alt+G)</small></button>
+    {% block top_actions %}{% endblock %}
     <span class="sp"></span>
     <span class="cmp">{{ company }}</span>
     <a href="{{ url_for('dashboard.dashboard_page') }}">Back to ERP</a>

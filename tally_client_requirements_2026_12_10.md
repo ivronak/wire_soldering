@@ -32,8 +32,8 @@ Accountant chhod ke jaye to naye ko sikhana na pade.
 >
 > - **Ab ban gaya:** A1, A2, A3, A4, A5, A6, A8 (party master Tally se; A9 ka "for Expenses" sub-group khud banana padta hai) · B2, B4, B5 (voucher entry) · C1 - C7 (GSTR-1, 3B, 2B milaan, annual computation, rate tareekh se) · D2 - D6 (reports) · E5 (PO / Quotation sirf dekhne ke liye; Accountant ko Quotations ka View dena padega) · G4 (pichhla rate aur margin, Tally Sales voucher me) · G5 (HSN se GST rate).
 > - **GST me jaanchna baaki:** JSON portal par upload karke nahi dekha; 2B asli portal file se nahi jaancha; annual wala GSTR-9 ki file nahi hai.
-> - **Adhura:** G3 (Sales Order dikhta hai; Delivery Note / Receipt Note Tally format me nahi).
-> - **Baaki:** A7, B6, E1 - E3, F3, F4, G1, G2, G6, G7.
+> - **Adhura:** G1 (15 Dec: Tally view ki har report **Alt+P** se chhapti hai, wahin se PDF bhi; Excel export aur party ko bhejna baaki) · G3 (Sales Order dikhta hai; Delivery Note / Receipt Note Tally format me nahi).
+> - **Baaki:** A7, B6, E1 - E3, F3, F4, G2, G6, G7.
 
 Nishan: ✅ hai · 🟡 adhura · ❌ nahi hai. "Hai" code padh kar likha hai, Ketanbhai se check karwana abhi baaki hai.
 

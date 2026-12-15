@@ -6,10 +6,10 @@
 {% block report %}
 <div class="rep-sub" style="margin-bottom:6px">
   {% if gst.company_gst.gstin %}GSTIN {{ gst.company_gst.gstin }}
-  {% else %}<b>Company GST Details are not filled in.</b> <a href="{{ url_for('tally.company_gst_form') }}">Fill them in</a>{% endif %}
+  {% else %}<b>Company GST Details are not filled in.</b> <a class="no-print" href="{{ url_for('tally.company_gst_form') }}">Fill them in</a>{% endif %}
   · Financial year <b>{{ gst.label }}</b>
-  · <a href="{{ url_for('tally.r_gst_annual', fy=gst.fy - 1) }}">&laquo; Previous</a> | <a href="{{ url_for('tally.r_gst_annual', fy=gst.fy + 1) }}">Next &raquo;</a>
-  · <a href="{{ url_for('tally.r_gst_annual_export', fy=gst.fy) }}">Excel (auditor)</a>
+  <span class="no-print">· <a href="{{ url_for('tally.r_gst_annual', fy=gst.fy - 1) }}">&laquo; Previous</a> | <a href="{{ url_for('tally.r_gst_annual', fy=gst.fy + 1) }}">Next &raquo;</a>
+  · <a href="{{ url_for('tally.r_gst_annual_export', fy=gst.fy) }}">Excel (auditor)</a></span>
 </div>
 <table class="rep">
   <thead><tr><th>Particulars</th><th class="n">Taxable Amt</th><th class="n">IGST</th><th class="n">CGST</th><th class="n">SGST/UTGST</th><th class="n">Tax Amt</th></tr></thead>

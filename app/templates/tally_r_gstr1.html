@@ -3,12 +3,12 @@
 {% block report %}
 <div class="rep-sub" style="margin-bottom:6px">
   {% if gst.company_gst.gstin %}GSTIN {{ gst.company_gst.gstin }} · {{ gst.company_gst.period }}
-  {% else %}<b>Company GST Details are not filled in.</b> <a href="{{ url_for('tally.company_gst_form') }}">Fill them in</a>{% endif %}
+  {% else %}<b>Company GST Details are not filled in.</b> <a class="no-print" href="{{ url_for('tally.company_gst_form') }}">Fill them in</a>{% endif %}
   · Status: <b>{% if gst.filed %}Filed (marked {{ gst.filed_on }}{% if gst.arn %}, ARN {{ gst.arn }}{% endif %}){% else %}Not filed{% endif %}</b>
-  · <a href="{{ url_for('tally.r_gstr1', month=prev_month) }}">&laquo; Previous</a> | <a href="{{ url_for('tally.r_gstr1', month=next_month) }}">Next &raquo;</a>
-  · Export: <a href="#" id="get-json">JSON (portal)</a> | <a href="{{ url_for('tally.r_gstr1_export', kind='excel', month=gst.month) }}">Excel (CA)</a>
+  <span class="no-print">· <a href="{{ url_for('tally.r_gstr1', month=prev_month) }}">&laquo; Previous</a> | <a href="{{ url_for('tally.r_gstr1', month=next_month) }}">Next &raquo;</a>
+  · Export: <a href="#" id="get-json">JSON (portal)</a> | <a href="{{ url_for('tally.r_gstr1_export', kind='excel', month=gst.month) }}">Excel (CA)</a></span>
 </div>
-{% if amended %}<div class="rep-sub" style="margin-bottom:6px"><b style="color:#B91C1C">{{ amended }} amendment line(s) are not in the JSON file.</b> Enter them on the portal; they are in the Excel file.</div>{% endif %}
+{% if amended %}<div class="rep-sub no-print" style="margin-bottom:6px"><b style="color:#B91C1C">{{ amended }} amendment line(s) are not in the JSON file.</b> Enter them on the portal; they are in the Excel file.</div>{% endif %}
 <table class="rep">
   <thead><tr><th>Particulars</th><th class="n" style="width:80px">Vch Count</th><th class="n">Taxable Amt</th><th class="n">IGST</th><th class="n">CGST</th><th class="n">SGST/UTGST</th><th class="n">Tax Amt</th><th class="n">Invoice Amt</th></tr></thead>
   <tbody>
