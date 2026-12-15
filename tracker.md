@@ -8,7 +8,7 @@ Yeh file **live progress tracker** hai. Har module/step complete hote hi yahan u
 
 ## Current Focus
 
-> **Abhi kahan hain (2026-12-15):** Tally checklist me Step 1-5 poore, 6.1 (report print) bhi. **Aage: 6.2 Excel / PDF export (Alt+E).** Ye sab local par hai, push / live deploy nahi hua. Live par deploy se pehle: `flask db upgrade`, aur discount wale purane bill / credit note jaanchna.
+> **Abhi kahan hain (2026-12-15):** Tally checklist me Step 1-5 poore, 6.1 (report print) bhi, 6.2 (Excel / PDF) bhi. **Aage: 6.3 Tax Invoice Tally jaisa.** Ye sab local par hai, push / live deploy nahi hua. Live par deploy se pehle: `flask db upgrade`, aur discount wale purane bill / credit note jaanchna.
 
 > **2026-12-11 - Tally Step 1 POORA (party master Tally se)** — local par bana aur test hua (64/64 + browser), commit ho gaya (`a8b90d5`), **live deploy BAAKI**. Migration `a7d2f9c4b1e8` local DB par lag chuki (backup `instance/erp.db.bak_before_party_*`).
 > - Ledger Creation me Sundry Creditors / Debtors (aur sub-group) chunne par party khaane; saath me Vendor / Customer row banti hai. Naya file `app/accounts/party.py`.
@@ -71,7 +71,9 @@ Yeh file **live progress tracker** hai. Har module/step complete hote hi yahan u
 > - **5.9 POORA → Step 5 poora:** Tally Sales voucher (F8) me har item ke neeche **pichhli baar kis rate par diya** (is party ko; na diya ho to kisi aur ko) aur **margin %**; **Alt+L** = pichhle 5 bill (is party + baaki party). Margin sirf **Profit** ke View wale ko. Sirf Posted bill ginte hain. Saath me: is screen par har line ki cost browser tak jaati thi, ab nahi jaati. ERP ke invoice drawer me ye nahi joda. Koi migration nahi. Code: `app/sales_invoices/history.py`.
 > - (5.9 commit `1d99406`.)
 > - **6.1 POORA:** Tally view ki har report screen par upar **P: Print (Alt+P)**. Browser ka print khulta hai (printer ya **Save as PDF**). Kagaz par sirf company, report ka naam, period aur table; menu, buttons, links aur screen ki madad wali lines nahi. Lambi report me har panne par column ke naam. Voucher / bill ki screen ka print isme nahi (Tax Invoice = 6.3). Koi migration nahi. Code: `tally_report_base.html`, `tally.css` (`@media print`, class `no-print`).
-> - **Aage:** 6.2 Excel / PDF export (Alt+E).
+> - (6.1 commit `38b0431`.)
+> - **6.2 POORA:** har report screen par **E: Export (Alt+E)** -> **Excel (.xlsx)** ya **PDF** (print window me "Save as PDF"). Excel me wahi figures jo screen par: raqam asli number (Dr / Cr, unit, % format ke saath), tareekh asli tareekh, voucher number / HSN text. Screen ke links, help lines aur bar graph nahi jate. Export wahi kar sakta hai jo report dekh sakta hai. Koi nayi library / migration nahi. Code: `app/tally/export.py`, `app/xlsx.py`. **Dhyan:** is computer par Excel nahi hai, file Excel me khol kar nahi dekhi. GSTR-1 / Annual ka purana Alt+X (CA wali Excel) waisa hi hai.
+> - **Aage:** 6.3 Tax Invoice Tally jaisa.
 
 > **2026-12-11 - Asli TallyPrime ki study POORI** (client laptop, doosri Claude session se): notes `tally_study_notes.md`, maang ki list me section 4B. **Agla:** Step 1 = Tally se party ledger (Sundry Creditors / Debtors me create, field kram notes ke section 5 jaisa, bank detail, bill-by-bill, GSTIN / mobile duplicate check, Branch / Divisions group). Code abhi nahi badla.
 

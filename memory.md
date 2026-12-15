@@ -308,6 +308,10 @@ Yeh file **kyun** wala context store karti hai — jab bhi koi bada decision liy
 
 ## Key Decisions
 
+### Decision: Excel export report ke page se hi banta hai (2026-12-15, 6.2)
+- **Kya:** `?export=xlsx` par `app/tally/export.py` wahi report page padh kar Excel banata hai (`tally_bp` ka after_request). Har report ka alag export code nahi. PDF = browser print ka "Save as PDF".
+- **Kyun:** Figures screen aur file me kabhi alag nahi honge, permission wahi rehti hai, naya report apne aap export hota hai. **Dhyan:** report me raqam wale cell par class `n` rakho (tabhi Excel me number banega); screen-only cheez par `no-print` ya `no-export`.
+
 ### Decision: Report print browser se, alag PDF banane wali library nahi (2026-12-15, 6.1)
 - **Kya:** Tally view ki reports me Alt+P = `window.print()`, layout `tally.css` ke `@media print` se. PDF ke liye print dialog ka "Save as PDF". Tally wala Title / Printer / Copies ka dabba nahi banaya, wo browser ka dialog deta hai.
 - **Kyun:** Nayi library nahi chahiye, aur jo screen par hai wahi figures chhapte hain. Naya screen-only link / madad ki line banao to us par `no-print` class lagao.
