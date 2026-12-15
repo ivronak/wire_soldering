@@ -8,6 +8,7 @@ from app.extensions import db
 from app.models import Charge, Quotation, SalesInvoice
 from app.production_orders.scheduler import today_ist
 from app.accounts import gst_rates
+from app.sales_invoices import einvoice
 from app.sales_invoices.billing import BillingError, active_invoices, approve_loss, cancel_invoice, challan_totals, create_invoice, unbilled_challans
 
 sales_invoices_bp = Blueprint("sales_invoices", __name__, template_folder="templates")
@@ -188,4 +189,4 @@ def invoices_print(invoice_id):
         from app.sales_invoices import tax_invoice     # andar import: tax_invoice Tally ke module se company GST leta hai
         from app.tally import share                    # 6.4: Alt+M ka message
         return render_template("invoice_tally_print.html", inv=invoice, d=tax_invoice.build(invoice), inr=tax_invoice.inr, share=share.invoice_info(invoice))
-    return render_template("invoice_print.html", inv=invoice, q=invoice.quotation, summary=invoice.summary)
+    return render_template("invoice_print.html", inv=invoice, q=invoice.quotation, summary=invoice.summary, qr=einvoice.qr_image(invoice))

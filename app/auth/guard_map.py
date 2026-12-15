@@ -53,7 +53,7 @@ JSON_ENDPOINTS = {
     "tally.ledger_create", "tally.ledger_update", "tally.ledger_toggle", "tally.group_create", "tally.group_update", "tally.group_delete",
     "tally.sales_type_create", "tally.sales_type_update", "tally.company_gst_save", "tally.gstr1_filed", "tally.gstr3b_filed", "tally.gstr2b_upload", "tally.gstr2b_remove",
     "tally.gst_rate_save", "tally.gst_rate_remove", "tally.hsn_create", "tally.hsn_update", "tally.hsn_remove",
-    "tally.set_period",
+    "tally.set_period", "tally.einvoice_save",
 }
 
 # Page key jo blueprint ke default se alag hai (endpoint -> keys, level). level None = method se (GET=View, POST=Edit)
@@ -115,6 +115,7 @@ OVERRIDES = {
     # T6: Sales voucher (Invoices ka Edit) aur Credit note (Sales returns ka Edit)
     "tally.sales_new": (("invoices",), E), "tally.sales_preview": (("invoices",), E), "tally.sales_create": (("invoices",), E), "tally.sales_approve": (("invoices",), E),
     "tally.sales_cancel": (("invoices",), E), "tally.sales_waiting": (("invoices",), None),
+    "tally.einvoice": (("invoices",), E), "tally.einvoice_save": (("invoices",), E),          # 6.5: bill par IRN / QR
     "tally.purchase_new": (("purchase_invoices",), E), "tally.purchase_preview": (("purchase_invoices",), E), "tally.purchase_create": (("purchase_invoices",), E), "tally.purchase_cancel": (("purchase_invoices",), E),
     "tally.debit_new": (("purchase_returns",), E), "tally.debit_preview": (("purchase_returns",), E), "tally.debit_create": (("purchase_returns",), E), "tally.debit_cancel": (("purchase_returns",), E),
     # Store ki return requests: jiske paas credit ya debit note ka haq ho (route ke andar kind ke hisaab se dobara check)

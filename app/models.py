@@ -2810,6 +2810,10 @@ class SalesInvoice(CreatedAtMixin, db.Model):
     status = db.Column(db.String(20), default="Posted", nullable=False)
     remarks = db.Column(db.String(255), nullable=True)
     irn = db.Column(db.String(64), nullable=True)                              # Point 10: e-Invoice IRN (haath se bharte hain, asli GST API nahi)
+    # 6.5: sarkari e-Invoice portal se mili baaki detail (haath se). signed_qr = portal ka "Signed QR Code" text; bill par isi ka QR banta hai
+    ack_no = db.Column(db.String(20), nullable=True)
+    ack_date = db.Column(db.Date, nullable=True)
+    signed_qr = db.Column(db.Text, nullable=True)
     # Tally Sales voucher ke do popup, bill ke din ki copy (ERP screen se bane bill me khaali):
     dispatch_details = db.Column(db.JSON, nullable=True)                       # gaadi, LR no., kis se bheja, kahan
     party_details = db.Column(db.JSON, nullable=True)                          # "Bill to" jaisa chhapna hai + us din ka GSTIN / state

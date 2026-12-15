@@ -308,6 +308,11 @@ Yeh file **kyun** wala context store karti hai — jab bhi koi bada decision liy
 
 ## Key Decisions
 
+### Decision: e-Invoice portal se haath se, QR `segno` library se (2026-12-15, 6.5)
+- **Kya:** IRN, Ack No., Ack Date, Signed QR text `sales_invoices` par save; QR print ke waqt banta hai. User ne `segno` (PyPI, pure Python) install karne ko haan kaha. Koi GSP / GST API nahi.
+- **Kyun:** QR text se hi banta hai to print saaf hota hai, aur aage software se IRN aane lage to yahi field kaam aayenge.
+- **Dhyan:** Jaanch `app/sales_invoices/einvoice.py` me. Ack / QR bharne ke baad IRN sirf e-Invoice screen se badalta hai (dispatch screen se nahi). QR ka sarkari signature verify nahi hota.
+
 ### Decision: Share (Alt+M) user ke apne mail app / WhatsApp se, server kuch nahi bhejta (2026-12-15, 6.4)
 - **Kya:** `mailto:` aur `wa.me` link, party ka e-mail / mobile aur message pehle se bhara. File haath se judti hai.
 - **Kyun:** Company ka mail password, paid WhatsApp API ya PDF banane wali library nahi chahiye, aur bahar koi cheez user ke Send dabaye bina nahi jati.

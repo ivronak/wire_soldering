@@ -274,8 +274,10 @@ def dispatch_documents_save(challan_id):
     challan.transporter = (request.form.get("transporter") or "").strip()[:100] or None
     challan.vehicle_no = (request.form.get("vehicle_no") or "").strip().upper()[:20] or None
     challan.doc_plan = read_plan(request.form)
-    if challan.invoice is not None and challan.invoice.status != "Cancelled":
-        challan.invoice.irn = (request.form.get("irn") or "").strip()[:64] or None
+    bill = challan.invoice
+    # 6.5: Ack / QR bhar chuke hon to IRN "e-Invoice details" screen se hi badalta hai, warna IRN aur QR alag ho jayenge
+    if bill is not None and bill.status != "Cancelled" and not (bill.ack_no or bill.ack_date or bill.signed_qr):
+        bill.irn = (request.form.get("irn") or "").strip()[:64] or None
     db.session.commit()
     flash("Documents saved.", "success")
     return back

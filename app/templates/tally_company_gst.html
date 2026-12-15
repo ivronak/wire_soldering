@@ -13,7 +13,7 @@
   <div class="row"><label>Registration type</label><span class="col">:</span><input class="fld" type="text" autocomplete="off" data-f="reg_type" data-label="Registration type" data-req data-lookup="regtype" data-id="{{ row.reg_type or 'Regular' }}" value="{{ row.reg_type or 'Regular' }}" /></div>
   <div class="row"><label>Applicable from</label><span class="col">:</span><input class="fld" type="text" autocomplete="off" maxlength="11" data-f="from_date" data-label="Applicable from" value="{{ from_text }}" placeholder="DD-MM-YYYY" /></div>
   <div class="row"><label>Periodicity of GSTR-1</label><span class="col">:</span><input class="fld" type="text" autocomplete="off" data-f="period" data-label="Periodicity of GSTR-1" data-req data-lookup="period" data-id="{{ row.period or 'Monthly' }}" value="{{ row.period or 'Monthly' }}" /></div>
-  <div class="note">GST returns in the Tally view use these details. The GSTIN printed on invoices and other documents is not changed from here.</div>
+  <div class="note">GST returns and the Tally-style Tax Invoice use these details. The GSTIN on the letterhead invoice and other documents is not changed from here.</div>
 </div>
 {% endblock %}
 

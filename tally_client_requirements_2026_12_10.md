@@ -33,6 +33,7 @@ Accountant chhod ke jaye to naye ko sikhana na pade.
 > - **Ab ban gaya:** A1, A2, A3, A4, A5, A6, A8 (party master Tally se; A9 ka "for Expenses" sub-group khud banana padta hai) · B2, B4, B5 (voucher entry) · C1 - C7 (GSTR-1, 3B, 2B milaan, annual computation, rate tareekh se) · D2 - D6 (reports) · E5 (PO / Quotation sirf dekhne ke liye; Accountant ko Quotations ka View dena padega) · G1 (15 Dec: Tally view ki har report **Alt+P** se print aur **Alt+E** se Excel / PDF; file party ya bank ko khud bhejni padti hai, seedha bhejna G2 hai) · G4 (pichhla rate aur margin, Tally Sales voucher me) · G5 (HSN se GST rate).
 > - **15 Dec, Tax Invoice:** Sales bill ab TallyPrime ke dhaanche me bhi chhapta hai (Consignee / Buyer dabbe, HSN summary, rakam shabdon me): Tally Sales voucher par Alt+P, ya bill ke print par "Tally format". e-Invoice ka QR / Ack No. abhi nahi.
 > - **15 Dec, G2 (aadha):** Alt+M se party ko E-mail / WhatsApp ka message taiyaar khulta hai (Tally report, Sales voucher, Tax Invoice). File haath se jodni padti hai; apne aap bhejna nahi bana.
+> - **15 Dec, e-Invoice:** portal ka IRN, Ack No. aur QR bill par chhapta hai (Tally Sales voucher par Ctrl+I se bharo). Software se IRN banana nahi bana (client se poochna baaki).
 > - **GST me jaanchna baaki:** JSON portal par upload karke nahi dekha; 2B asli portal file se nahi jaancha; annual wala GSTR-9 ki file nahi hai.
 > - **Adhura:** G3 (Sales Order dikhta hai; Delivery Note / Receipt Note Tally format me nahi).
 > - **Baaki:** A7, B6, E1 - E3, F3, F4, G6, G7.

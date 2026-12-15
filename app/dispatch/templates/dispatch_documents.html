@@ -96,7 +96,9 @@
             {% if c.status == 'Ready' %}<div><label class="block text-[12.5px] font-semibold text-ink mb-1" for="boxes_used">Boxes used (packing)</label>
               <input class="ql-input" id="boxes_used" name="boxes_used" type="number" min="0" step="1" value="{{ c.boxes_used or '' }}"></div>{% endif %}
             <div class="md:col-span-2"><label class="block text-[12.5px] font-semibold text-ink mb-1" for="irn">e-Invoice IRN {% if not c.invoice %}<span class="font-normal text-ink-faint">(after the invoice is created)</span>{% endif %}</label>
-              <input class="ql-input" id="irn" name="irn" maxlength="64" value="{{ c.invoice.irn if c.invoice and c.invoice.irn else '' }}" {% if not c.invoice %}disabled{% endif %}></div>
+              {% set einv_full = c.invoice and (c.invoice.ack_no or c.invoice.ack_date or c.invoice.signed_qr) %}
+              <input class="ql-input" id="irn" name="irn" maxlength="64" value="{{ c.invoice.irn if c.invoice and c.invoice.irn else '' }}" {% if not c.invoice or einv_full %}disabled{% endif %}>
+              {% if einv_full %}<p class="text-[12.5px] text-ink-faint mt-1">Ack and QR are recorded for this bill. {% if can_do('tally.einvoice', 'GET') %}<a class="underline" href="{{ url_for('tally.einvoice', invoice_id=c.invoice.id) }}">Change it in e-Invoice details</a>.{% endif %}</p>{% endif %}</div>
           </div>
           <p class="text-[12.5px] text-ink-faint mt-2">These numbers are typed by hand from the GST portal. The app does not connect to the GST portal.</p>
           {% if c.status != 'Cancelled' and can_edit('dispatch') %}

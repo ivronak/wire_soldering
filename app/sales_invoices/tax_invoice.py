@@ -4,6 +4,7 @@ from app.accounts import gstr1 as G
 from app.accounts.tally_reports import inr
 from app.amount_words import rupees_in_words
 from app.models import State
+from app.sales_invoices import einvoice
 from app.tally.gst import company_gst
 from app.tax import split_tax
 
@@ -105,4 +106,5 @@ def build(invoice):
     return {"company": seller(),"buyer": _buyer(invoice), "grid": grid, "delivery_terms": quote.delivery_terms or "", "items": items,
             "total_qty": total_qty, "charges": charges, "taxes": [(name, money(amount)) for name, amount in taxes], "total": money(invoice.total_amount),
             "total_words": words(invoice.total_amount), "hsn": hsn, "hsn_total": hsn_total, "tax_words": words(invoice.tax_total),
-            "inter": invoice.is_inter_state, "terms": quote.terms or "", "remarks": invoice.remarks or "", "irn": invoice.irn or ""}
+            "inter": invoice.is_inter_state, "terms": quote.terms or "", "remarks": invoice.remarks or "",
+            "irn": invoice.irn or "", "ack_no": invoice.ack_no or "", "ack_date": day(invoice.ack_date), "qr": einvoice.qr_image(invoice)}

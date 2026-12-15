@@ -15,8 +15,10 @@
     .sheet { width: 210mm; max-width: 100%; margin: 0 auto 16px; background: #fff; padding: 10mm; box-shadow: 0 1px 8px rgba(11,18,32,.15); }
     .top { position: relative; text-align: center; margin-bottom: 4px; }
     .top h1 { margin: 0; font-size: 15px; }
-    .top .einv { position: absolute; right: 0; top: 0; font-weight: 700; }
-    .irn { margin: 0 0 4px; word-break: break-all; }
+    .irn { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-bottom: 4px; }
+    .irn > div:first-child { min-width: 0; word-break: break-all; }
+    .irn .einv { flex: none; text-align: center; font-weight: 700; }
+    .irn img { display: block; width: 34mm; height: 34mm; }
     table { width: 100%; border-collapse: collapse; table-layout: fixed; }
     td, th { border: 1px solid #000; padding: 2px 5px; vertical-align: top; text-align: left; overflow-wrap: break-word; }
     th { font-weight: 400; text-align: center; }
@@ -65,14 +67,24 @@
     <button type="button" onclick="window.print()">Print (Alt+P)</button>
     <button type="button" id="share">E-mail / WhatsApp (Alt+M)</button>
     <a href="{{ url_for('sales_invoices.invoices_print', invoice_id=inv.id) }}">Letterhead format</a>
+    {% if can_do('tally.einvoice', 'GET') %}<a href="{{ url_for('tally.einvoice', invoice_id=inv.id) }}">e-Invoice details</a>{% endif %}
   </div>
 
   <div class="sheet">
     <div class="top">
       <h1>Tax Invoice</h1>
-      {% if d.irn %}<span class="einv">e-Invoice</span>{% endif %}
     </div>
-    {% if d.irn %}<p class="irn">IRN : <b>{{ d.irn }}</b></p>{% endif %}
+    {# 6.5: baayein IRN / Ack, daayein "e-Invoice" aur bada QR (client ke PDF jaisa) #}
+    {% if d.irn %}
+    <div class="irn">
+      <div>
+        IRN : <b>{{ d.irn }}</b>
+        {% if d.ack_no %}<br />Ack No. : <b>{{ d.ack_no }}</b>{% endif %}
+        {% if d.ack_date %}<br />Ack Date : <b>{{ d.ack_date }}</b>{% endif %}
+      </div>
+      <div class="einv">e-Invoice{% if d.qr %}<img src="{{ d.qr }}" alt="e-Invoice QR code" />{% endif %}</div>
+    </div>
+    {% endif %}
 
     {# Baayan dabba: company, Consignee, Buyer. Daayan: bill ki detail wali grid #}
     <table class="head">

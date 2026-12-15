@@ -6,7 +6,7 @@
 {% set docno = inv.invoice_no %}
 {% set status = inv.status %}
 {# 6.3: wahi bill Tally ke dhaanche me #}
-{% block toolbar_extra %}<a href="{{ url_for('sales_invoices.invoices_print', invoice_id=inv.id, format='tally') }}">Tally format</a>{% endblock %}
+{% block toolbar_extra %}<a href="{{ url_for('sales_invoices.invoices_print', invoice_id=inv.id, format='tally') }}">Tally format</a>{% if can_do('tally.einvoice', 'GET') %}<a href="{{ url_for('tally.einvoice', invoice_id=inv.id) }}">e-Invoice details</a>{% endif %}{% endblock %}
 
 {% block sheet_body %}
     <section class="meta">
@@ -14,8 +14,20 @@
       <div><span class="lbl">Customer PO</span><span class="val">{{ q.customer_po_no or '—' }}</span></div>
       <div><span class="lbl">Quotation</span><span class="val">{{ q.quote_no }}</span></div>
       <div><span class="lbl">Payment terms</span><span class="val">{{ q.payment_terms.name if q.payment_terms else '—' }}</span></div>
-      {% if inv.irn %}<div><span class="lbl">e-Invoice IRN</span><span class="val" style="word-break:break-all;font-size:11px">{{ inv.irn }}</span></div>{% endif %}
     </section>
+
+    {# 6.5: e-Invoice — IRN, Ack aur sarkari QR (detail bhari ho tabhi) #}
+    {% if inv.irn %}
+    <section class="supplier" style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px">
+      <div style="min-width:0">
+        <span class="lbl">e-Invoice</span>
+        <p style="word-break:break-all">IRN: {{ inv.irn }}</p>
+        {% if inv.ack_no %}<p>Ack No.: {{ inv.ack_no }}</p>{% endif %}
+        {% if inv.ack_date %}<p>Ack date: {{ inv.ack_date.strftime('%d %b %Y') }}</p>{% endif %}
+      </div>
+      {% if qr %}<img src="{{ qr }}" alt="e-Invoice QR code" style="width:34mm;height:34mm;flex:none" />{% endif %}
+    </section>
+    {% endif %}
 
     <section class="supplier">
       <span class="lbl">Bill to</span>

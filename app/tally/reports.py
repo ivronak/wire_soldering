@@ -238,11 +238,13 @@ def voucher_view(voucher_id):
     invoice = db.session.get(SalesInvoice, v.source_id) if v.source_type == "sales_invoice" else None
     type_name = invoice.sales_type.name if invoice is not None and invoice.sales_type else v.voucher_type
     # 6.3: chalu Sales bill ka Tally jaisa Tax Invoice (Alt+P)
-    print_url = share = None
+    print_url = share = einvoice_url = None
+    if invoice is not None and invoice.status == "Posted" and v.status == "Posted" and allowed("tally.einvoice"):
+        einvoice_url = url_for("tally.einvoice", invoice_id=invoice.id)          # 6.5: Ctrl+I
     if invoice is not None and invoice.status == "Posted" and v.status == "Posted" and allowed("sales_invoices.invoices_print", "GET"):
         print_url = url_for("sales_invoices.invoices_print", invoice_id=invoice.id, format="tally")
         share = SH.invoice_info(invoice, pdf_url=url_for("sales_invoices.invoices_print", invoice_id=invoice.id, format="tally", print=1))   # 6.4: Alt+M
-    return render_template("tally_voucher_view.html", print_url=print_url, share=share, type_name=type_name,v=v,items=TR.voucher_items(v), source=source_text(v), config=shell_config(back="history"), cancel_url=cancel_url,
+    return render_template("tally_voucher_view.html", print_url=print_url, share=share, einvoice_url=einvoice_url, invoice=invoice, type_name=type_name, v=v, items=TR.voucher_items(v), source=source_text(v), config=shell_config(back="history"), cancel_url=cancel_url,
                            inr=lambda amount: TR.inr(round(float(amount) * 100)), fmt=_fmt, can_alter=_voucher_url(v) is not None and "/alter" in (_voucher_url(v) or ""),
                            today_iso=today.isoformat())
 

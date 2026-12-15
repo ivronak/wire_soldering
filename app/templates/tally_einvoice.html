@@ -1,0 +1,24 @@
+{% extends "tally_base.html" %}
+{# 6.5: e-Invoice ki detail portal se copy karke yahan. Signed QR text paste karo to IRN aur Ack date khud bhar jate hain. #}
+{% block title %}e-Invoice {{ inv.invoice_no }}{% endblock %}
+{% block win_title %}e-Invoice Details{% endblock %}
+{% block win_close %}{{ back }}{% endblock %}
+
+{% block body %}
+<div class="frm">
+  <div class="heading">{{ inv.invoice_no }} &middot; {{ inv.quotation.customer.name }}</div>
+  <div class="row"><label>Signed QR text</label><span class="col">:</span><textarea class="fld" rows="6" spellcheck="false" data-f="qr" data-label="Signed QR text" style="resize:vertical;word-break:break-all">{{ inv.signed_qr or '' }}</textarea></div>
+  <div class="row"><label>IRN</label><span class="col">:</span><input class="fld" type="text" autocomplete="off" maxlength="64" data-f="irn" data-label="IRN" value="{{ inv.irn or '' }}" /></div>
+  <div class="row"><label>Ack No.</label><span class="col">:</span><input class="fld" type="text" autocomplete="off" inputmode="numeric" maxlength="20" data-f="ack_no" data-label="Ack No." value="{{ inv.ack_no or '' }}" /></div>
+  <div class="row"><label>Ack date</label><span class="col">:</span><input class="fld" type="text" autocomplete="off" maxlength="11" data-f="ack_date" data-label="Ack date" value="{{ ack_date }}" placeholder="DD-MM-YYYY" /></div>
+  <div class="note">Copy these from the government e-Invoice portal after it has registered this bill. Paste the Signed QR Code text to print the QR; the IRN and Ack date are then filled from it if you leave them blank. Clear every box to remove the details.</div>
+</div>
+{% endblock %}
+
+{% block bar %}<span><b>Esc</b>: Back</span><span><b>Alt+G</b>: Go To</span><span><b>Ctrl+A</b>: Accept</span>{% endblock %}
+
+{% block page_js %}
+<script>
+  Tally.form({ lookups: {}, save: function (body) { return fetch({{ save_url|tojson }}, { method: "POST", body: body }); } });
+</script>
+{% endblock %}
