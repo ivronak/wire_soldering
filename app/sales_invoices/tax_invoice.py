@@ -36,7 +36,8 @@ def _state(name=None, code=None):
     return (row.name, row.gst_state_code) if row else (name or "", code or "")
 
 
-def _company():
+def seller():
+    # Apni company: naam, GSTIN, pata. Bill aur uske mail / WhatsApp message (tally/share.py) dono yahin se lete hain
     filled = company_gst()
     gstin = filled["gstin"] or COMPANY["gstin"]
     saved = State.query.get(int(filled["state_id"])) if filled["state_id"].isdigit() else None
@@ -101,7 +102,7 @@ def build(invoice):
         (("Bill of Lading/LR-RR No.", lr), ("Motor Vehicle No.", sent.get("vehicle") or "")),
     ]
     hsn, hsn_total = _hsn(invoice)
-    return {"company": _company(), "buyer": _buyer(invoice), "grid": grid, "delivery_terms": quote.delivery_terms or "", "items": items,
+    return {"company": seller(),"buyer": _buyer(invoice), "grid": grid, "delivery_terms": quote.delivery_terms or "", "items": items,
             "total_qty": total_qty, "charges": charges, "taxes": [(name, money(amount)) for name, amount in taxes], "total": money(invoice.total_amount),
             "total_words": words(invoice.total_amount), "hsn": hsn, "hsn_total": hsn_total, "tax_words": words(invoice.tax_total),
             "inter": invoice.is_inter_state, "terms": quote.terms or "", "remarks": invoice.remarks or "", "irn": invoice.irn or ""}

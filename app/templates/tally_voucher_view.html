@@ -3,7 +3,7 @@
 {% block title %}{{ v.voucher_no }}{% endblock %}
 {% block win_title %}{{ type_name }} Voucher (Display){% endblock %}
 {% block win_close %}{{ url_for('tally.gateway') }}{% endblock %}
-{% block top_actions %}{% if print_url %}<a href="{{ print_url }}"><span class="u">P</span>: Print <small style="color:var(--ink-muted)">(Alt+P)</small></a>{% endif %}{% endblock %}
+{% block top_actions %}{% if share %}<button type="button" id="t-share"><span class="u">M</span>: E-mail / WhatsApp <small style="color:var(--ink-muted)">(Alt+M)</small></button>{% endif %}{% if print_url %}<a href="{{ print_url }}"><span class="u">P</span>: Print <small style="color:var(--ink-muted)">(Alt+P)</small></a>{% endif %}{% endblock %}
 
 {% block body %}
 <div class="rep-head">
@@ -57,10 +57,17 @@
 {% endblock %}
 
 {% block bar %}
-  <span><b>Esc</b>: Back</span><span><b>Alt+G</b>: Go To</span>{% if print_url %}<span><b>Alt+P</b>: Print Tax Invoice</span>{% elif items and items.doc_url %}<span><b>Alt+D</b>: Print / open document</span>{% endif %}{% if cancel_url %}<span><b>Alt+X</b>: Cancel</span>{% endif %}
+  <span><b>Esc</b>: Back</span><span><b>Alt+G</b>: Go To</span>{% if print_url %}<span><b>Alt+P</b>: Print Tax Invoice</span><span><b>Alt+M</b>: E-mail / WhatsApp</span>{% elif items and items.doc_url %}<span><b>Alt+D</b>: Print / open document</span>{% endif %}{% if cancel_url %}<span><b>Alt+X</b>: Cancel</span>{% endif %}
 {% endblock %}
 
 {% block page_js %}
+{% if share %}
+<script src="{{ url_for('static', filename='js/share.js') }}"></script>
+<script>
+  Tally.keys["alt+m"] = function () { Share.open({{ share|tojson }}); };
+  document.getElementById("t-share").addEventListener("click", Tally.keys["alt+m"]);
+</script>
+{% endif %}
 <script>
   {% if items and items.doc_url %}Tally.keys["alt+d"] = function () { location.href = {{ (print_url or items.doc_url)|tojson }}; };{% endif %}
   {% if print_url %}Tally.keys["alt+p"] = function () { location.href = {{ print_url|tojson }}; };{% endif %}

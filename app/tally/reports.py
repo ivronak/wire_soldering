@@ -12,6 +12,7 @@ from app.accounts.posting import VOUCHER_TYPES
 from app.extensions import db
 from app.models import ChartOfAccountsGroup, Ledger, SalesInvoice, SalesVoucherType, Voucher
 from app.production_orders.scheduler import today_ist
+from app.tally import share as SH
 from app.tally.routes import COMPANY, allowed, current_period, shell_config, tally_bp
 
 
@@ -74,8 +75,9 @@ def r_ledger(ledger_id):
     today, date_from, date_to = _period()
     ledger = db.get_or_404(Ledger, ledger_id)
     opening, rows, dr_total, cr_total, closing = TR.ledger_vouchers(ledger, date_from, date_to)
+    ctx = _ctx("Ledger Vouchers", date_from, date_to, today)
     return render_template("tally_r_ledger.html", ledger=ledger, view="vouchers", party=party_of(ledger), opening=opening, rows=rows,
-                           dr_total=dr_total, cr_total=cr_total, closing=closing, **_ctx("Ledger Vouchers", date_from, date_to, today))
+                           dr_total=dr_total, cr_total=cr_total, closing=closing, share=SH.report_info("Account statement", ctx["period"], ledger, closing=closing), **ctx)
 
 
 # 5.3: usi ledger ke do aur roop — F6 mahine-wise, F5 bill-wise (sirf party ledger)
@@ -84,8 +86,9 @@ def r_ledger_monthly(ledger_id):
     today, date_from, date_to = _period()
     ledger = db.get_or_404(Ledger, ledger_id)
     opening, rows, dr_total, cr_total, closing = TR.ledger_monthly(ledger, date_from, date_to)
+    ctx = _ctx("Ledger Monthly Summary", date_from, date_to, today)
     return render_template("tally_r_ledger_monthly.html", ledger=ledger, view="monthly", party=party_of(ledger), opening=opening, rows=rows,
-                           dr_total=dr_total, cr_total=cr_total, closing=closing, **_ctx("Ledger Monthly Summary", date_from, date_to, today))
+                           dr_total=dr_total, cr_total=cr_total, closing=closing, share=SH.report_info("Monthly summary", ctx["period"], ledger, closing=closing), **ctx)
 
 
 @tally_bp.route("/tally/r/ledger/<int:ledger_id>/bills")
@@ -96,8 +99,9 @@ def r_ledger_bills(ledger_id):
     if party is None:
         abort(404)
     rows, balance = TR.ledger_bills(ledger, as_on)
+    ctx = _ctx("Ledger Outstandings", as_on, as_on, today, single=True)
     return render_template("tally_r_ledger_bills.html", ledger=ledger, view="bills", party=party, rows=rows, balance=balance,
-                           **_ctx("Ledger Outstandings", as_on, as_on, today, single=True))
+                           share=SH.report_info("Outstanding statement", ctx["period"], ledger, bills=rows, balance=balance), **ctx)
 
 
 @tally_bp.route("/tally/r/profit_loss")
@@ -152,8 +156,10 @@ def _outstanding_party(kind, ledger_id):
     party = next((p for p in parties if p["ledger"].id == ledger_id), None)
     if party is None:
         abort(404)
-    return render_template("tally_r_out_party.html", kind=kind, party=party, balance=sum(r["pending"] for r in party["rows"]),
-                           **_ctx("Ledger Outstandings", as_on, as_on, today, single=True))
+    ctx = _ctx("Ledger Outstandings", as_on, as_on, today, single=True)
+    balance = sum(r["pending"] for r in party["rows"])
+    return render_template("tally_r_out_party.html", kind=kind, party=party, balance=balance,
+                           share=SH.report_info("Outstanding statement", ctx["period"], party["ledger"], bills=party["rows"], balance=balance), **ctx)
 
 
 @tally_bp.route("/tally/r/receivables")
@@ -232,10 +238,11 @@ def voucher_view(voucher_id):
     invoice = db.session.get(SalesInvoice, v.source_id) if v.source_type == "sales_invoice" else None
     type_name = invoice.sales_type.name if invoice is not None and invoice.sales_type else v.voucher_type
     # 6.3: chalu Sales bill ka Tally jaisa Tax Invoice (Alt+P)
-    print_url = None
+    print_url = share = None
     if invoice is not None and invoice.status == "Posted" and v.status == "Posted" and allowed("sales_invoices.invoices_print", "GET"):
         print_url = url_for("sales_invoices.invoices_print", invoice_id=invoice.id, format="tally")
-    return render_template("tally_voucher_view.html", print_url=print_url, type_name=type_name,v=v,items=TR.voucher_items(v), source=source_text(v), config=shell_config(back="history"), cancel_url=cancel_url,
+        share = SH.invoice_info(invoice, pdf_url=url_for("sales_invoices.invoices_print", invoice_id=invoice.id, format="tally", print=1))   # 6.4: Alt+M
+    return render_template("tally_voucher_view.html", print_url=print_url, share=share, type_name=type_name,v=v,items=TR.voucher_items(v), source=source_text(v), config=shell_config(back="history"), cancel_url=cancel_url,
                            inr=lambda amount: TR.inr(round(float(amount) * 100)), fmt=_fmt, can_alter=_voucher_url(v) is not None and "/alter" in (_voucher_url(v) or ""),
                            today_iso=today.isoformat())
 

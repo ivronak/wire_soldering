@@ -4,7 +4,7 @@
 {% block win_title %}{{ rtitle }}{% endblock %}
 {% block win_close %}{{ url_for('tally.gateway') }}{% endblock %}
 {# 6.1 / 6.2: Tally ki upar wali patti jaisa "E: Export" aur "P: Print" — sirf report screens par #}
-{% block top_actions %}<button type="button" id="t-export"><span class="u">E</span>: Export <small style="color:var(--ink-muted)">(Alt+E)</small></button><button type="button" id="t-print"><span class="u">P</span>: Print <small style="color:var(--ink-muted)">(Alt+P)</small></button>{% endblock %}
+{% block top_actions %}<button type="button" id="t-export"><span class="u">E</span>: Export <small style="color:var(--ink-muted)">(Alt+E)</small></button><button type="button" id="t-share"><span class="u">M</span>: E-mail / WhatsApp <small style="color:var(--ink-muted)">(Alt+M)</small></button><button type="button" id="t-print"><span class="u">P</span>: Print <small style="color:var(--ink-muted)">(Alt+P)</small></button>{% endblock %}
 
 {% block body %}
 <div class="rep-head">
@@ -19,7 +19,12 @@
 {% endblock %}
 
 {% block page_js %}
+<script src="{{ url_for('static', filename='js/share.js') }}"></script>
 <script>
+  // 6.4: Alt+M = E-mail / WhatsApp. Party wali report me uska naam, e-mail, mobile pehle se bhara (tally/share.py)
+  var SHARE = {{ (share or share_default(rtitle, period))|tojson }};
+  Tally.keys["alt+m"] = function () { Share.open(SHARE); };
+  document.getElementById("t-share").addEventListener("click", function () { Share.open(SHARE); });
   var CTX = {{ {'from': date_from.isoformat(), 'to': date_to.isoformat(), 'today': today_iso, 'single': single}|tojson }};
   // F2: period badlo, baaki query (jaise type filter) wahi rehti hai
   Tally.keys["f2"] = function () {

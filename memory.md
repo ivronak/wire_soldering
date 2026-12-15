@@ -308,6 +308,11 @@ Yeh file **kyun** wala context store karti hai — jab bhi koi bada decision liy
 
 ## Key Decisions
 
+### Decision: Share (Alt+M) user ke apne mail app / WhatsApp se, server kuch nahi bhejta (2026-12-15, 6.4)
+- **Kya:** `mailto:` aur `wa.me` link, party ka e-mail / mobile aur message pehle se bhara. File haath se judti hai.
+- **Kyun:** Company ka mail password, paid WhatsApp API ya PDF banane wali library nahi chahiye, aur bahar koi cheez user ke Send dabaye bina nahi jati.
+- **Dhyan:** File ke saath apne aap bhejna chahiye ho to pehle user se: kaunsa mail account (password `.env` me user khud dale) aur PDF library (stack change). Message `app/tally/share.py` me banta hai.
+
 ### Decision: Tally jaisa Tax Invoice doosra format hai, letterhead print default hi rahega (2026-12-15, 6.3)
 - **Kya:** `/invoices/<id>/print?format=tally` alag template; bina `format` ke purana Nrupex letterhead print. Tally view se Alt+P Tally wala kholta hai. Consignee = Buyer (alag ship-to data nahi). Company naam / GSTIN: Tally ke "GST Details" me bhara ho to wahi, warna letterhead wali values.
 - **Kyun:** Chalu print ko bina pooche nahi badla. Default badalna ho to user se poochh kar `invoices_print` me ulta karo.

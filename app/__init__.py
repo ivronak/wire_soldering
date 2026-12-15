@@ -50,6 +50,7 @@ import app.tally.gst_annual    # noqa: F401  (4.3: saal ki GST report)
 import app.tally.stock         # noqa: F401  (5.5: Stock Summary)
 import app.tally.orders        # noqa: F401  (5.8: Purchase Order / Quotation, sirf dekhne ke liye)
 import app.tally.export        # noqa: F401  (6.2: kisi bhi report ko Excel me, Alt+E)
+import app.tally.share         # noqa: F401  (6.4: E-mail / WhatsApp ka message, Alt+M)
 from app.sales_returns.routes import sales_returns_bp
 from app.customer_statement.routes import customer_statement_bp
 from app.sales_profit.routes import sales_profit_bp

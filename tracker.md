@@ -8,7 +8,7 @@ Yeh file **live progress tracker** hai. Har module/step complete hote hi yahan u
 
 ## Current Focus
 
-> **Abhi kahan hain (2026-12-15):** Tally checklist me Step 1-5 poore, 6.1 (report print) bhi, 6.2 (Excel / PDF) bhi, 6.3 (Tax Invoice Tally jaisa) bhi. **Aage: 6.4 Email / WhatsApp (Alt+M).** Ye sab local par hai, push / live deploy nahi hua. Live par deploy se pehle: `flask db upgrade`, aur discount wale purane bill / credit note jaanchna.
+> **Abhi kahan hain (2026-12-15):** Tally checklist me Step 1-5 poore, 6.1 (report print) bhi, 6.2 (Excel / PDF) bhi, 6.3 (Tax Invoice Tally jaisa) bhi, 6.4 (Email / WhatsApp, Alt+M) bhi. **Aage: 6.5 e-Invoice bill par (IRN, Ack no., QR).** Ye sab local par hai, push / live deploy nahi hua. Live par deploy se pehle: `flask db upgrade`, aur discount wale purane bill / credit note jaanchna.
 
 > **2026-12-11 - Tally Step 1 POORA (party master Tally se)** — local par bana aur test hua (64/64 + browser), commit ho gaya (`a8b90d5`), **live deploy BAAKI**. Migration `a7d2f9c4b1e8` local DB par lag chuki (backup `instance/erp.db.bak_before_party_*`).
 > - Ledger Creation me Sundry Creditors / Debtors (aur sub-group) chunne par party khaane; saath me Vendor / Customer row banti hai. Naya file `app/accounts/party.py`.
@@ -76,7 +76,10 @@ Yeh file **live progress tracker** hai. Har module/step complete hote hi yahan u
 > - (6.2 commit `ce7b021`.)
 > - **6.3 POORA:** Posted sales bill ka **TallyPrime jaisa Tax Invoice** (`/invoices/<id>/print?format=tally`): company + Consignee + Buyer ke dabbe, baayi taraf bill ki detail grid, items (Qty / Rate / per / Disc), CGST + SGST ya IGST, HSN summary, rakam aur tax shabdon me ("INR ... Only"), Declaration + sign. Tally view ke Sales voucher par **Alt+P** se khulta hai; letterhead wale print par "Tally format" link hai. **Purana letterhead print jaisa tha waisa hi default hai.** HSN ka bantwara GSTR-1 wale code se, to bill aur return me farak nahi. Code: `app/sales_invoices/tax_invoice.py`, `templates/invoice_tally_print.html`. Koi migration nahi.
 >   - **Dhyan:** Consignee = Buyer hi chhapta hai (alag "Ship to" address system me save nahi hota). IRN bhara ho to dikhta hai, QR / Ack No. 6.5 me. Round Off line nahi (system round nahi karta). Client ke asli PDF se aamne-saamne milaan abhi baaki.
-> - **Aage:** 6.4 Email / WhatsApp (Alt+M).
+> - (6.3 commit `29b038b`.)
+> - **6.4 POORA:** **Alt+M** = E-mail / WhatsApp: har Tally report, Sales voucher aur Tally jaisa Tax Invoice par. Dabba khulta hai jisme party ka e-mail, mobile, subject aur message bhara hota hai (badal sakte hain); party ki Outstandings me baaki bill message me hi likhe aate hain. Button user ka apna mail app / WhatsApp kholta hai, **Send user hi dabata hai**; server kuch nahi bhejta. Code: `app/tally/share.py`, `app/static/js/share.js`. Koi nayi library / migration / password nahi.
+>   - **Dhyan:** file (PDF / Excel) **apne aap nahi judti**, dabbe ke "Save PDF / Save Excel" se save karke haath se jodni padti hai. Receipt / Payment jaise doosre vouchers par share nahi hai (unka print nahi hai). Asli mail app / WhatsApp par bhej kar nahi dekha.
+> - **Aage:** 6.5 e-Invoice bill par.
 
 > **2026-12-11 - Asli TallyPrime ki study POORI** (client laptop, doosri Claude session se): notes `tally_study_notes.md`, maang ki list me section 4B. **Agla:** Step 1 = Tally se party ledger (Sundry Creditors / Debtors me create, field kram notes ke section 5 jaisa, bank detail, bill-by-bill, GSTIN / mobile duplicate check, Branch / Divisions group). Code abhi nahi badla.
 

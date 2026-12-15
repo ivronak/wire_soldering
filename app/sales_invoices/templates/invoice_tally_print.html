@@ -63,6 +63,7 @@
   <div class="toolbar">
     <a href="{{ url_for('sales_invoices.invoices_list', tab='done') }}" id="back">Back</a>
     <button type="button" onclick="window.print()">Print (Alt+P)</button>
+    <button type="button" id="share">E-mail / WhatsApp (Alt+M)</button>
     <a href="{{ url_for('sales_invoices.invoices_print', invoice_id=inv.id) }}">Letterhead format</a>
   </div>
 
@@ -180,10 +181,17 @@
     </div>
   </div>
 
+  <script src="{{ url_for('static', filename='js/share.js') }}"></script>
   <script>
-    // Alt+P = print, Esc = peeche (Tally jaisa)
+    // Alt+P = print, Alt+M = E-mail / WhatsApp, Esc = peeche (Tally jaisa)
+    var SHARE = {{ share|tojson }};
+    function openShare() { Share.open(SHARE); }
+    document.getElementById("share").addEventListener("click", openShare);
+    // Voucher screen ke "Save PDF" se aaye (?print=1) to seedha print window
+    if (new URLSearchParams(location.search).get("print") === "1") window.addEventListener("load", function () { window.print(); });
     document.addEventListener("keydown", function (e) {
       if (e.altKey && (e.key === "p" || e.key === "P")) { e.preventDefault(); window.print(); }
+      else if (e.altKey && (e.key === "m" || e.key === "M")) { e.preventDefault(); openShare(); }
       else if (e.key === "Escape") { e.preventDefault(); goBack(); }
     });
     function goBack() {

@@ -186,5 +186,6 @@ def invoices_print(invoice_id):
         return redirect(url_for("sales_invoices.invoices_list", tab="waiting" if invoice.status == "Waiting approval" else "cancelled"))
     if request.args.get("format") == "tally":          # 6.3: TallyPrime jaisa Tax Invoice; bina format ke letterhead wala hi
         from app.sales_invoices import tax_invoice     # andar import: tax_invoice Tally ke module se company GST leta hai
-        return render_template("invoice_tally_print.html", inv=invoice, d=tax_invoice.build(invoice), inr=tax_invoice.inr)
+        from app.tally import share                    # 6.4: Alt+M ka message
+        return render_template("invoice_tally_print.html", inv=invoice, d=tax_invoice.build(invoice), inr=tax_invoice.inr, share=share.invoice_info(invoice))
     return render_template("invoice_print.html", inv=invoice, q=invoice.quotation, summary=invoice.summary)
