@@ -82,7 +82,7 @@
   <span><b>Esc</b>: Back</span>{% if not config.popup %}<span><b>Alt+G</b>: Go To</span>{% endif %}
   {% if editable %}<span><b>Ctrl+A</b>: Accept</span>{% endif %}
   {% if mode == 'alter' and not locked %}<span><b>Alt+D</b>: {{ 'Deactivate' if ledger.is_active else 'Reactivate' }}</span>{% endif %}
-  {% if mode == 'display' %}{% if can_do('tally.ledger_alter', 'GET') %}<a href="{{ url_for('tally.ledger_alter', ledger_id=ledger.id) }}"><b>Alt+E</b>: Alter</a>{% endif %}
+  {% if mode == 'display' %}{% if can_do('tally.ledger_alter', 'GET') %}<a href="{{ url_for('tally.ledger_alter', ledger_id=ledger.id) }}"><b>Ctrl+Enter</b>: Alter</a>{% endif %}
     {% if can_do('tally.r_ledger', 'GET') %}<a href="{{ url_for('tally.r_ledger', ledger_id=ledger.id) }}"><b>Enter</b>: Vouchers</a>{% endif %}{% endif %}
 {% endblock %}
 
@@ -145,7 +145,7 @@
   };
   {% endif %}
   {% if mode == 'display' %}
-  {% if can_do('tally.ledger_alter', 'GET') %}Tally.keys["alt+e"] = function () { location.href = {{ url_for('tally.ledger_alter', ledger_id=ledger.id)|tojson }}; };{% endif %}
+  {% if can_do('tally.ledger_alter', 'GET') %}Tally.keys["ctrl+enter"] = function () { location.href = {{ url_for('tally.ledger_alter', ledger_id=ledger.id)|tojson }}; };{% endif %}
   {# Enter = is ledger ke vouchers, Tally ke andar hi (pehle purane ERP page par le jata tha) #}
   {% if can_do('tally.r_ledger', 'GET') %}Tally.keys["enter"] = function () { location.href = {{ url_for('tally.r_ledger', ledger_id=ledger.id)|tojson }}; };{% endif %}
   {% endif %}

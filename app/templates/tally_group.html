@@ -34,7 +34,7 @@
   <span><b>Esc</b>: Back</span><span><b>Alt+G</b>: Go To</span>
   {% if editable %}<span><b>Ctrl+A</b>: Accept</span>{% endif %}
   {% if mode == 'alter' and not locked %}<span><b>Alt+D</b>: Delete</span>{% endif %}
-  {% if mode == 'display' and can_do('tally.group_alter', 'GET') and not locked %}<a href="{{ url_for('tally.group_alter', group_id=group.id) }}"><b>Alt+E</b>: Alter</a>{% endif %}
+  {% if mode == 'display' and can_do('tally.group_alter', 'GET') and not locked %}<a href="{{ url_for('tally.group_alter', group_id=group.id) }}"><b>Ctrl+Enter</b>: Alter</a>{% endif %}
 {% endblock %}
 
 {% block page_js %}
@@ -69,6 +69,6 @@
     });
   };
   {% endif %}
-  {% if mode == 'display' and can_do('tally.group_alter', 'GET') and not locked %}Tally.keys["alt+e"] = function () { location.href = {{ url_for('tally.group_alter', group_id=group.id)|tojson }}; };{% endif %}
+  {% if mode == 'display' and can_do('tally.group_alter', 'GET') and not locked %}Tally.keys["ctrl+enter"] = function () { location.href = {{ url_for('tally.group_alter', group_id=group.id)|tojson }}; };{% endif %}
 </script>
 {% endblock %}

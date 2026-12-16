@@ -140,6 +140,23 @@ EXTRA_GOTO = [
 ]
 
 
+# 7.2: upar ki patti ke menu. (label, khulne wala page, jis permission se dikhe, uska method). page None = koi URL nahi, tally.js dabba kholta hai
+TOP_MENUS = {
+    "company": [("Company GST Details", "tally.company_gst_form", "tally.company_gst_form", "GET"),
+                ("Change Current Period (Alt+F2)", None, None, None),
+                ("Users", "admin_users.users_list", "admin_users.users_list", "GET"),
+                ("Roles", "admin_roles.roles_list", "admin_roles.roles_list", "GET"),
+                ("Change Password", "auth.change_password", "auth.change_password", "GET")],
+    "data": [("Audit Log", "admin_audit.audit_page", "admin_audit.audit_page", "GET")],
+    "import": [("GSTR-2B (file from the GST portal)", "tally.r_gstr2b", "tally.gstr2b_upload", "POST")],
+}
+
+
+def top_menus():
+    return {name: [[label, url_for(page) if page else ""] for label, page, check, method in rows if check is None or allowed(check, method)]
+            for name, rows in TOP_MENUS.items()}
+
+
 def allowed(endpoint, method="GET"):
     # Guard ke SAME rule se: kya current user ye URL khol sakta hai (menu / Go To me sirf wahi dikhte hain jo khul sakte hain)
     user = auth_service.current()
@@ -216,7 +233,7 @@ def shell_config(back=None):
     today = today_ist()
     first, last = saved_period() or fy_bounds(current_fy(today))
     period = {"from": first.isoformat(), "to": last.isoformat(), "today": today.isoformat(), "url": url_for("tally.set_period")}
-    return {"goto": goto, "keys": keys, "back": back or url_for("tally.gateway"), "gateway": url_for("tally.gateway"), "period": period}
+    return {"goto": goto, "keys": keys, "top": top_menus(),"back": back or url_for("tally.gateway"), "gateway": url_for("tally.gateway"), "period": period}
 
 
 @tally_bp.route("/tally/period", methods=["POST"])

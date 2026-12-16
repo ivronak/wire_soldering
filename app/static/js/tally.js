@@ -119,6 +119,32 @@
     T.openPicker("Go To", cfg.goto.map(function (g) { return { label: g[0], right: g[2] || "", data: g }; }), function (it) { location.href = it.data[1]; });
   };
 
+  /* ---------- 7.2: Upar ki patti (Company / Data / Import / Export / Share / Print) ---------- */
+  var TOP_KEYS = { company: "alt+k", data: "alt+y", "import": "alt+o", "export": "alt+e", share: "alt+m", print: "alt+p" };
+  var TOP_TITLES = { company: "Company", data: "Data", "import": "Import" };
+  // menu ki lines server se aati hain (permission ke hisaab se): [label, url]. url khali = Change Period (sirf jahan Alt+F2 chalta ho)
+  function topItems(name) {
+    var rows = (cfg.top && cfg.top[name]) || [];
+    return rows.filter(function (r) { return r[1] || T.keys["alt+f2"]; }).map(function (r) { return { label: r[0], data: r }; });
+  }
+  // Screen ka apna shortcut (T.keys) pehle: jaise GSTR-2B par Alt+O seedha file maangta hai. Warna menu kholo. false = yahan kuch nahi
+  function runTop(name) {
+    var own = T.keys[TOP_KEYS[name]];
+    if (own) { own(); return true; }
+    var items = TOP_TITLES[name] ? topItems(name) : [];
+    if (!items.length) return false;
+    T.openPicker(TOP_TITLES[name], items, function (it) { if (it.data[1]) location.href = it.data[1]; else T.changePeriod(); });
+    return true;
+  }
+  // Har page ke aakhir me: jo button is screen par kaam karta hai wahi chalu, baaki dhundhle
+  T.paintTop = function () {
+    Object.keys(TOP_KEYS).forEach(function (name) {
+      var button = $("#t-" + name); if (!button) return;
+      button.disabled = !(T.keys[TOP_KEYS[name]] || (TOP_TITLES[name] && topItems(name).length));
+      button.addEventListener("click", function () { button.blur(); runTop(name); });
+    });
+  };
+
   // Date: "9", "9-12", "9-12-2026", "9/12/26" -> ISO (todayIso se saal / mahina bharta hai). Galat ho to null.
   T.parseDate = function (text, todayIso) {
     var NAMES = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
@@ -234,6 +260,8 @@
     // Page ke apne shortcuts: T.keys["ctrl+a"] = fn, T.keys["alt+d"] = fn
     var combo = (e.ctrlKey ? "ctrl+" : "") + (e.altKey ? "alt+" : "") + (e.shiftKey ? "shift+" : "") + e.key.toLowerCase();
     if (T.keys[combo]) { e.preventDefault(); T.keys[combo](e); return; }
+    var top = { "alt+k": "company", "alt+y": "data", "alt+o": "import" }[combo];       // 7.2: patti ke menu
+    if (top) { e.preventDefault(); if (!cfg.popup) runTop(top); return; }
     if (/^F(4|5|6|7|8|9)$/.test(e.key) && !e.ctrlKey && !e.altKey && cfg.keys[e.key]) { e.preventDefault(); location.href = cfg.keys[e.key]; return; }
     if (e.key === "F6" && e.altKey && !e.ctrlKey && cfg.keys.AF6) { e.preventDefault(); location.href = cfg.keys.AF6; return; }      // Alt+F6 = Credit note (TallyPrime)
     if (e.key === "F5" && e.altKey && !e.ctrlKey && cfg.keys.AF5) { e.preventDefault(); location.href = cfg.keys.AF5; return; }      // Alt+F5 = Debit note (TallyPrime)

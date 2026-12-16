@@ -3,7 +3,7 @@
 {% block title %}{{ v.voucher_no }}{% endblock %}
 {% block win_title %}{{ type_name }} Voucher (Display){% endblock %}
 {% block win_close %}{{ url_for('tally.gateway') }}{% endblock %}
-{% block top_actions %}{% if share %}<button type="button" id="t-share"><span class="u">M</span>: E-mail / WhatsApp <small style="color:var(--ink-muted)">(Alt+M)</small></button>{% endif %}{% if print_url %}<a href="{{ print_url }}"><span class="u">P</span>: Print <small style="color:var(--ink-muted)">(Alt+P)</small></a>{% endif %}{% if einvoice_url %}<a href="{{ einvoice_url }}"><span class="u">I</span>: e-Invoice <small style="color:var(--ink-muted)">(Ctrl+I)</small></a>{% endif %}{% endblock %}
+{% block top_actions %}{% if einvoice_url %}<a href="{{ einvoice_url }}"><span class="u">I</span>: e-Invoice <small style="color:var(--ink-muted)">(Ctrl+I)</small></a>{% endif %}{% endblock %}
 
 {% block body %}
 <div class="rep-head">
@@ -68,7 +68,6 @@
 <script src="{{ url_for('static', filename='js/share.js') }}"></script>
 <script>
   Tally.keys["alt+m"] = function () { Share.open({{ share|tojson }}); };
-  document.getElementById("t-share").addEventListener("click", Tally.keys["alt+m"]);
 </script>
 {% endif %}
 <script>

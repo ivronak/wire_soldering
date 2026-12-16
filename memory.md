@@ -308,6 +308,11 @@ Yeh file **kyun** wala context store karti hai — jab bhi koi bada decision liy
 
 ## Key Decisions
 
+### Decision: Upar ki patti me sirf chalne wali cheezein; database download nahi (2026-12-16, 7.2)
+- **Kya:** Patti TallyPrime ke kram me. Data menu me abhi sirf Audit Log (Developer). Software se poora database download karne ka button nahi banaya, kyunki usme saara data aur password hash hote hain — user se pooche bina nahi.
+- **Kyun:** Khaali / jhooti line se accountant atakta; backup ka faisla user ka hai.
+- **Dhyan:** Naye screen par button chalu karne ke liye bas `Tally.keys["alt+e" / "alt+m" / "alt+p"]` lagao; `Tally.paintTop()` button khud jagata hai (alag click listener mat lagao).
+
 ### Decision: Gateway asli TallyPrime jaisa, hamari extra cheezein andar ke menu me (2026-12-16, 7.1)
 - **Kya:** Gateway par sirf wahi lines jo client ke Tally me hain. Jo report / screen abhi bani nahi (Ratio Analysis, Cash Flow, Bharat Connect) uski khaali line nahi lagayi. Vouchers menu ab Invoices / Purchase / Returns ke Edit wale ko bhi khulta hai (andar har line ki apni permission).
 - **Kyun:** Client ka accountant Tally ki jagah se hi cheez dhoondhega.

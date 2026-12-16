@@ -11,6 +11,7 @@ html.tally-page, body.tally-body { height: 100%; margin: 0; overflow: hidden; ba
 .tally .t-top .brand img { height: 30px; width: auto; display: block; }
 .tally .t-top a, .tally .t-top button { all: unset; cursor: pointer; padding: 9px 12px; color: var(--ink, #0B1220); border-right: 1px solid var(--t-soft); }
 .tally .t-top a:hover, .tally .t-top button:hover { background: var(--accent-soft, #EDF3FF); }
+.tally .t-top button:disabled, .tally .t-top button:disabled:hover { opacity: .4; cursor: default; background: none; }
 .tally .t-top .u { text-decoration: underline; font-weight: 600; }
 .tally .t-top .sp { flex: 1; }
 .tally .t-top .cmp { color: var(--ink-muted, #475266); padding: 0 10px; }

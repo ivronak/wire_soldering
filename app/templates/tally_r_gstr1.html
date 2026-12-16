@@ -32,7 +32,7 @@
 </table>
 <div class="rep-sub" style="margin-top:8px">Sales bills and credit notes of the period. B2C (Large) means an inter-state bill without GSTIN above 1,00,000 (2,50,000 before August 2024).</div>
 {% endblock %}
-{% block extra_bar %}<span><b>Alt+J</b>: JSON</span><span><b>Alt+X</b>: Excel</span>{% if can_file %}<span><b>Alt+M</b>: {{ 'Remove filed mark' if gst.filed else 'Mark as Filed' }}</span>{% endif %}{% endblock %}
+{% block extra_bar %}<span><b>Alt+J</b>: JSON</span><span><b>Alt+X</b>: Excel</span>{% if can_file %}<span><b>Alt+F</b>: {{ 'Remove filed mark' if gst.filed else 'Mark as Filed' }}</span>{% endif %}{% endblock %}
 {% block extra_js %}
 <script>
   Tally.keys["f2"] = function () {
@@ -57,7 +57,7 @@
         else Tally.message("Error", res.error || "Could not save.");
       }).catch(function () { Tally.message("Error", "Could not reach the server."); });
   }
-  Tally.keys["alt+m"] = function () {
+  Tally.keys["alt+f"] = function () {        // 7.2: Alt+M upar ki patti me Share hai, isliye Filed = Alt+F
     {% if gst.filed %}
     Tally.accept({{ ('Remove the filed mark for ' ~ gst.label ~ '?')|tojson }}, function () { sendFiled({ action: "unmark" }); });
     {% else %}

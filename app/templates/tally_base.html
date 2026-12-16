@@ -15,11 +15,17 @@
 </head>
 <body class="tally-body{{ ' popup' if config.popup }}">
 <div class="tally">
-  {# Upar ki bar: logo, Go To (Alt+G), ERP par wapas. Tally ki "top menu" jaisi #}
+  {# 7.2: Upar ki patti, TallyPrime jaisi. Underline wala akshar = Alt ke saath dabao. Jo is screen par nahi chalta wo dhundhla (tally.js paintTop) #}
   <div class="t-top">
     <div class="brand"><img src="{{ url_for('static', filename='img/nrupex_logo.png') }}" alt="Nrupex" /></div>
     <a href="{{ url_for('tally.gateway') }}">Gateway</a>
-    <button type="button" id="t-goto"><span class="u">G</span>: Go To <small style="color:var(--ink-muted)">(Alt+G)</small></button>
+    <button type="button" id="t-company" title="Company (Alt+K)" disabled><span class="u">K</span>: Company</button>
+    <button type="button" id="t-data" title="Data (Alt+Y)" disabled><span class="u">Y</span>: Data</button>
+    <button type="button" id="t-goto" title="Go To (Alt+G)"><span class="u">G</span>: Go To</button>
+    <button type="button" id="t-import" title="Import (Alt+O)" disabled><span class="u">O</span>: Import</button>
+    <button type="button" id="t-export" title="Export (Alt+E)" disabled><span class="u">E</span>: Export</button>
+    <button type="button" id="t-share" title="E-mail / WhatsApp (Alt+M)" disabled><span class="u">M</span>: Share</button>
+    <button type="button" id="t-print" title="Print (Alt+P)" disabled><span class="u">P</span>: Print</button>
     {% block top_actions %}{% endblock %}
     <span class="sp"></span>
     <span class="cmp">{{ company }}</span>
@@ -46,5 +52,6 @@
 <script src="{{ url_for('static', filename='js/tally.js') }}"></script>
 <script>Tally.init({{ config|tojson }});</script>
 {% block page_js %}{% endblock %}
+<script>Tally.paintTop();</script>   {# page ke shortcuts lag chuke, ab patti ke button jagao #}
 </body>
 </html>

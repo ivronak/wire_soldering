@@ -3,9 +3,6 @@
 {% block title %}{{ rtitle }}{% endblock %}
 {% block win_title %}{{ rtitle }}{% endblock %}
 {% block win_close %}{{ url_for('tally.gateway') }}{% endblock %}
-{# 6.1 / 6.2: Tally ki upar wali patti jaisa "E: Export" aur "P: Print" — sirf report screens par #}
-{% block top_actions %}<button type="button" id="t-export"><span class="u">E</span>: Export <small style="color:var(--ink-muted)">(Alt+E)</small></button><button type="button" id="t-share"><span class="u">M</span>: E-mail / WhatsApp <small style="color:var(--ink-muted)">(Alt+M)</small></button><button type="button" id="t-print"><span class="u">P</span>: Print <small style="color:var(--ink-muted)">(Alt+P)</small></button>{% endblock %}
-
 {% block body %}
 <div class="rep-head">
   <div><div class="rep-title">{{ rtitle|upper }}{% block subtitle %}{% endblock %}</div></div>
@@ -24,7 +21,6 @@
   // 6.4: Alt+M = E-mail / WhatsApp. Party wali report me uska naam, e-mail, mobile pehle se bhara (tally/share.py)
   var SHARE = {{ (share or share_default(rtitle, period))|tojson }};
   Tally.keys["alt+m"] = function () { Share.open(SHARE); };
-  document.getElementById("t-share").addEventListener("click", function () { Share.open(SHARE); });
   var CTX = {{ {'from': date_from.isoformat(), 'to': date_to.isoformat(), 'today': today_iso, 'single': single}|tojson }};
   // F2: period badlo, baaki query (jaise type filter) wahi rehti hai
   Tally.keys["f2"] = function () {
@@ -35,7 +31,6 @@
   Tally.rows("tr.row");
   // 6.1: Alt+P = browser ka print (wahi preview aur "Save as PDF"). Kya chhapega, ye tally.css ka @media print tay karta hai
   Tally.keys["alt+p"] = function () { window.print(); };
-  document.getElementById("t-print").addEventListener("click", function () { window.print(); });
   // 6.2: Alt+E = Excel file ya PDF. Excel: yahi page ?export=xlsx ke saath (tally/export.py). PDF: print window me "Save as PDF"
   function exportReport() {
     Tally.openPicker("Export", [{ label: "Excel (.xlsx)", data: "excel" }, { label: "PDF", right: "choose Save as PDF", data: "pdf" }], function (it) {
@@ -44,7 +39,6 @@
     });
   }
   Tally.keys["alt+e"] = exportReport;
-  document.getElementById("t-export").addEventListener("click", exportReport);
   // Alt+F2: sab reports ka Current Period (F2 sirf is report ka)
   Tally.keys["alt+f2"] = Tally.changePeriod;
   document.querySelector(".t-year").addEventListener("click", Tally.changePeriod);
