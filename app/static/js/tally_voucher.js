@@ -350,6 +350,7 @@
   });
   $("#narr").addEventListener("input", function () { dirty = true; });
   T.keys["ctrl+a"] = accept;
+  T.dirty = function () { return dirty; };      // 7.4: Go To entry ke upar khule, entry na jaye
   T.keys["escape"] = quit;      // list band karne ke baad wala Esc bhi bhara hua data bina pooche na phenke
   T.keys["f2"] = function () { dateEl.focus(); };        // Tally: F2 = date badlo
   if (V.alter) T.keys["alt+x"] = cancelVoucher;

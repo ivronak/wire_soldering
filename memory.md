@@ -308,6 +308,11 @@ Yeh file **kyun** wala context store karti hai — jab bhi koi bada decision liy
 
 ## Key Decisions
 
+### Decision: Bhari hui entry par Go To screen ko upar parat (iframe) me kholta hai (2026-12-16, 7.4)
+- **Kya:** Entry screen `Tally.dirty` function deti hai; `Tally.visit(url)` (`app/static/js/tally.js`) bhara hua data ho to Tally screen iframe me upar kholta hai, ERP page ho to pehle poochta hai. Parat me Gateway par pahunchna = parat band.
+- **Kyun:** TallyPrime me Go To se report dekhkar usi entry par laut aate hain; page badalne se entry chali jaati thi.
+- **Dhyan:** Nayi entry screen banao to `Tally.dirty = function () { return dirty; };` zaroor lagao (`Tally.form` khud lagata hai). Screen badalne ke liye Go To / menu me `location.href` nahi, `Tally.visit`.
+
 ### Decision: Sirf wahi keys jinke peeche feature hai; report me line chhupana sirf dekhne ke liye (2026-12-16, 7.3)
 - **Kya:** Client ki list (`tally_study_notes.md` section 14) me se column / exception / save view / post-dated wali keys nahi banayi. Ctrl+R / Ctrl+F lines sirf screen par chhupate hain; totals aur Excel poori report ke. Ctrl+F1 par Tally ka 'button help' nahi, saari keys ki list.
 - **Kyun:** Khaali key se accountant atakta; screen ke filter se hisaab ka total badalta to galat report ban sakti.

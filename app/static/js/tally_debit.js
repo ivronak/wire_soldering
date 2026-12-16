@@ -78,6 +78,7 @@
     if (e.key === "Escape" && /INPUT|TEXTAREA/.test((e.target || {}).tagName || "") && !document.querySelector(".lookup.open") && !document.querySelector(".dlg-bg.open") && !e.defaultPrevented) { e.preventDefault(); e.stopPropagation(); quit(); }
   }, true);
   T.keys["ctrl+a"] = accept; T.keys["f2"] = function () { dateEl.focus(); };
+  T.dirty = function () { return dirty; };      // 7.4: Go To entry ke upar khule, entry na jaye
   T.keys["escape"] = quit;      // list band karne ke baad wala Esc bhi bhara hua data bina pooche na phenke
   var sa = $("#side-accept"); if (sa) sa.addEventListener("click", function (e) { e.preventDefault(); accept(); });
   invEl.focus();

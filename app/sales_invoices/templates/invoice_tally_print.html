@@ -205,6 +205,7 @@
       if (e.altKey && (e.key === "p" || e.key === "P")) { e.preventDefault(); window.print(); }
       else if (e.altKey && (e.key === "m" || e.key === "M")) { e.preventDefault(); openShare(); }
       else if (e.key === "Escape") { e.preventDefault(); goBack(); }
+      {% if can_do('tally.gateway', 'GET') %}else if (e.altKey && (e.key === "g" || e.key === "G")) { e.preventDefault(); location.href = {{ url_for('tally.gateway', goto=1)|tojson }}; }{% endif %}
     });
     function goBack() {
       if (history.length > 1) history.back(); else location.href = document.getElementById("back").href;

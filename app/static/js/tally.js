@@ -54,8 +54,13 @@
   var LK = { open: false, items: [], idx: 0, onPick: null, input: null, title: "" };
   function filtered() {
     var q = ((LK.input && LK.input.value) || "").trim().toLowerCase();
+    if (LK.title === "Go To") {       // 7.4: "gstr1", "daybook", "voucher payment" bhi mile: har shabd kahin bhi, space / dash chhod kar
+      var words = q.split(/\s+/).map(squash);
+      return LK.items.filter(function (it) { var s = squash(it.label); return words.every(function (w) { return s.indexOf(w) > -1; }); });
+    }
     return LK.items.filter(function (it) { return !q || it.label.toLowerCase().indexOf(q) > -1; });
   }
+  function squash(s) { return s.toLowerCase().replace(/[^a-z0-9]+/g, ""); }
   function render() {
     var box = $(".lookup"); if (!box) return;
     var list = filtered();
@@ -90,7 +95,7 @@
     if (e.key === "Escape") {
       e.preventDefault();
       // Pick screen (data-esc-back): list khuli ho tab bhi Esc seedha peeche le jaye
-      if (LK.input && LK.input.hasAttribute("data-esc-back") && cfg.back) { location.href = cfg.back; return true; }
+      if (LK.input && LK.input.hasAttribute("data-esc-back") && cfg.back) { T.goBack(); return true; }
       T.lookupClose(); if (LK.input && LK.input.blur) LK.input.blur(); return true;
     }
     return false;
@@ -107,6 +112,7 @@
   // Type-ahead list kisi bhi page par (Go To, voucher type filter...): items = [{label, right, data}], onPick(item)
   T.openPicker = function (title, items, onPick) {
     if (!$(".lookup")) return;
+    var was = document.activeElement;       // Esc par cursor wapas wahin
     var input = document.createElement("input");
     input.style.cssText = "position:fixed;opacity:0;left:-999px;top:0";
     document.body.appendChild(input);
@@ -114,12 +120,49 @@
     input.focus();
     input.addEventListener("input", function () { LK.idx = 0; render(); });
     // stopPropagation: warna wahi key neeche global handler me dobara chalti (Down se 2 line, Esc se list ke saath page bhi band)
-    input.addEventListener("keydown", function (e) { if (lookupKey(e)) e.stopPropagation(); });
-    input.addEventListener("blur", function () { T.lookupClose(); input.remove(); });
+    input.addEventListener("keydown", function (e) {
+      if (!lookupKey(e)) return;
+      e.stopPropagation();
+      if (e.key === "Escape" && was && was !== document.body && document.contains(was)) was.focus();
+    });
+    input.addEventListener("blur", function () { if (LK.input === input) T.lookupClose(); input.remove(); });
   };
   T.openGoTo = function () {
-    T.openPicker("Go To", cfg.goto.map(function (g) { return { label: g[0], right: g[2] || "", data: g }; }), function (it) { location.href = it.data[1]; });
+    var was = document.activeElement;
+    T.openPicker("Go To", cfg.goto.map(function (g) { return { label: g[0], right: g[2] || "", data: g }; }), function (it) { T.visit(it.data[1], was); });
   };
+
+  /* ---------- 7.4: entry ke beech Go To = purani screen band nahi hoti (TallyPrime jaisa) ----------
+     Bhara hua save nahi hua (T.dirty) to chuni hui Tally screen upar ek parat (iframe) me khulti hai. Esc / X / Gateway se parat band,
+     entry jaisi thi waisi. ERP ka page parat me nahi chalta, isliye wahan jaane se pehle poochte hain */
+  var OVER = "tally-over";
+  var inOver = window.parent !== window && window.name === OVER;      // kya ye page khud parat ke andar hai
+  var overBox = null, overFrom = null;
+  T.dirty = null;      // entry wali screen ye function deti hai
+  function path(url) { return new URL(url, location.href).pathname; }
+  T.visit = function (url, from) {
+    // parat ke andar se ERP ka page: parat band karke neeche wali screen se jao (wahi bhara hua data dekh kar poochegi)
+    if (inOver && !/^\/tally(\/|$)/.test(path(url))) { window.parent.postMessage({ tally: "over-visit", url: url }, location.origin); return; }
+    if (!(T.dirty && T.dirty())) { location.href = url; return; }
+    if (!/^\/tally(\/|$)/.test(path(url))) { T.accept("Leave this screen? Entered data will be lost.", function () { location.href = url; }); return; }
+    if (overBox) return;
+    overFrom = from || document.activeElement;
+    overBox = document.createElement("div"); overBox.className = "t-popup";
+    var frame = document.createElement("iframe"); frame.name = OVER; frame.title = "Go To";
+    frame.setAttribute("data-start", path(url)); frame.src = url;
+    frame.onload = function () { frame.contentWindow.focus(); };
+    overBox.appendChild(frame); document.body.appendChild(overBox);
+  };
+  window.addEventListener("message", function (e) {
+    var what = e.data && e.data.tally;
+    if (!overBox || e.origin !== location.origin || (what !== "over-close" && what !== "over-visit")) return;
+    overBox.remove(); overBox = null; window.focus();
+    if (overFrom && overFrom !== document.body && document.contains(overFrom)) overFrom.focus();
+    if (what === "over-visit") T.visit(e.data.url);
+  });
+  // parat me pehli screen par Esc = parat band (andar aage gaye ho to pehle wahan se peeche)
+  function atOverStart() { return inOver && location.pathname === window.frameElement.getAttribute("data-start"); }
+  function closeOver() { window.parent.postMessage({ tally: "over-close" }, location.origin); }
 
   /* ---------- 7.2: Upar ki patti (Company / Data / Import / Export / Share / Print) ---------- */
   var TOP_KEYS = { company: "alt+k", data: "alt+y", "import": "alt+o", "export": "alt+e", share: "alt+m", print: "alt+p" };
@@ -135,7 +178,8 @@
     if (own) { own(); return true; }
     var items = TOP_TITLES[name] ? topItems(name) : [];
     if (!items.length) return false;
-    T.openPicker(TOP_TITLES[name], items, function (it) { if (it.data[1]) location.href = it.data[1]; else T.changePeriod(); });
+    var was = document.activeElement;
+    T.openPicker(TOP_TITLES[name], items, function (it) { if (it.data[1]) T.visit(it.data[1], was); else T.changePeriod(); });
     return true;
   }
   // Har page ke aakhir me: jo button is screen par kaam karta hai wahi chalu, baaki dhundhle
@@ -203,10 +247,11 @@
   };
   // Popup (voucher ke andar Alt+C): screen band karne ke liye upar wale page ko bata do
   T.leave = function () {
-    if (cfg.popup) window.parent.postMessage({ tally: "close" }, location.origin); else location.href = cfg.back;
+    if (cfg.popup) window.parent.postMessage({ tally: "close" }, location.origin); else if (atOverStart()) closeOver(); else location.href = cfg.back;
   };
   T.goBack = function () {
     if (cfg.popup) { T.leave(); return; }
+    if (atOverStart()) { closeOver(); return; }
     if (cfg.back === "history") {
       if (history.length > 1 && document.referrer && document.referrer.indexOf(location.host) > -1) history.back(); else location.href = cfg.gateway || "/tally";
     } else if (cfg.back) location.href = cfg.back;
@@ -283,7 +328,7 @@
   /* ---------- 7.3: Ctrl+F1 = shortcut keys ki list ---------- */
   var HELP = [
     ["Anywhere", [["Esc", "Previous screen"], ["Enter", "Next field, or open the line"], ["Backspace", "Previous field, when the field is empty. Press again to go further back"],
-      ["Alt+G", "Go To any screen"], ["Alt+K / Alt+Y / Alt+O", "Company / Data / Import menu"], ["Alt+E / Alt+M / Alt+P", "Export / E-mail or WhatsApp / Print"], ["Ctrl+F1", "This list"]]],
+      ["Alt+G", "Go To any screen. Over a half-filled entry it opens on top, Esc comes back"], ["Alt+K / Alt+Y / Alt+O", "Company / Data / Import menu"], ["Alt+E / Alt+M / Alt+P", "Export / E-mail or WhatsApp / Print"], ["Ctrl+F1", "This list"]]],
     ["Open a voucher", [["F4 F5 F6 F7", "Contra, Payment, Receipt, Journal"], ["F8 / F9", "Sales / Purchase"], ["Alt+F5 / F6 / F7", "Debit Note / Credit Note / Stock Journal"],
       ["Ctrl+F8 / Ctrl+F9", "Sales Order (Quotation) / Purchase Order"], ["Alt+F8 / Alt+F9", "Delivery Note / Receipt Note"], ["F10", "All voucher types"]]],
     ["Inside a voucher", [["Ctrl+A", "Accept"], ["F2", "Date"], ["Alt+C", "New ledger"], ["Alt+R", "Bring back the last narration of the ledger"], ["Ctrl+H", "Change mode"],
@@ -452,6 +497,7 @@
           }).catch(function () { busy = false; T.message("Error", "Could not reach the server."); });
       });
     }
+    T.dirty = function () { return dirty; };
     T.keys["ctrl+a"] = accept;
     T.keys["escape"] = quit;      // cursor kisi field me na ho tab bhi Esc pehle "Quit without saving?" pooche
     if (fields.length) fields[0].focus();
@@ -466,10 +512,16 @@
 
   T.init = function (c) {
     cfg = Object.assign(cfg, c || {});
+    if (inOver) {
+      if (location.pathname === path(cfg.gateway)) { closeOver(); return; }      // parat me Gateway ka matlab: wapas entry par
+      document.body.classList.add("over");
+    }
     var g = $("#t-goto"); if (g) g.addEventListener("click", T.openGoTo);
     var x = $(".t-title .x");
-    if (x && cfg.popup) x.addEventListener("click", function (e) { e.preventDefault(); T.leave(); });
+    if (x && (cfg.popup || inOver)) x.addEventListener("click", function (e) { e.preventDefault(); if (cfg.popup) T.leave(); else closeOver(); });
     T.showMsg();
+    // ERP ke page par Alt+G daba kar aaye (?goto=1): list khud khol do
+    if (new URLSearchParams(location.search).get("goto")) { history.replaceState(null, "", location.pathname); T.openGoTo(); }
     $$("[data-fkey]").forEach(function (el) { /* side panel ke links normal <a> hain */ });
   };
 })();

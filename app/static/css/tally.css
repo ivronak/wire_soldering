@@ -176,7 +176,7 @@ html.tally-page, body.tally-body { height: 100%; margin: 0; overflow: hidden; ba
 /* Voucher ke andar Alt+C: ledger creation upar iframe me; uske andar top bar aur side panel nahi */
 .t-popup { position: fixed; inset: 0; z-index: 100; background: rgba(11,18,32,.35); padding: 18px; box-sizing: border-box; }
 .t-popup iframe { width: 100%; height: 100%; border: 0; background: #fff; box-shadow: 0 4px 24px rgba(11,18,32,.4); }
-body.popup .t-top, body.popup .t-side { display: none; }
+body.popup .t-top, body.popup .t-side, body.over .t-top, body.over .t-side { display: none; }
 
 /* 6.1: Report print (Alt+P ya Ctrl+P). Screen ka dhancha (patti, side panel, buttons, chuni hui line) kagaz par nahi jata;
    sirf report: company, naam, period aur table. Screen par kaam na aane wale links / madad ki line par class "no-print" hai. */

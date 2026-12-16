@@ -272,6 +272,7 @@
   };
   var typeLink = document.getElementById("side-type");     // F8: voucher type dobara chunna (sirf jab ek se zyada type ho)
   if (typeLink) T.keys["f8"] = function () { location.href = typeLink.href; };
+  T.dirty = function () { return dirty; };      // 7.4: Go To entry ke upar khule, entry na jaye
   T.keys["escape"] = quit;      // list band karne ke baad wala Esc bhi bhara hua data bina pooche na phenke
   // Daayi taraf se popup dobara kholo
   [["#side-dispatch", showDispatch], ["#side-party", showBuyer]].forEach(function (pair) {

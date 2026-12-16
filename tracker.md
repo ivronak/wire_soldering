@@ -8,7 +8,7 @@ Yeh file **live progress tracker** hai. Har module/step complete hote hi yahan u
 
 ## Current Focus
 
-> **Abhi kahan hain (2026-12-16):** Tally checklist me Step 1-6 poore, aur 7.1 (Gateway asli menu jaisa), 7.2 (upar ki patti), 7.3 (shortcut keys) bhi. **Aage: 7.4 Go To (Alt+G) kahin se bhi kisi bhi screen par.** Ye sab local par hai, push / live deploy nahi hua. Live par deploy se pehle: `pip install -r requirements.txt` (segno), `flask db upgrade`, aur discount wale purane bill / credit note jaanchna.
+> **Abhi kahan hain (2026-12-16):** Tally checklist me Step 1-6 poore, aur 7.1 (Gateway asli menu jaisa), 7.2 (upar ki patti), 7.3 (shortcut keys), 7.4 (Go To) bhi. **Aage: 7.5 Rang aur dikhne ka tareeka.** Ye sab local par hai, push / live deploy nahi hua. Live par deploy se pehle: `pip install -r requirements.txt` (segno), `flask db upgrade`, aur discount wale purane bill / credit note jaanchna.
 
 > **2026-12-11 - Tally Step 1 POORA (party master Tally se)** — local par bana aur test hua (64/64 + browser), commit ho gaya (`a8b90d5`), **live deploy BAAKI**. Migration `a7d2f9c4b1e8` local DB par lag chuki (backup `instance/erp.db.bak_before_party_*`).
 > - Ledger Creation me Sundry Creditors / Debtors (aur sub-group) chunne par party khaane; saath me Vendor / Customer row banti hai. Naya file `app/accounts/party.py`.
@@ -95,6 +95,10 @@ Yeh file **live progress tracker** hai. Har module/step complete hote hi yahan u
 >   - **Dhyan:** chhupi / filter hui lines se totals aur Excel nahi badalte (screen par likha aata hai). Balance Sheet / P&L par ye line keys nahi.
 >   - **Nahi bana:** report me column jodna / hatana (Alt+A, Alt+C, Alt+D, Alt+N), Ctrl+J, Ctrl+L, Ctrl+T (browser naya tab kholta hai, aur post-dated entry hi nahi hai), Ctrl+Alt+B. Sales / Purchase screen ke andar Alt+C (naya master) pehle jaisa sirf accounting voucher me.
 >   - **Client ke laptop par jaanchna baaki** (kai laptop par F-keys ke liye Fn dabana padta hai).
+> - (7.3 commit `4b03bac`.)
+> - **7.4 POORA:** **Alt+G** ab (1) voucher / bill / ledger entry ke beech dabao to chuni hui screen entry ke **upar** khulti hai, Esc se wapas, bhara hua waisa hi; (2) PO, GRN jaise ERP page aur Tax Invoice print se bhi chalta hai (Tally ke Gateway par list khulti hai); (3) list me Payment / Receipt / Contra / Journal voucher aur Create Sales Voucher Type bhi; (4) "gstr1", "daybook" jaisa likhne par bhi milta hai.
+>   - ERP ka page (jaise Purchase Order) bhari hui entry ke beech chuno to pehle poochta hai ("Entered data will be lost").
+>   - **Baaki:** F4-F9 keys aur side panel ke link bhari hui entry ko ab bhi bina pooche chhod dete hain (pehle jaisa). Go To me ledger ka naam likhkar seedha ledger nahi khulta (Ledger Vouchers se chunna padta hai).
 
 > **2026-12-11 - Asli TallyPrime ki study POORI** (client laptop, doosri Claude session se): notes `tally_study_notes.md`, maang ki list me section 4B. **Agla:** Step 1 = Tally se party ledger (Sundry Creditors / Debtors me create, field kram notes ke section 5 jaisa, bank detail, bill-by-bill, GSTIN / mobile duplicate check, Branch / Divisions group). Code abhi nahi badla.
 

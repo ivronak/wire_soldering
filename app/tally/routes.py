@@ -139,6 +139,9 @@ FKEYS = {"F4": "Contra", "F5": "Payment", "F6": "Receipt", "F7": "Journal"}
 
 
 # Go To (Alt+G) me menu ke alawa seedhe kaam bhi: (label, endpoint, kwargs)
+# 7.4: accounting voucher seedhe Go To se (menu me vouchers.py khud jodta hai, isliye upar ki lists me nahi)
+GOTO_VOUCHERS = [("%s Voucher (%s)" % (name, key), "tally.voucher_new", {"vslug": name.lower()}) for key, name in FKEYS.items()]
+
 EXTRA_GOTO = [
     ("Ledger Vouchers", "tally.r_ledger_pick", {}),
     ("All Groups and Ledgers", "tally.chart", {}),
@@ -147,6 +150,7 @@ EXTRA_GOTO = [
     ("Create Group", "tally.group_new", {}),
     ("Alter Group", "tally.pick_alter", {"kind": "group"}),
     ("Voucher Types", "tally.voucher_types", {}),
+    ("Create Sales Voucher Type", "tally.sales_type_new", {}),
 ]
 
 
@@ -217,7 +221,7 @@ def current_period(today):
 def shell_config(back=None):
     """Har Tally page ke liye JS config: Go To list + F-key links + Esc ka back URL (None = Gateway)."""
     # Go To = saare menu (andar wale bhi) + EXTRA_GOTO; ek hi page do baar na aaye
-    everything = MENU + VOUCHER_SCREENS + MORE_REPORTS + REGISTERS + STATEMENTS + INVENTORY_BOOKS + STATUTORY_REPORTS + BANKING + MASTER_STATUTORY + ORDER_SCREENS
+    everything = MENU + GOTO_VOUCHERS + VOUCHER_SCREENS + MORE_REPORTS + REGISTERS + STATEMENTS + INVENTORY_BOOKS + STATUTORY_REPORTS + BANKING + MASTER_STATUTORY + ORDER_SCREENS
     goto, seen = [], set()
     for label, endpoint, kwargs in [m for m in everything if len(m) == 3 and m[1] != "dashboard.dashboard_page"] + EXTRA_GOTO:
         if allowed(endpoint):
