@@ -1,30 +1,147 @@
 {% extends "auth/plain.html" %}
 {% block title %}Log in · Nrupex ERP{% endblock %}
-{% block card %}
-<h1 class="text-[19px] font-bold text-ink">Log in</h1>
-<p class="text-[13px] text-ink-faint mt-0.5 mb-4">Use your mobile number and password.</p>
+{# Login page ka apna layout: left me form, right me Lottie animation (sirf bade screen par).
+   plain.html ka "page" block override hota hai, isliye change-password / message pages par koi asar nahi. #}
+{% block page %}
+<main class="min-h-screen grid lg:grid-cols-2 bg-white">
+  {# ---------- LEFT: login form ---------- #}
+  <section class="flex flex-col min-h-screen px-6 py-8 sm:px-12">
+    <div class="flex-1 flex items-center justify-center">
+      <div class="w-full max-w-[380px] login-rise">
+        <img src="{{ url_for('static', filename='img/nrupex_logo.png') }}" alt="Nrupex" class="block h-16 w-auto -ml-2 mix-blend-multiply" width="171" height="64" />
+        <div class="mt-1 text-[12px] text-ink-faint tracking-wide">Wire Soldering · Factory ERP</div>
 
-{# Flash (jaise "You have been logged out.") yahin dikhta hai — login page par toast script nahi chalti #}
-{% with messages = get_flashed_messages(with_categories=true) %}
-  {% for category, message in messages %}
-    <div class="mb-3 px-3 py-2 rounded border text-[13px] {% if category == 'error' %}bg-stop-bg border-stop-border text-stop{% elif category == 'warning' %}bg-warning-bg border-warning-border text-warning{% elif category == 'info' %}bg-info-bg border-info-border text-info{% else %}bg-success-bg border-success-border text-success{% endif %}">{{ message }}</div>
-  {% endfor %}
-{% endwith %}
-{% if error %}
-  <div class="mb-3 px-3 py-2 rounded border bg-stop-bg border-stop-border text-stop text-[13px]" role="alert">{{ error }}</div>
-{% endif %}
+        <h1 class="mt-9 text-[28px] leading-tight font-bold text-ink">Welcome back</h1>
+        <p class="text-[14px] text-ink-faint mt-1.5 mb-7">Log in with your mobile number and password.</p>
 
-<form method="post" action="{{ url_for('auth.login') }}" autocomplete="on">
-  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-  <input type="hidden" name="next" value="{{ next_url or '' }}" />
-  <label for="mobile" class="block text-[12.5px] font-semibold text-ink-muted mb-1">Mobile number</label>
-  <input id="mobile" name="mobile" type="tel" inputmode="numeric" autocomplete="username" maxlength="20" required autofocus
-         value="{{ mobile or '' }}" placeholder="10-digit mobile number"
-         class="w-full px-3 py-2.5 text-[14px] border border-slate-300 rounded bg-white focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent" />
-  <label for="password" class="block text-[12.5px] font-semibold text-ink-muted mt-3 mb-1">Password</label>
-  <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="128"
-         class="w-full px-3 py-2.5 text-[14px] border border-slate-300 rounded bg-white focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent" />
-  <button type="submit" class="mt-5 w-full px-4 py-2.5 text-[14px] font-semibold bg-accent text-white rounded border border-accent-dark hover:bg-accent-dark shadow-sm">Log in</button>
-</form>
-<p class="mt-4 text-[12px] text-ink-faint">Forgot your password? Ask your administrator to reset it.</p>
+        {# Flash (jaise "You have been logged out.") yahin dikhta hai — login page par toast script nahi chalti #}
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% for category, message in messages %}
+            <div class="mb-4 px-3.5 py-2.5 rounded-lg border text-[13px] {% if category == 'error' %}bg-stop-bg border-stop-border text-stop{% elif category == 'warning' %}bg-warning-bg border-warning-border text-warning{% elif category == 'info' %}bg-info-bg border-info-border text-info{% else %}bg-success-bg border-success-border text-success{% endif %}">{{ message }}</div>
+          {% endfor %}
+        {% endwith %}
+        {% if error %}
+          <div class="mb-4 px-3.5 py-2.5 rounded-lg border bg-stop-bg border-stop-border text-stop text-[13px]" role="alert">{{ error }}</div>
+        {% endif %}
+
+        <form id="login-form" method="post" action="{{ url_for('auth.login') }}" autocomplete="on">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <input type="hidden" name="next" value="{{ next_url or '' }}" />
+
+          <label for="mobile" class="block text-[13px] font-semibold text-ink-soft mb-1.5">Mobile number</label>
+          <div class="relative">
+            <svg class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-ink-faint" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M10.5 18.5h3"/></svg>
+            <input id="mobile" name="mobile" type="tel" inputmode="numeric" autocomplete="username" maxlength="20" required {% if not mobile %}autofocus{% endif %}
+                   value="{{ mobile or '' }}" placeholder="10-digit mobile number"
+                   class="w-full h-12 pl-11 pr-3 text-[15px] border border-slate-300 rounded-lg bg-slate-50 transition focus:bg-white focus:outline-none focus:ring-4 focus:ring-accent/15 focus:border-accent" />
+          </div>
+
+          <label for="password" class="block text-[13px] font-semibold text-ink-soft mt-5 mb-1.5">Password</label>
+          <div class="relative">
+            <svg class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-ink-faint" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+            <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="128" placeholder="Enter your password" {% if mobile %}autofocus{% endif %}
+                   class="w-full h-12 pl-11 pr-12 text-[15px] border border-slate-300 rounded-lg bg-slate-50 transition focus:bg-white focus:outline-none focus:ring-4 focus:ring-accent/15 focus:border-accent" />
+            <button type="button" id="toggle-password" aria-label="Show password" aria-pressed="false"
+                    class="absolute right-1 top-1 w-10 h-10 flex items-center justify-center rounded-md text-ink-faint hover:text-ink hover:bg-slate-100">
+              <svg id="eye-open" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg id="eye-closed" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M4 4l16 16"/></svg>
+            </button>
+          </div>
+          <p id="caps-warning" class="hidden mt-1.5 text-[12px] text-warning" role="status">Caps Lock is on.</p>
+
+          <button type="submit" id="login-submit" class="mt-7 w-full h-12 flex items-center justify-center gap-2 text-[15px] font-semibold text-white bg-accent rounded-lg shadow-md shadow-accent/25 transition hover:bg-accent-dark active:scale-[0.99] disabled:opacity-70 disabled:cursor-wait">
+            <svg id="login-spinner" class="hidden w-[18px] h-[18px] animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity=".3" stroke-width="3"/><path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+            <span id="login-label">Log in</span>
+          </button>
+        </form>
+        <p class="mt-5 text-center text-[12.5px] text-ink-faint">Forgot your password? Ask your administrator to reset it.</p>
+      </div>
+    </div>
+    <p class="text-center text-[11.5px] text-ink-faint">&copy; {{ today_date().year }} Nrupex. All rights reserved.</p>
+  </section>
+
+  {# ---------- RIGHT: animation panel (mobile / tablet par chhupa hua) ---------- #}
+  <aside class="hidden lg:block p-3">
+    <div class="login-panel relative h-full min-h-[560px] rounded-3xl overflow-hidden flex flex-col items-center justify-center px-10 py-10 text-center">
+      <div class="login-grid absolute inset-0" aria-hidden="true"></div>
+      <div id="login-lottie" class="relative w-full max-w-[520px] aspect-square" style="max-width:min(520px, 58vh)" aria-hidden="true"
+           data-src="{{ url_for('static', filename='lottie/login-soldering.json') }}"
+           data-player="{{ url_for('static', filename='js/vendor/lottie_light.min.js') }}"></div>
+      <h2 class="relative mt-3 text-[26px] leading-snug font-semibold text-white">From raw wire to finished product</h2>
+      <p class="relative mt-2 max-w-md text-[14px] leading-relaxed text-blue-100/80">Purchase, production, inventory, sales and accounts for your factory, all in one place.</p>
+      <ul class="relative mt-6 flex flex-wrap justify-center gap-2 text-[12px] text-blue-50">
+        <li class="px-3 py-1.5 rounded-full bg-white/10 border border-white/15">Production</li>
+        <li class="px-3 py-1.5 rounded-full bg-white/10 border border-white/15">Inventory</li>
+        <li class="px-3 py-1.5 rounded-full bg-white/10 border border-white/15">Sales</li>
+        <li class="px-3 py-1.5 rounded-full bg-white/10 border border-white/15">Accounts</li>
+      </ul>
+    </div>
+  </aside>
+</main>
+
+<style>
+  .login-panel { background: radial-gradient(120% 90% at 85% 10%, #0B5BEF 0%, transparent 60%), radial-gradient(90% 80% at 0% 100%, #0843C2 0%, transparent 65%), #06112E; }
+  .login-grid {
+    background-image: linear-gradient(rgba(255,255,255,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.05) 1px, transparent 1px);
+    background-size: 44px 44px;
+    -webkit-mask-image: radial-gradient(75% 70% at 50% 40%, #000 20%, transparent 100%);
+            mask-image: radial-gradient(75% 70% at 50% 40%, #000 20%, transparent 100%);
+  }
+  .login-rise { animation: login-rise .5s ease-out both; }
+  @keyframes login-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .login-rise { animation: none; } }
+</style>
+
+<script>
+  (function () {
+    var password = document.getElementById('password');
+    var toggle = document.getElementById('toggle-password');
+    toggle.addEventListener('click', function () {
+      var show = password.type === 'password';
+      password.type = show ? 'text' : 'password';
+      toggle.setAttribute('aria-pressed', show);
+      toggle.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+      document.getElementById('eye-open').classList.toggle('hidden', show);
+      document.getElementById('eye-closed').classList.toggle('hidden', !show);
+    });
+
+    var caps = document.getElementById('caps-warning');
+    function checkCaps(e) {
+      if (e.getModifierState) caps.classList.toggle('hidden', !e.getModifierState('CapsLock'));
+    }
+    password.addEventListener('keydown', checkCaps);
+    password.addEventListener('keyup', checkCaps);
+    password.addEventListener('blur', function () { caps.classList.add('hidden'); });
+
+    // Submit hote hi button band + spinner, taaki double click se do login request na jaayein
+    var button = document.getElementById('login-submit');
+    function setBusy(busy) {
+      button.disabled = busy;
+      document.getElementById('login-spinner').classList.toggle('hidden', !busy);
+      document.getElementById('login-label').textContent = busy ? 'Logging in...' : 'Log in';
+    }
+    document.getElementById('login-form').addEventListener('submit', function () { setBusy(true); });
+    // Browser ke Back button se page cache se aaye to button atka na rahe
+    window.addEventListener('pageshow', function () { setBusy(false); });
+
+    // Lottie sirf bade screen par load hoti hai — phone par player aur JSON download hi nahi hote
+    var box = document.getElementById('login-lottie');
+    var wide = window.matchMedia('(min-width: 1024px)');
+    var started = false;
+    function startLottie() {
+      if (started || !wide.matches) return;
+      started = true;
+      var script = document.createElement('script');
+      script.src = box.dataset.player;
+      script.onload = function () {
+        var still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        var player = window.lottie.loadAnimation({ container: box, renderer: 'svg', loop: !still, autoplay: !still, path: box.dataset.src });
+        if (still) player.addEventListener('DOMLoaded', function () { player.goToAndStop(90, true); });
+      };
+      document.head.appendChild(script);
+    }
+    startLottie();
+    if (wide.addEventListener) wide.addEventListener('change', startLottie);
+  })();
+</script>
 {% endblock %}
