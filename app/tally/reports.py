@@ -212,14 +212,6 @@ def r_cashbook():
                            **_ctx("Cash/Bank Books", date_from, date_to, today))
 
 
-@tally_bp.route("/tally/account_books")
-def account_books():
-    # Tally ka D-A-L raasta: Display -> Account Books -> Ledger
-    back = url_for("tally.display_menu" if allowed("tally.display_menu") else "tally.gateway")
-    items = [("Ledger", url_for("tally.r_ledger_pick", via="books")), ("Cash / Bank Book", url_for("tally.r_cashbook", via="books"))]
-    return render_template("tally_menu.html", title="Account Books", items=items, back=back, config=shell_config(back=back))
-
-
 # ---------------- Voucher display (read-only): auto vouchers + item-wise detail ----------------
 
 @tally_bp.route("/tally/voucher/<int:voucher_id>")

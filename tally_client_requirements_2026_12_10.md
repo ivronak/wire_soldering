@@ -95,7 +95,7 @@ Ketanbhai ne saaf kaha: har mahine **sirf GSTR-1 aur GSTR-3B** bharte hain [65:0
 
 | # | Maang | Haal | Abhi kya hai / kya karna hai |
 |---|---|---|---|
-| E1 | Gateway of Tally | 🟡 | Hai. Asli Tally se menu milana baaki |
+| E1 | Gateway of Tally | 🟡 | 16 Dec: asli Tally ke notes jaisa menu (7.1). Ratio Analysis 8.5 me banega |
 | E2 | Saari shortcut keys | 🟡 | Kuch hain (F2, F4-F9, Ctrl+A, Esc, Alt+G). Meeting me kuch kaam nahi ki [12:18, 15:04] |
 | E3 | Esc se peeche | 🟡 | Hai, par meeting me atka. Browser me test karna hai |
 | E4 | Ek saath kai tab | ✅ | Web hai |

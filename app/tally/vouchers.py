@@ -17,7 +17,7 @@ from app.auth import service as auth_service
 from app.extensions import db
 from app.models import Ledger, Voucher
 from app.production_orders.scheduler import today_ist
-from app.tally.routes import allowed, shell_config, tally_bp
+from app.tally.routes import VOUCHER_SCREENS, allowed, menu_items, shell_config, tally_bp
 
 TYPES = {"contra": "Contra", "payment": "Payment", "receipt": "Receipt", "journal": "Journal"}
 FKEY_OF = {"Contra": "F4", "Payment": "F5", "Receipt": "F6", "Journal": "F7"}
@@ -102,8 +102,13 @@ def _form(vtype, voucher=None, mode=None, copy=None):
 
 @tally_bp.route("/tally/vouchers")
 def voucher_menu():
-    items = [("%s  (%s)" % (name, FKEY_OF[name]), url_for("tally.voucher_new", vslug=slug)) for slug, name in TYPES.items()]
-    return render_template("tally_menu.html", title="Accounting Vouchers", items=items, back=url_for("tally.gateway"), config=shell_config())
+    # 7.1: accounting ke saath Sales / Purchase / Credit / Debit bhi yahin (Invoices wale user ke paas Vouchers ki permission na bhi ho)
+    items = [("%s  (%s)" % (name, FKEY_OF[name]), url_for("tally.voucher_new", vslug=slug), name[0])
+             for slug, name in TYPES.items() if allowed("tally.voucher_new")]
+    others = menu_items(VOUCHER_SCREENS)
+    if items and others:
+        items.append(("gap",))
+    return render_template("tally_menu.html", title="Vouchers", items=items + others, back=url_for("tally.gateway"), config=shell_config())
 
 
 @tally_bp.route("/tally/voucher/<vslug>/new")

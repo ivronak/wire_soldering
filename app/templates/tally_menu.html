@@ -9,9 +9,15 @@
   <div class="menu">
     <div class="mt">{{ title }}</div>
     <div class="gap"></div>
+    {# items: ("gap",) / ("h", heading) / (label, url) / (label, url, hotkey). Hotkey na diya ho to pehla akshar #}
     {% for it in items %}
       {% if it[0] == 'gap' %}<div class="gap"></div>
-      {% else %}<a href="{{ it[1] }}" data-key="{{ it[0][0] }}"><span class="u">{{ it[0][0] }}</span>{{ it[0][1:] }}</a>{% endif %}
+      {% elif it[0] == 'h' %}<div class="mh">{{ it[1] }}</div>
+      {% else %}
+        {% set key = it[2] if it|length > 2 else it[0][0] %}
+        {% set at = it[0].lower().find(key.lower()) if key else -1 %}
+        <a href="{{ it[1] }}" data-key="{{ key }}">{% if at >= 0 %}{{ it[0][:at] }}<span class="u">{{ it[0][at] }}</span>{{ it[0][at + 1:] }}{% else %}{{ it[0] }}{% endif %}</a>
+      {% endif %}
     {% endfor %}
     <div class="gap"></div>
   </div>

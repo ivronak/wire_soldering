@@ -4,7 +4,7 @@
 {% block win_close %}{{ url_for('dashboard.dashboard_page') }}{% endblock %}
 
 {% block body %}
-{# Gateway: left me Current Period / Date / Company, beech me menu. Items sirf wahi jinki permission hai (can_do) #}
+{# Gateway: left me Current Period / Date / Company, beech me menu. Items me sirf wahi lines aati hain jinki permission hai (menu_items) #}
 <div class="gw">
   <div class="left">
     <div class="t-year" style="cursor:pointer" title="Change (Alt+F2)"><div class="lt">Current Period</div><div class="lb"><b>{{ period }}</b></div></div>
@@ -13,13 +13,13 @@
   </div>
   <div class="menu">
     <div class="mt">Gateway of Tally</div>
-    {% for m in menu %}
-      {% if m[0] == 'h' %}<div class="mh">{{ m[1] }}</div>
-      {% elif m[0] == 'gap' %}<div class="gap"></div>
-      {% elif can_do(m[1], 'GET') %}
-        {% set key = hotkeys.get(m[0], m[0][0]) %}
-        {% set at = m[0].lower().find(key.lower()) if key else -1 %}
-        <a href="{{ url_for(m[1], **m[2]) }}" data-key="{{ key }}">{% if key %}{{ m[0][:at] }}<span class="u">{{ m[0][at] }}</span>{{ m[0][at + 1:] }}{% else %}{{ m[0] }}{% endif %}{% if m[1] == 'tally.returns_list' and waiting_returns %} <b>({{ waiting_returns }})</b>{% endif %}</a>
+    {% for it in items %}
+      {% if it[0] == 'h' %}<div class="mh">{{ it[1] }}</div>
+      {% elif it[0] == 'gap' %}<div class="gap"></div>
+      {% else %}
+        {% set key = it[2] %}
+        {% set at = it[0].lower().find(key.lower()) if key else -1 %}
+        <a href="{{ it[1] }}" data-key="{{ key }}">{% if at >= 0 %}{{ it[0][:at] }}<span class="u">{{ it[0][at] }}</span>{{ it[0][at + 1:] }}{% else %}{{ it[0] }}{% endif %}{% if counts.get(it[1]) %} <b>({{ counts[it[1]] }})</b>{% endif %}</a>
       {% endif %}
     {% endfor %}
   </div>
@@ -32,7 +32,7 @@
 
 {% block side %}
   {# Voucher shortcuts (F4-F7): sirf jinke liye user ko Vouchers ka Edit hai #}
-  {% if can_do('tally.voucher_menu', 'GET') %}
+  {% if can_do('tally.voucher_new', 'GET') %}
     {% for key, vtype in fkeys.items() %}
       <a href="{{ url_for('tally.voucher_new', vslug=vtype|lower) }}"><b>{{ key }}</b>: {{ vtype }}</a>
     {% endfor %}

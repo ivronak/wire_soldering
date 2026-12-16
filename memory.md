@@ -308,6 +308,11 @@ Yeh file **kyun** wala context store karti hai — jab bhi koi bada decision liy
 
 ## Key Decisions
 
+### Decision: Gateway asli TallyPrime jaisa, hamari extra cheezein andar ke menu me (2026-12-16, 7.1)
+- **Kya:** Gateway par sirf wahi lines jo client ke Tally me hain. Jo report / screen abhi bani nahi (Ratio Analysis, Cash Flow, Bharat Connect) uski khaali line nahi lagayi. Vouchers menu ab Invoices / Purchase / Returns ke Edit wale ko bhi khulta hai (andar har line ki apni permission).
+- **Kyun:** Client ka accountant Tally ki jagah se hi cheez dhoondhega.
+- **Dhyan:** Naya Tally screen banao to use `app/tally/routes.py` ki sahi list me jodo, warna menu aur Go To dono me nahi aayega.
+
 ### Decision: e-Invoice portal se haath se, QR `segno` library se (2026-12-15, 6.5)
 - **Kya:** IRN, Ack No., Ack Date, Signed QR text `sales_invoices` par save; QR print ke waqt banta hai. User ne `segno` (PyPI, pure Python) install karne ko haan kaha. Koi GSP / GST API nahi.
 - **Kyun:** QR text se hi banta hai to print saaf hota hai, aur aage software se IRN aane lage to yahi field kaam aayenge.

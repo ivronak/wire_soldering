@@ -7,65 +7,122 @@ from flask import Blueprint, jsonify, render_template, request, session, url_for
 
 from app.accounts.fy import current_fy, fy_bounds
 from app.auth import guard_map, service as auth_service
+from app.models import SalesInvoice
 from app.production_orders.scheduler import today_ist
 
 tally_bp = Blueprint("tally", __name__, template_folder="templates")
 
 COMPANY = "Nrupex Industries"      # abhi fixed naam; company master baad me
 
-# Gateway menu: ("h", heading) / (label, endpoint, kwargs) / ("gap",). Label ka pehla akshar underline hota hai (hotkey).
+# Menu ki har line: ("h", heading) / (label, endpoint, kwargs) / ("gap",)
+# 7.1: Gateway asli TallyPrime jaisa chhota. Baaki sab uske andar ke menu me (app/tally/menus.py).
 MENU = [
     ("h", "Masters"),
     ("Create", "tally.create_menu", {}),
     ("Alter", "tally.alter_menu", {}),
-    ("Display", "tally.display_menu", {}),
-    ("Chart of Accounts", "tally.chart", {}),
+    ("Chart of Accounts", "tally.display_menu", {}),
+    ("gap",),
+    ("h", "Transactions"),
+    ("Vouchers", "tally.voucher_menu", {}),
+    ("Day Book", "tally.r_daybook", {}),
+    ("Sales Waiting Approval", "tally.sales_waiting", {}),      # ye dono Gateway par tabhi dikhte hain jab kuch atka ho
+    ("Return Requests", "tally.returns_list", {}),
+    ("gap",),
+    ("h", "Utilities"),
+    ("Banking", "tally.banking", {}),
+    ("gap",),
+    ("h", "Reports"),
+    ("Balance Sheet", "tally.r_balance_sheet", {}),
+    ("Profit & Loss A/c", "tally.r_profit_loss", {}),
+    ("Stock Summary", "tally.r_stock", {}),
+    ("gap",),
+    ("Display More Reports", "tally.more_reports", {}),
+    ("Dashboard", "dashboard.dashboard_page", {}),
+    ("Quit", "dashboard.dashboard_page", {}),
+]
+
+# Create / Alter / Chart of Accounts ke andar "Statutory"
+MASTER_STATUTORY = [
+    ("h", "Statutory"),
     ("GST Details", "tally.company_gst_form", {}),
     ("GST Rates", "tally.gst_rates_list", {}),
     ("HSN Codes", "tally.hsn_list", {}),
-    ("gap",),
-    ("h", "Transactions"),
-    ("Accounting Vouchers", "tally.voucher_menu", {}),
-    ("Day Book", "tally.r_daybook", {}),
+]
+
+# Vouchers ke andar (Contra / Payment / Receipt / Journal vouchers.py khud jodta hai)
+VOUCHER_SCREENS = [
+    ("Sales Voucher (F8)", "tally.sales_new", {}),
+    ("Purchase Voucher (F9)", "tally.purchase_new", {}),
+    ("Credit Note (Alt+F6)", "tally.credit_new", {}),
+    ("Debit Note (Alt+F5)", "tally.debit_new", {}),
     ("Stock Journal (Alt+F7)", "tally.r_stockjournal", {}),
     ("gap",),
-    ("h", "Sales and Purchase"),
-    ("Sales Voucher (F8)", "tally.sales_new", {}),
-    ("Credit Note (Alt+F6)", "tally.credit_new", {}),
     ("Sales Waiting Approval", "tally.sales_waiting", {}),
     ("Return Requests", "tally.returns_list", {}),
-    ("Purchase Voucher (F9)", "tally.purchase_new", {}),
-    ("Debit Note (Alt+F5)", "tally.debit_new", {}),
+]
+
+MORE_REPORTS = [
+    ("Trial Balance", "tally.r_trial_balance", {}),
+    ("Day Book", "tally.r_daybook", {}),
+    ("gap",),
+    ("Account Books", "tally.account_books", {}),
+    ("Statements of Accounts", "tally.statements", {}),
+    ("Inventory Books", "tally.inventory_books", {}),
+    ("Statutory Reports", "tally.statutory_reports", {}),
+]
+
+REGISTERS = [
+    ("h", "Registers"),
+    ("Contra Register", "tally.r_daybook", {"type": "Contra"}),
+    ("Payment Register", "tally.r_daybook", {"type": "Payment"}),
+    ("Receipt Register", "tally.r_daybook", {"type": "Receipt"}),
     ("Sales Register", "tally.r_daybook", {"type": "Sales"}),
     ("Purchase Register", "tally.r_daybook", {"type": "Purchase"}),
-    ("Credit Note Register", "tally.r_daybook", {"type": "Credit note"}),
+    ("Journal Register", "tally.r_daybook", {"type": "Journal"}),
     ("Debit Note Register", "tally.r_daybook", {"type": "Debit note"}),
+    ("Credit Note Register", "tally.r_daybook", {"type": "Credit note"}),
+]
+
+# via=books: yahan se khuli list par Esc dabane par wapas Account Books
+ACCOUNT_BOOKS = [
+    ("Cash / Bank Book", "tally.r_cashbook", {"via": "books"}),
+    ("Ledger", "tally.r_ledger_pick", {"via": "books"}),
+    ("gap",),
+] + REGISTERS
+
+STATEMENTS = [
+    ("h", "Outstandings"),
+    ("Receivables", "tally.r_receivables", {}),
+    ("Payables", "tally.r_payables", {}),
+]
+
+INVENTORY_BOOKS = [
+    ("Stock Journal (Alt+F7)", "tally.r_stockjournal", {}),
+    ("h", "Orders and Delivery"),
     ("Quotations (Sales Orders)", "tally.r_quotations", {}),
     ("Dispatch (Delivery Notes)", "dispatch.dispatch_list", {}),
     ("Purchase Orders", "tally.r_purchase_orders", {}),
-    ("gap",),
-    ("h", "Reports"),
+]
+
+STATUTORY_REPORTS = [
+    ("h", "GST Reports"),
     ("GSTR-1", "tally.r_gstr1", {}),
     ("GSTR-3B", "tally.r_gstr3b", {}),
     ("GSTR-2B Reconciliation", "tally.r_gstr2b", {}),
     ("GST Annual Computation", "tally.r_gst_annual", {}),
-    ("Balance Sheet", "tally.r_balance_sheet", {}),
-    ("Profit & Loss A/c", "tally.r_profit_loss", {}),
-    ("Stock Summary", "tally.r_stock", {}),
-    ("Trial Balance", "tally.r_trial_balance", {}),
-    ("Cash / Bank Book", "tally.r_cashbook", {}),
-    ("Ledger Vouchers", "tally.r_ledger_pick", {}),
-    ("gap",),
-    ("Receivables", "tally.r_receivables", {}),
-    ("Payables", "tally.r_payables", {}),
-    ("gap",),
-    ("Quit to ERP", "dashboard.dashboard_page", {}),
 ]
 
-# Gateway ke hotkey jahan pehla akshar nahi chalta (TallyPrime jaisa: D = Display, K = Day Book, S = Stock Summary). "" = koi hotkey nahi
-HOTKEYS = {"Day Book": "k", "Debit Note (Alt+F5)": "", "Debit Note Register": "", "Dispatch (Delivery Notes)": "",
-           "Stock Journal (Alt+F7)": "", "Sales Voucher (F8)": "", "Sales Waiting Approval": "", "Sales Register": "",
-           "Quotations (Sales Orders)": "o"}      # Q = Quit hai, isliye Quotations O se
+BANKING = [
+    ("Cash / Bank Book", "tally.r_cashbook", {}),
+]
+
+# Menu ke hotkey jahan pehla akshar nahi chalta (TallyPrime jaisa: H = Chart of Accounts, K = Day Book, N = Banking). "" = koi hotkey nahi
+HOTKEYS = {"Chart of Accounts": "h", "Day Book": "k", "Sales Waiting Approval": "w", "Return Requests": "e", "Contra Register": "o", "Banking": "n", "Dashboard": "o",
+           "GST Details": "d", "GST Rates": "r", "HSN Codes": "h",
+           "Purchase Voucher (F9)": "u", "Credit Note (Alt+F6)": "n", "Debit Note (Alt+F5)": "d", "Stock Journal (Alt+F7)": "t",
+           "Statutory Reports": "o", "Purchase Register": "u", "Debit Note Register": "d", "Credit Note Register": "n",
+           "Quotations (Sales Orders)": "o", "Dispatch (Delivery Notes)": "d",
+           "GSTR-1": "1", "GSTR-3B": "3", "GSTR-2B Reconciliation": "2", "GST Annual Computation": "a"}
 
 # Tally ke F-keys: F4 Contra, F5 Payment, F6 Receipt, F7 Journal. F8 / F9 = Sales / Purchase voucher (shell_config me)
 FKEYS = {"F4": "Contra", "F5": "Payment", "F6": "Receipt", "F7": "Journal"}
@@ -73,7 +130,8 @@ FKEYS = {"F4": "Contra", "F5": "Payment", "F6": "Receipt", "F7": "Journal"}
 
 # Go To (Alt+G) me menu ke alawa seedhe kaam bhi: (label, endpoint, kwargs)
 EXTRA_GOTO = [
-    ("Account Books", "tally.account_books", {}),
+    ("Ledger Vouchers", "tally.r_ledger_pick", {}),
+    ("All Groups and Ledgers", "tally.chart", {}),
     ("Create Ledger", "tally.ledger_new", {}),
     ("Alter Ledger", "tally.pick_alter", {"kind": "ledger"}),
     ("Create Group", "tally.group_new", {}),
@@ -93,6 +151,22 @@ def allowed(endpoint, method="GET"):
     if rule.kind == "developer":
         return user.kind == auth_service.KIND_DEVELOPER
     return auth_service.user_can_any(user, rule.keys, rule.level)
+
+
+def menu_items(entries):
+    # Menu template ke liye (label, url, hotkey). Jo user khol nahi sakta wo hata dete hain, aur khaali heading / faltu gap bhi
+    items, waiting = [], []
+    for entry in entries:
+        if len(entry) < 3:                      # heading / gap: tabhi jodenge jab neeche koi item aaye
+            if entry[0] == "h":
+                waiting = [w for w in waiting if w[0] != "h"]
+            waiting.append(entry)
+        elif allowed(entry[1]):
+            label, endpoint, kwargs = entry
+            items += waiting if items else [w for w in waiting if w[0] != "gap"]
+            waiting = []
+            items.append((label, url_for(endpoint, **kwargs), HOTKEYS.get(label, label[0])))
+    return items
 
 
 # ---------------- 5.2: Current Period (Alt+F2) ----------------
@@ -115,9 +189,16 @@ def current_period(today):
 
 def shell_config(back=None):
     """Har Tally page ke liye JS config: Go To list + F-key links + Esc ka back URL (None = Gateway)."""
-    entries = [m for m in MENU if len(m) == 3 and m[1] != "dashboard.dashboard_page"] + EXTRA_GOTO
-    goto = [[label, url_for(endpoint, **kwargs)] for label, endpoint, kwargs in entries if allowed(endpoint)]
-    keys = {key: url_for("tally.voucher_new", vslug=vtype.lower()) for key, vtype in FKEYS.items()} if allowed("tally.voucher_menu") else {}
+    # Go To = saare menu (andar wale bhi) + EXTRA_GOTO; ek hi page do baar na aaye
+    everything = MENU + VOUCHER_SCREENS + MORE_REPORTS + REGISTERS + STATEMENTS + INVENTORY_BOOKS + STATUTORY_REPORTS + BANKING + MASTER_STATUTORY
+    goto, seen = [], set()
+    for label, endpoint, kwargs in [m for m in everything if len(m) == 3 and m[1] != "dashboard.dashboard_page"] + EXTRA_GOTO:
+        if allowed(endpoint):
+            url = url_for(endpoint, **kwargs)
+            if url not in seen:
+                seen.add(url)
+                goto.append([label, url])
+    keys = {key: url_for("tally.voucher_new", vslug=vtype.lower()) for key, vtype in FKEYS.items()} if allowed("tally.voucher_new") else {}
     if allowed("tally.purchase_new"):       # F9 = Purchase voucher, Alt+F5 = Debit note
         keys["F9"] = url_for("tally.purchase_new")
     elif allowed("tally.r_daybook"):
@@ -161,7 +242,10 @@ def gateway():
     today = today_ist()
     first, last = saved_period() or fy_bounds(current_fy(today))
     from app.tally.returns import waiting_for_me      # Gateway par "Return Requests (2)" dikhane ke liye
-    return render_template("tally_gateway.html", active_nav="tally", menu=MENU, hotkeys=HOTKEYS, fkeys=FKEYS, company=COMPANY, today=today,
-                           waiting_returns=len(waiting_for_me()),
+    waiting = {"tally.sales_waiting": SalesInvoice.query.filter_by(status="Waiting approval", is_deleted=False).count(),
+               "tally.returns_list": len(waiting_for_me())}
+    entries = [m for m in MENU if len(m) < 3 or waiting.get(m[1], 1)]      # 0 atke hon to wo line hi mat dikhao
+    counts = {url_for(endpoint): number for endpoint, number in waiting.items()}
+    return render_template("tally_gateway.html", active_nav="tally", items=menu_items(entries), counts=counts, fkeys=FKEYS, company=COMPANY, today=today,
                            period=f"{first.day}-{first:%b}-{first.year} to {last.day}-{last:%b}-{last.year}",
                            config=shell_config(back=url_for("dashboard.dashboard_page")))

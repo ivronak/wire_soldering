@@ -110,7 +110,14 @@ OVERRIDES = {
     "tally.r_gst_annual": (("accounts_reports",), None), "tally.r_gst_annual_hsn": (("accounts_reports",), None),
     "tally.r_gst_annual_export": (("accounts_reports",), None),
     # Tally voucher entry (T4): form kholna (GET) bhi naya / badalne ka kaam -> Vouchers ka Edit
-    "tally.voucher_menu": (("vouchers",), E), "tally.voucher_new": (("vouchers",), E), "tally.voucher_alter": (("vouchers",), E),
+    # 7.1: Vouchers menu me Sales / Purchase / Credit / Debit bhi hain, isliye inme se kisi ek ka Edit kaafi (har screen ka apna check alag)
+    "tally.voucher_menu": (("vouchers", "invoices", "purchase_invoices", "sales_returns", "purchase_returns"), E),
+    # 7.1: Gateway ke andar wale menu - sirf links dikhate hain, jis page ki permission ho wahi line aati hai
+    "tally.more_reports": (("accounts_reports", "receivables", "payables", "quotations", "purchase_orders", "production_output", "dispatch"), None),
+    "tally.statements": (("receivables", "payables"), None),
+    "tally.inventory_books": (("production_output", "accounts_reports", "quotations", "purchase_orders", "dispatch"), None),
+    "tally.statutory_reports": (("accounts_reports",), None), "tally.banking": (("accounts_reports",), None),
+    "tally.voucher_new": (("vouchers",), E), "tally.voucher_alter": (("vouchers",), E),
     "tally.voucher_create": (("vouchers",), E), "tally.voucher_bills": (("vouchers",), E),
     # T6: Sales voucher (Invoices ka Edit) aur Credit note (Sales returns ka Edit)
     "tally.sales_new": (("invoices",), E), "tally.sales_preview": (("invoices",), E), "tally.sales_create": (("invoices",), E), "tally.sales_approve": (("invoices",), E),

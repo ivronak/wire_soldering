@@ -8,7 +8,7 @@ Yeh file **live progress tracker** hai. Har module/step complete hote hi yahan u
 
 ## Current Focus
 
-> **Abhi kahan hain (2026-12-15):** Tally checklist me Step 1-5 poore, 6.1 (report print) bhi, 6.2 (Excel / PDF) bhi, 6.3 (Tax Invoice Tally jaisa) bhi, 6.4 (Email / WhatsApp, Alt+M) bhi, 6.5 (e-Invoice bill par) bhi — Step 6 poora. **Aage: Step 7, 7.1 Gateway asli menu jaisa.** Ye sab local par hai, push / live deploy nahi hua. Live par deploy se pehle: `pip install -r requirements.txt` (segno), `flask db upgrade`, aur discount wale purane bill / credit note jaanchna.
+> **Abhi kahan hain (2026-12-16):** Tally checklist me Step 1-6 poore, aur 7.1 (Gateway asli menu jaisa) bhi. **Aage: 7.2 Upar ki patti (Company, Data, Import, Export, Print).** Ye sab local par hai, push / live deploy nahi hua. Live par deploy se pehle: `pip install -r requirements.txt` (segno), `flask db upgrade`, aur discount wale purane bill / credit note jaanchna.
 
 > **2026-12-11 - Tally Step 1 POORA (party master Tally se)** — local par bana aur test hua (64/64 + browser), commit ho gaya (`a8b90d5`), **live deploy BAAKI**. Migration `a7d2f9c4b1e8` local DB par lag chuki (backup `instance/erp.db.bak_before_party_*`).
 > - Ledger Creation me Sundry Creditors / Debtors (aur sub-group) chunne par party khaane; saath me Vendor / Customer row banti hai. Naya file `app/accounts/party.py`.
@@ -82,6 +82,9 @@ Yeh file **live progress tracker** hai. Har module/step complete hote hi yahan u
 > - (6.4 commit `6441271`.)
 > - **6.5 POORA:** bill par **IRN, Ack No., Ack Date aur QR** (Tally jaisa aur letterhead, dono print par). Bharne ke liye Tally Sales voucher par **Ctrl+I** (ya bill ke print par "e-Invoice details"): portal ka **Signed QR Code text** paste karo, IRN aur Ack date usi se bhar jate hain. Kisi aur bill ka QR (bill number / total / GSTIN alag) reject hota hai. Sirf Invoices **Edit** wale. Nayi library **segno 1.6.6** (user ne haan kaha), migration `b1d7f3a9c5e2` (local par chala diya).
 >   - **Dhyan:** portal se haath se; software se IRN banana nahi bana (client Q6 abhi khula). Asli portal ke QR text se aur phone se scan karke nahi dekha. IRN wale bill ko ERP me cancel karte waqt portal par cancel karne (24 ghante) ki yaad nahi dilata. Credit / Debit note par e-Invoice nahi.
+> - (6.5 commit `a9d6f21`.)
+> - **7.1 POORA:** Gateway ab asli TallyPrime jaisa chhota: Masters (Create, Alter, CHart of Accounts), Transactions (Vouchers, Day BooK), Utilities (BaNking), Reports (Balance Sheet, P&L, Stock Summary), phir Display More Reports, DashbOard, Quit. Baaki sab andar ke menu me (`app/tally/menus.py`, lists `app/tally/routes.py` me); Go To (Alt+G) se pehle jaisa sab milta hai. "Sales Waiting Approval" / "Return Requests" Gateway par tabhi dikhte hain jab kuch atka ho (hamesha Vouchers menu me). Purana "Display" menu ab Chart of Accounts hai; GST Details / Rates / HSN uske aur Create / Alter ke andar "Statutory" me.
+>   - **Nahi bana:** Ratio Analysis (8.5 me), Cash Flow / Funds Flow (8.5), Bharat Connect (hamare kaam ka nahi), Banking me abhi sirf Cash / Bank Book (Cheque Register 7.6 me).
 
 > **2026-12-11 - Asli TallyPrime ki study POORI** (client laptop, doosri Claude session se): notes `tally_study_notes.md`, maang ki list me section 4B. **Agla:** Step 1 = Tally se party ledger (Sundry Creditors / Debtors me create, field kram notes ke section 5 jaisa, bank detail, bill-by-bill, GSTIN / mobile duplicate check, Branch / Divisions group). Code abhi nahi badla.
 

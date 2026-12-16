@@ -13,7 +13,7 @@ from app.auth import registry as R
 from app.auth import service as auth_service
 from app.extensions import db
 from app.models import ChartOfAccountsGroup, Ledger, SalesVoucherType, State, Voucher
-from app.tally.routes import allowed, shell_config, tally_bp
+from app.tally.routes import MASTER_STATUTORY, allowed, menu_items, shell_config, tally_bp
 
 
 def _json_error(message, status=400):
@@ -44,22 +44,23 @@ def _menu(title, items, back):
 
 @tally_bp.route("/tally/create")
 def create_menu():
-    return _menu("Create", [("Ledger", url_for("tally.ledger_new")), ("Group", url_for("tally.group_new")), ("Sales Voucher Type", url_for("tally.sales_type_new"))], url_for("tally.gateway"))
+    items = [("Ledger", url_for("tally.ledger_new")), ("Group", url_for("tally.group_new")), ("Sales Voucher Type", url_for("tally.sales_type_new"))]
+    return _menu("Create", items + [("gap",)] + menu_items(MASTER_STATUTORY), url_for("tally.gateway"))
 
 
 @tally_bp.route("/tally/alter")
 def alter_menu():
-    return _menu("Alter", [("Ledger", url_for("tally.pick_alter", kind="ledger")), ("Group", url_for("tally.pick_alter", kind="group")),
-                           ("Sales Voucher Type", url_for("tally.pick_alter", kind="salestype"))],
-                 url_for("tally.gateway"))
+    items = [("Ledger", url_for("tally.pick_alter", kind="ledger")), ("Group", url_for("tally.pick_alter", kind="group")),
+             ("Sales Voucher Type", url_for("tally.pick_alter", kind="salestype"))]
+    return _menu("Alter", items + [("gap",)] + menu_items(MASTER_STATUTORY), url_for("tally.gateway"))
 
 
 @tally_bp.route("/tally/display")
 def display_menu():
-    books = [("Account Books", url_for("tally.account_books"))] if allowed("tally.account_books") else []
-    return _menu("Display", books + [("Chart of Accounts", url_for("tally.chart")), ("Ledger", url_for("tally.pick_display", kind="ledger")),
-                                     ("Group", url_for("tally.pick_display", kind="group")), ("Voucher Types", url_for("tally.voucher_types"))],
-                 url_for("tally.gateway"))
+    # 7.1: asli Tally ka "Chart of Accounts" = masters ki list. Pehle ye "Display" menu tha
+    items = [("Ledger", url_for("tally.pick_display", kind="ledger")), ("Group", url_for("tally.pick_display", kind="group")),
+             ("Voucher Types", url_for("tally.voucher_types")), ("All Groups and Ledgers", url_for("tally.chart"))]
+    return _menu("Chart of Accounts", items + [("gap",)] + menu_items(MASTER_STATUTORY), url_for("tally.gateway"))
 
 
 # ---------------- Pick list (Select Ledger / Select Group) ----------------
