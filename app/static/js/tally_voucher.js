@@ -65,6 +65,9 @@
     $("#rows").appendChild(tr); rows.push(r);
     var lg = $(".lg", tr), sd = $(".sd", tr), ams = Array.prototype.slice.call(tr.querySelectorAll(".am"));
     function amountEl() { return single ? ams[0] : (r.side === "Dr" ? ams[0] : ams[1]); }
+    // 7.3: jis taraf ki rakam nahi bharni wo khaana Tab / Backspace me na aaye
+    function skipUnused() { if (ams.length === 2) ams.forEach(function (a) { a.tabIndex = a === amountEl() ? 0 : -1; }); }
+    skipUnused();
     function showBal() { $(".cb", tr).innerHTML = r.l ? "Cur Bal: " + r.l.bal : ""; }
     showBal();
     r.pick = function (l) { r.l = l; lg.value = l.label; showBal(); dirty = true; amountEl().focus(); };
@@ -72,7 +75,7 @@
     lg.addEventListener("input", function () { r.l = null; r.refs = []; showBal(); dirty = true; });
     lg.addEventListener("keydown", function (e) {
       // Khaali ledger par Enter (pehli row ke baad) = particulars khatam, narration par
-      if (e.key === "Enter" && !lg.value.trim() && rows.indexOf(r) > 0) { e.preventDefault(); e.stopPropagation(); T.lookupClose(); $("#narr").focus(); }
+      if (e.key === "Enter" && !lg.value.trim() && rows.indexOf(r) > 0 && !T.lookupMoved()) { e.preventDefault(); e.stopPropagation(); T.lookupClose(); $("#narr").focus(); }
     });
     ams.forEach(function (am) {
       am.addEventListener("input", function () {
@@ -100,7 +103,7 @@
       sd.addEventListener("keydown", function (e) {
         var k = e.key.toLowerCase();
         if (k === "d" || k === "b" || k === "c" || k === "t") {         // B / D = By (Debit), T / C = To (Credit)
-          e.preventDefault(); r.side = (k === "d" || k === "b") ? "Dr" : "Cr"; sd.value = sideText(r.side);ams.forEach(function (a) { a.value = ""; }); r.amt = ""; dirty = true; totals();
+          e.preventDefault(); r.side = (k === "d" || k === "b") ? "Dr" : "Cr"; sd.value = sideText(r.side);ams.forEach(function (a) { a.value = ""; }); r.amt = ""; dirty = true; skipUnused(); totals();
         } else if (k === "enter") { e.preventDefault(); e.stopPropagation(); lg.focus(); }
       });
     }
@@ -385,6 +388,17 @@
     T.toast(e.data.message);
   });
   if (V.urls.newLedger) T.keys["alt+c"] = openNewLedger;
+  // 7.3 Alt+R: pehli particulars ledger (na ho to Account) ke pichhle voucher ka narration wapas
+  T.keys["alt+r"] = function () {
+    var line = rows.filter(function (r) { return r.l; })[0], l = line ? line.l : account;
+    if (!l) { T.message("Recall narration", "Choose a ledger first, then press Alt+R."); return; }
+    fetch(V.urls.narration + "?ledger=" + l.id + (V.alter ? "&voucher=" + V.alter : ""))
+      .then(function (x) { return x.json(); })
+      .then(function (res) {
+        if (!res.narration) { T.toast("No earlier narration for " + l.label + "."); return; }
+        $("#narr").value = res.narration; dirty = true; $("#narr").focus();
+      }).catch(function () { T.message("Error", "Could not load the earlier narration."); });
+  };
   if (V.urls["delete"]) T.keys["alt+d"] = function () { T.accept("Delete ?", function () { post(V.urls["delete"], new URLSearchParams()); }); };
   if (V.urls.toggle) T.keys["ctrl+h"] = function () { if (dirty) T.accept("Change mode? Entered data will be lost.", function () { location.href = V.urls.toggle; }); else location.href = V.urls.toggle; };
   var sdt = $("#side-date"); if (sdt) sdt.addEventListener("click", function (e) { e.preventDefault(); $("#v-date").focus(); $("#v-date").select(); });

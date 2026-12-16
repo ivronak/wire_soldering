@@ -61,7 +61,7 @@ Nishan: ✅ hai · 🟡 adhura · ❌ nahi hai. "Hai" code padh kar likha hai, K
 | B1 | Contra, Payment, Receipt, Journal, Sales, Purchase, Credit / Debit note | ✅ | F4 - F9, Alt+F5, Alt+F6 |
 | B2 | Bill ke against payment (set-off), aadha payment, bill-wise baaki report | 🟡 | Receipt / Payment me bill ke saamne lagta hai aur Receivables / Payables report hai. Tally jaisa New Ref / Advance / On Account aur uska format milana baaki |
 | B3 | GST (CGST / SGST / IGST) apne aap | ✅ | Sales / Purchase voucher me apne aap |
-| B4 | Duplicate voucher, Delete voucher | ❌ | Alter aur Cancel hai |
+| B4 | Duplicate voucher, Delete voucher | ✅ | Alt+2 aur Alt+D (Payment / Receipt / Journal / Contra). Sales / Purchase bill cancel hota hai |
 | B5 | Stock Journal (10 kg me 9 kg maal, 1 kg waste ki entry) | 🟡 | Wastage ERP ke Production / Scrap me hai, Tally view me nahi dikhta |
 | B6 | Payment screen se seedha NEFT | ❌ | Bank ke saath jodna padta hai. Aasaan raasta: bank me upload karne wali file |
 
@@ -96,8 +96,8 @@ Ketanbhai ne saaf kaha: har mahine **sirf GSTR-1 aur GSTR-3B** bharte hain [65:0
 | # | Maang | Haal | Abhi kya hai / kya karna hai |
 |---|---|---|---|
 | E1 | Gateway of Tally | 🟡 | 16 Dec: asli Tally ke notes jaisa menu (7.1). Ratio Analysis 8.5 me banega |
-| E2 | Saari shortcut keys | 🟡 | Kuch hain (F2, F4-F9, Ctrl+A, Esc, Alt+G). Meeting me kuch kaam nahi ki [12:18, 15:04] |
-| E3 | Esc se peeche | 🟡 | Hai, par meeting me atka. Browser me test karna hai |
+| E2 | Saari shortcut keys | 🟡 | 16 Dec (7.3): notes wali list me se jinke peeche feature hai wo sab; Ctrl+F1 = poori list. Baaki: column keys, Ctrl+J / Ctrl+L, Ctrl+T (browser), Ctrl+Alt+B. Client ke laptop par jaanchna |
+| E3 | Esc se peeche | 🟡 | 16 Dec: Gateway par "Quit ?", Tally se khule ERP page (PO, GRN, Dispatch) se Esc wapas. Client ke laptop par jaanchna |
 | E4 | Ek saath kai tab | ✅ | Web hai |
 | E5 | Accountant ko PO, Quotation, vendor, stock **Tally view me** (sirf dekhna) | 🟡 | Menu se ERP ke purane page khulte hain, Tally format me nahi |
 

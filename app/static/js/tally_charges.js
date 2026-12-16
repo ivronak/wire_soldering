@@ -16,7 +16,7 @@
       T.bindLookup(cn, "List of Charges", function () { return o.list.map(function (m) { return { id: m.id, label: m.label, data: m }; }); }, function (it) { c.charge = it.data; cn.value = it.data.label; ce.focus(); o.onChange(); });
       cn.addEventListener("input", function () { c.charge = null; });
       cn.addEventListener("keydown", function (e) {
-        if (e.key === "Enter" && !cn.value.trim()) { e.preventDefault(); e.stopPropagation(); T.lookupClose(); o.onDone(); }
+        if (e.key === "Enter" && !cn.value.trim() && !T.lookupMoved()) { e.preventDefault(); e.stopPropagation(); T.lookupClose(); o.onDone(); }
       });
       ce.addEventListener("keydown", function (e) {
         var k = e.key.toLowerCase();

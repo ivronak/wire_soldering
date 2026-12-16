@@ -27,7 +27,7 @@
 {% endblock %}
 
 {% block bar %}
-  <span><b>Q</b>: Quit</span><span><b>Alt+G</b>: Go To</span><span class="t-year" style="cursor:pointer"><b>Alt+F2</b>: Change Year</span><span><b>Enter</b>: Select</span><span><b>F4-F9</b>: Vouchers</span>
+  <span><b>Q</b>: Quit</span><span><b>Alt+G</b>: Go To</span><span class="t-year" style="cursor:pointer"><b>Alt+F2</b>: Change Year</span><span><b>Enter</b>: Select</span><span><b>F4-F10</b>: Vouchers</span><span><b>Ctrl+F1</b>: All keys</span>
 {% endblock %}
 
 {% block side %}
@@ -56,6 +56,9 @@
   {% if can_do('tally.r_stockjournal', 'GET') %}
     <a href="{{ url_for('tally.r_stockjournal') }}"><b>Alt+F7</b>: Stock Journal</a>
   {% endif %}
+  {% if can_do('tally.voucher_menu', 'GET') %}
+    <a href="{{ url_for('tally.voucher_menu') }}"><b>F10</b>: All Vouchers</a>
+  {% endif %}
   <div class="gap"></div>
   <a href="{{ url_for('dashboard.dashboard_page') }}"><b>Q</b>: Quit</a>
 {% endblock %}
@@ -65,6 +68,8 @@
   // Gateway: Up / Down / Enter, pehla akshar dabane se item par. Q = ERP par wapas.
   Tally.rows(".menu a", { hotkeys: true });
   Tally.keys["alt+f2"] = Tally.changePeriod;
+  // 7.3: Gateway se peeche koi screen nahi, isliye Esc TallyPrime jaisa "Quit ?" poochta hai
+  Tally.keys["escape"] = function () { Tally.accept("Quit to ERP ?", function () { location.href = {{ url_for('dashboard.dashboard_page')|tojson }}; }); };
   document.querySelectorAll(".t-year").forEach(function (el) { el.addEventListener("click", Tally.changePeriod); });
   document.addEventListener("keydown", function (e) {
     if (e.key.toLowerCase() === "q" && !e.ctrlKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test((e.target || {}).tagName || "")) {

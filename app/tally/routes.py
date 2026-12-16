@@ -61,6 +61,15 @@ VOUCHER_SCREENS = [
     ("Return Requests", "tally.returns_list", {}),
 ]
 
+# 7.3: order aur delivery / receipt note (client ki key list me Ctrl+F8/F9, Alt+F8/F9). Ye ERP ke page kholte hain; ORDER_KEYS isi kram me
+ORDER_SCREENS = [
+    ("Sales Order (Ctrl+F8)", "quotations.quotations_new", {}),
+    ("Purchase Order (Ctrl+F9)", "purchase_orders.purchase_orders_list", {}),
+    ("Delivery Note (Alt+F8)", "dispatch.dispatch_list", {}),
+    ("Receipt Note (Alt+F9)", "grns.grns_list", {}),
+]
+ORDER_KEYS = ["CF8", "CF9", "AF8", "AF9"]
+
 MORE_REPORTS = [
     ("Trial Balance", "tally.r_trial_balance", {}),
     ("Day Book", "tally.r_daybook", {}),
@@ -122,6 +131,7 @@ HOTKEYS = {"Chart of Accounts": "h", "Day Book": "k", "Sales Waiting Approval": 
            "Purchase Voucher (F9)": "u", "Credit Note (Alt+F6)": "n", "Debit Note (Alt+F5)": "d", "Stock Journal (Alt+F7)": "t",
            "Statutory Reports": "o", "Purchase Register": "u", "Debit Note Register": "d", "Credit Note Register": "n",
            "Quotations (Sales Orders)": "o", "Dispatch (Delivery Notes)": "d",
+           "Sales Order (Ctrl+F8)": "o", "Purchase Order (Ctrl+F9)": "h", "Delivery Note (Alt+F8)": "l", "Receipt Note (Alt+F9)": "i",
            "GSTR-1": "1", "GSTR-3B": "3", "GSTR-2B Reconciliation": "2", "GST Annual Computation": "a"}
 
 # Tally ke F-keys: F4 Contra, F5 Payment, F6 Receipt, F7 Journal. F8 / F9 = Sales / Purchase voucher (shell_config me)
@@ -207,7 +217,7 @@ def current_period(today):
 def shell_config(back=None):
     """Har Tally page ke liye JS config: Go To list + F-key links + Esc ka back URL (None = Gateway)."""
     # Go To = saare menu (andar wale bhi) + EXTRA_GOTO; ek hi page do baar na aaye
-    everything = MENU + VOUCHER_SCREENS + MORE_REPORTS + REGISTERS + STATEMENTS + INVENTORY_BOOKS + STATUTORY_REPORTS + BANKING + MASTER_STATUTORY
+    everything = MENU + VOUCHER_SCREENS + MORE_REPORTS + REGISTERS + STATEMENTS + INVENTORY_BOOKS + STATUTORY_REPORTS + BANKING + MASTER_STATUTORY + ORDER_SCREENS
     goto, seen = [], set()
     for label, endpoint, kwargs in [m for m in everything if len(m) == 3 and m[1] != "dashboard.dashboard_page"] + EXTRA_GOTO:
         if allowed(endpoint):
@@ -230,6 +240,12 @@ def shell_config(back=None):
         keys["AF6"] = url_for("tally.credit_new")
     if allowed("tally.r_stockjournal"):     # Alt+F7 = Stock Journal (TallyPrime jaisa)
         keys["AF7"] = url_for("tally.r_stockjournal")
+    # 7.3: F10 = saare voucher type, aur order / note ke keys
+    if allowed("tally.voucher_menu"):
+        keys["F10"] = url_for("tally.voucher_menu")
+    for name, (_, endpoint, kwargs) in zip(ORDER_KEYS, ORDER_SCREENS):
+        if allowed(endpoint):
+            keys[name] = url_for(endpoint, **kwargs)
     today = today_ist()
     first, last = saved_period() or fy_bounds(current_fy(today))
     period = {"from": first.isoformat(), "to": last.isoformat(), "today": today.isoformat(), "url": url_for("tally.set_period")}

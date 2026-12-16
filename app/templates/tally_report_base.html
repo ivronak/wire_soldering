@@ -12,7 +12,7 @@
 {% endblock %}
 
 {% block bar %}
-  <span><b>Esc</b>: Back</span><span><b>Enter</b>: Drill down</span><span><b>F2</b>: Period</span><span class="t-year" style="cursor:pointer"><b>Alt+F2</b>: Change Year</span><span><b>Alt+G</b>: Go To</span>{% block extra_bar %}{% endblock %}
+  <span><b>Esc</b>: Back</span><span><b>Enter</b>: Drill down</span><span><b>F2</b>: Period</span><span class="t-year" style="cursor:pointer"><b>Alt+F2</b>: Change Year</span><span><b>Alt+G</b>: Go To</span><span><b>Ctrl+F1</b>: All keys</span>{% block extra_bar %}{% endblock %}
 {% endblock %}
 
 {% block page_js %}
@@ -29,6 +29,7 @@
     }, CTX.single);
   };
   Tally.rows("tr.row");
+  Tally.reportLines();      // 7.3: Space / Ctrl+R / Alt+U / Ctrl+F
   // 6.1: Alt+P = browser ka print (wahi preview aur "Save as PDF"). Kya chhapega, ye tally.css ka @media print tay karta hai
   Tally.keys["alt+p"] = function () { window.print(); };
   // 6.2: Alt+E = Excel file ya PDF. Excel: yahi page ?export=xlsx ke saath (tally/export.py). PDF: print window me "Save as PDF"

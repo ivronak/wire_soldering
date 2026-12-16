@@ -8,7 +8,7 @@ Yeh file **live progress tracker** hai. Har module/step complete hote hi yahan u
 
 ## Current Focus
 
-> **Abhi kahan hain (2026-12-16):** Tally checklist me Step 1-6 poore, aur 7.1 (Gateway asli menu jaisa), 7.2 (upar ki patti) bhi. **Aage: 7.3 Saari shortcut keys (client ke mouse pad ki list).** Ye sab local par hai, push / live deploy nahi hua. Live par deploy se pehle: `pip install -r requirements.txt` (segno), `flask db upgrade`, aur discount wale purane bill / credit note jaanchna.
+> **Abhi kahan hain (2026-12-16):** Tally checklist me Step 1-6 poore, aur 7.1 (Gateway asli menu jaisa), 7.2 (upar ki patti), 7.3 (shortcut keys) bhi. **Aage: 7.4 Go To (Alt+G) kahin se bhi kisi bhi screen par.** Ye sab local par hai, push / live deploy nahi hua. Live par deploy se pehle: `pip install -r requirements.txt` (segno), `flask db upgrade`, aur discount wale purane bill / credit note jaanchna.
 
 > **2026-12-11 - Tally Step 1 POORA (party master Tally se)** — local par bana aur test hua (64/64 + browser), commit ho gaya (`a8b90d5`), **live deploy BAAKI**. Migration `a7d2f9c4b1e8` local DB par lag chuki (backup `instance/erp.db.bak_before_party_*`).
 > - Ledger Creation me Sundry Creditors / Debtors (aur sub-group) chunne par party khaane; saath me Vendor / Customer row banti hai. Naya file `app/accounts/party.py`.
@@ -89,6 +89,12 @@ Yeh file **live progress tracker** hai. Har module/step complete hote hi yahan u
 > - **7.2 POORA:** har Tally screen par upar **K: Company, Y: Data, G: Go To, O: Import, E: Export, M: Share, P: Print** (Alt + underline wala akshar, ya click). Jo us screen par nahi chalta wo dhundhla. Company = GST Details, Current Period (Gateway / reports par), Users, Roles, Change Password. Data = Audit Log (sirf Developer). Import = GSTR-2B (GSTR-2B screen par Alt+O seedha file maangta hai). Menu ki lines `TOP_MENUS` (`app/tally/routes.py`) me.
 >   - **Keys badli:** Ledger / Group dekhte waqt Alter = **Ctrl+Enter** (pehle Alt+E, ab wo Export hai). GSTR-1 / 3B par "Mark as Filed" = **Alt+F** (pehle Alt+M; wahan Alt+M dabane par Share nahi khulta tha).
 >   - **Nahi bana:** Data me Backup / Restore (ERP me backup ka button nahi; live backup sirf deploy ke waqt banta hai), Exchange (Z), Help (F1), Alt+F search.
+> - (7.2 commit `29300e5`.)
+> - **7.3 POORA:** **Ctrl+F1** = saari keys ki list. Nayi: **F10** (saare voucher type), **Ctrl+F8 / F9** (Quotation / Purchase Order), **Alt+F8 / F9** (Delivery / Receipt Note), **Backspace** (khaali khaane se pichhle khaane), report me **Space** (chuno), **Ctrl+R / Alt+U** (line chhupao / wapas), **Ctrl+F** (filter), Day Book me **Alt+I** (us date par voucher), voucher me **Alt+R** (pichhla narration). Gateway par Esc = "Quit to ERP ?". Tally se khule ERP page par Esc wapas Tally.
+>   - **Purani galti theek:** voucher / bill ki doosri line par list se arrow se chunkar Enter dabane par naam lene ke bajay Narration par kood jaata tha.
+>   - **Dhyan:** chhupi / filter hui lines se totals aur Excel nahi badalte (screen par likha aata hai). Balance Sheet / P&L par ye line keys nahi.
+>   - **Nahi bana:** report me column jodna / hatana (Alt+A, Alt+C, Alt+D, Alt+N), Ctrl+J, Ctrl+L, Ctrl+T (browser naya tab kholta hai, aur post-dated entry hi nahi hai), Ctrl+Alt+B. Sales / Purchase screen ke andar Alt+C (naya master) pehle jaisa sirf accounting voucher me.
+>   - **Client ke laptop par jaanchna baaki** (kai laptop par F-keys ke liye Fn dabana padta hai).
 
 > **2026-12-11 - Asli TallyPrime ki study POORI** (client laptop, doosri Claude session se): notes `tally_study_notes.md`, maang ki list me section 4B. **Agla:** Step 1 = Tally se party ledger (Sundry Creditors / Debtors me create, field kram notes ke section 5 jaisa, bank detail, bill-by-bill, GSTIN / mobile duplicate check, Branch / Divisions group). Code abhi nahi badla.
 

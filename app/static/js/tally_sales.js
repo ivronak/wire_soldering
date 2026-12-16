@@ -186,7 +186,7 @@
     T.bindLookup(cn, "List of Charges", function () { return S.charges.map(function (m) { return { id: m.id, label: m.label, data: m }; }); }, function (it) { c.charge = it.data; cn.value = it.data.label; dirty = true; ce.focus(); schedule(); });
     cn.addEventListener("input", function () { c.charge = null; });
     cn.addEventListener("keydown", function (e) {
-      if (e.key === "Enter" && !cn.value.trim()) { e.preventDefault(); e.stopPropagation(); T.lookupClose(); $("#s-narr").focus(); }
+      if (e.key === "Enter" && !cn.value.trim() && !T.lookupMoved()) { e.preventDefault(); e.stopPropagation(); T.lookupClose(); $("#s-narr").focus(); }
     });
     ce.addEventListener("keydown", function (e) {
       var k = e.key.toLowerCase();

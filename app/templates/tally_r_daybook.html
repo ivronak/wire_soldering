@@ -6,7 +6,7 @@
   <tbody>
   {% for r in rows %}
     {% set v = r.voucher %}
-    <tr class="{{ 'row' if vurl(v) else '' }}" {% if vurl(v) %}data-href="{{ vurl(v) }}"{% endif %}{% if v.source_type == 'manual' and not v.reverses_voucher_id and can_do('tally.voucher_new', 'GET') %} data-copy="{{ url_for('tally.voucher_new', vslug=v.voucher_type|lower, copy=v.id) }}"{% endif %}{% if v.source_type == 'manual' and can_do('tally.voucher_delete') %} data-delete="{{ url_for('tally.voucher_delete', voucher_id=v.id) }}" data-no="{{ v.voucher_no }}"{% endif %} style="{{ 'font-style:italic;opacity:.7' if v.status == 'Reversed' else '' }}">
+    <tr class="{{ 'row' if vurl(v) else '' }}" data-date="{{ v.voucher_date.isoformat() }}" {% if vurl(v) %}data-href="{{ vurl(v) }}"{% endif %}{% if v.source_type == 'manual' and not v.reverses_voucher_id and can_do('tally.voucher_new', 'GET') %} data-copy="{{ url_for('tally.voucher_new', vslug=v.voucher_type|lower, copy=v.id) }}"{% endif %}{% if v.source_type == 'manual' and can_do('tally.voucher_delete') %} data-delete="{{ url_for('tally.voucher_delete', voucher_id=v.id) }}" data-no="{{ v.voucher_no }}"{% endif %} style="{{ 'font-style:italic;opacity:.7' if v.status == 'Reversed' else '' }}">
       <td>{{ fmt(v.voucher_date) }}</td><td><b>{{ r.particulars }}</b>{% if r.more %} <span class="rep-sub">...</span>{% endif %}{% if v.status == 'Reversed' %} <span class="rep-sub">(cancelled)</span>{% endif %}</td>
       <td>{{ (sales_types.get(v.source_id) if v.source_type == 'sales_invoice') or v.voucher_type }}</td><td>{{ v.voucher_no }}</td><td class="n">{{ inr(r.dr, true) }}</td><td class="n">{{ inr(r.cr, true) }}</td>
     </tr>
@@ -17,7 +17,7 @@
 </table>
 {% if total > rows|length %}<div class="rep-sub" style="margin-top:6px">Showing the first {{ rows|length }} of {{ total }} vouchers. Narrow the period with F2.</div>{% endif %}
 {% endblock %}
-{% block extra_bar %}<span><b>Alt+T</b>: Voucher type</span>{% if can_do('tally.voucher_new', 'GET') %}<span><b>Alt+2</b>: Duplicate</span>{% endif %}{% if can_do('tally.voucher_delete') %}<span><b>Alt+D</b>: Delete</span>{% endif %}{% endblock %}
+{% block extra_bar %}<span><b>Alt+T</b>: Voucher type</span>{% if can_do('tally.voucher_new', 'GET') %}<span><b>Alt+2</b>: Duplicate</span><span><b>Alt+I</b>: Insert</span>{% endif %}{% if can_do('tally.voucher_delete') %}<span><b>Alt+D</b>: Delete</span>{% endif %}{% endblock %}
 {% block extra_js %}
 <script>
   var TYPES = {{ vtypes|tojson }}, CUR = {{ (vtype or '')|tojson }};
@@ -38,6 +38,14 @@
       });
     });
   };
+  {% if can_do('tally.voucher_new', 'GET') %}
+  // 7.3 Alt+I: chuni hui line wali date par naya voucher (Tally ka Insert Voucher)
+  var NEW = [{% for name in ['Contra', 'Payment', 'Receipt', 'Journal'] %}{ label: {{ name|tojson }}, data: {{ url_for('tally.voucher_new', vslug=name|lower)|tojson }} }, {% endfor %}];
+  Tally.keys["alt+i"] = function () {
+    var row = document.querySelector("tr.row.sel");
+    Tally.openPicker("Insert voucher", NEW, function (it) { location.href = it.data + (row ? "?date=" + row.dataset.date : ""); });
+  };
+  {% endif %}
   Tally.keys["alt+t"] = function () {
     var items = [{ label: "All voucher types", data: "" }].concat(TYPES.map(function (t) { return { label: t, data: t }; }));
     Tally.openPicker("Voucher type", items, function (it) {

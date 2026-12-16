@@ -152,6 +152,23 @@
           syncGroups();
         }
       })();
+    // 7.3: Tally view se khula ERP page (Dispatch, GRN, Purchase Order ...): Esc wapas Tally screen par.
+    // Koi drawer / popup khula ho ya cursor kisi khaane me ho to Esc page ka hi rehta hai. Capture me, drawer band hone se PEHLE dekhte hain.
+    (function () {
+      var from = document.referrer;
+      if (!from || from.indexOf(location.origin + "/tally") !== 0) return;
+      function overlayAt(x) {
+        for (var el = document.elementFromPoint(x, window.innerHeight / 2); el && el !== document.body; el = el.parentElement) {
+          if (getComputedStyle(el).position === "fixed") return true;
+        }
+        return false;
+      }
+      document.addEventListener("keydown", function (e) {
+        if (e.key !== "Escape" || /INPUT|TEXTAREA|SELECT/.test((e.target || {}).tagName || "")) return;
+        if (overlayAt(window.innerWidth / 2) || overlayAt(window.innerWidth - 20)) return;
+        location.href = from;
+      }, true);
+    })();
     var activeLink = document.querySelector(".nav-link.is-active");
     if (activeLink) {
       activeLink.scrollIntoView({ block: "center" });

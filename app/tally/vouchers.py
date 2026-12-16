@@ -17,7 +17,7 @@ from app.auth import service as auth_service
 from app.extensions import db
 from app.models import Ledger, Voucher
 from app.production_orders.scheduler import today_ist
-from app.tally.routes import VOUCHER_SCREENS, allowed, menu_items, shell_config, tally_bp
+from app.tally.routes import ORDER_SCREENS, VOUCHER_SCREENS, allowed, menu_items, shell_config, tally_bp
 
 TYPES = {"contra": "Contra", "payment": "Payment", "receipt": "Receipt", "journal": "Journal"}
 FKEY_OF = {"Contra": "F4", "Payment": "F5", "Receipt": "F6", "Journal": "F7"}
@@ -88,10 +88,15 @@ def _form(vtype, voucher=None, mode=None, copy=None):
         back = url_for("tally.r_daybook")
     else:
         mode = "double" if vtype == "Journal" else (mode if mode in ("single", "double") else "single")
-        data.update({"date": today_ist().isoformat(), "narration": "", "account": None, "lines": []})
+        # 7.3 Alt+I (Day Book): naya voucher chuni hui line ki date par. Galat ya aage ki date = aaj
+        try:
+            on = datetime.strptime(request.args.get("date", ""), "%Y-%m-%d").date()
+        except ValueError:
+            on = today_ist()
+        data.update({"date": min(on, today_ist()).isoformat(), "narration": "", "account": None, "lines": []})
         back = url_for("tally.gateway")
     data["mode"] = mode
-    data["urls"] = {"bills": url_for("tally.voucher_bills"), "save": url_for("tally.voucher_alter_save", voucher_id=voucher.id) if voucher else url_for("tally.voucher_create", vslug=vtype.lower()),
+    data["urls"] = {"bills": url_for("tally.voucher_bills"), "narration": url_for("tally.voucher_narration"), "save": url_for("tally.voucher_alter_save", voucher_id=voucher.id) if voucher else url_for("tally.voucher_create", vslug=vtype.lower()),
                     "cancel": url_for("tally.voucher_cancel", voucher_id=voucher.id) if voucher else None,
                     "duplicate": url_for("tally.voucher_new", vslug=vtype.lower(), copy=voucher.id) if voucher else None,
                     "delete": url_for("tally.voucher_delete", voucher_id=voucher.id) if voucher else None,
@@ -105,10 +110,12 @@ def voucher_menu():
     # 7.1: accounting ke saath Sales / Purchase / Credit / Debit bhi yahin (Invoices wale user ke paas Vouchers ki permission na bhi ho)
     items = [("%s  (%s)" % (name, FKEY_OF[name]), url_for("tally.voucher_new", vslug=slug), name[0])
              for slug, name in TYPES.items() if allowed("tally.voucher_new")]
-    others = menu_items(VOUCHER_SCREENS)
-    if items and others:
-        items.append(("gap",))
-    return render_template("tally_menu.html", title="Vouchers", items=items + others, back=url_for("tally.gateway"), config=shell_config())
+    # 7.3: F10 = saare voucher type, isliye order / delivery / receipt bhi (ye ERP ke page kholte hain)
+    for group in (menu_items(VOUCHER_SCREENS), menu_items(ORDER_SCREENS)):
+        if items and group:
+            items.append(("gap",))
+        items += group
+    return render_template("tally_menu.html", title="Vouchers", items=items, back=url_for("tally.gateway"), config=shell_config())
 
 
 @tally_bp.route("/tally/voucher/<vslug>/new")
@@ -171,6 +178,17 @@ def voucher_bills():
     if ledger is None:
         return _json_error("Ledger not found.", 404)
     return jsonify(success=True, bills=billrefs.open_items(ledger, voucher))
+
+
+@tally_bp.route("/tally/voucher/narration")
+def voucher_narration():
+    # 7.3 Alt+R: is ledger wale pichhle (hath se bane) voucher ka narration. voucher = Alter me khud wala voucher chhodne ke liye
+    ledger_id = request.args.get("ledger", type=int) or 0
+    last = (Voucher.query.filter(Voucher.source_type == MANUAL_SOURCE, Voucher.status == "Posted", Voucher.reverses_voucher_id.is_(None),
+                                 Voucher.narration.isnot(None), Voucher.narration != "", Voucher.id != (request.args.get("voucher", type=int) or 0),
+                                 Voucher.entries.any(ledger_id=ledger_id))
+            .order_by(Voucher.voucher_date.desc(), Voucher.id.desc()).first())
+    return jsonify(success=True, narration=last.narration if last else "")
 
 
 @tally_bp.route("/tally/voucher/<vslug>/new", methods=["POST"])

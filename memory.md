@@ -308,6 +308,11 @@ Yeh file **kyun** wala context store karti hai — jab bhi koi bada decision liy
 
 ## Key Decisions
 
+### Decision: Sirf wahi keys jinke peeche feature hai; report me line chhupana sirf dekhne ke liye (2026-12-16, 7.3)
+- **Kya:** Client ki list (`tally_study_notes.md` section 14) me se column / exception / save view / post-dated wali keys nahi banayi. Ctrl+R / Ctrl+F lines sirf screen par chhupate hain; totals aur Excel poori report ke. Ctrl+F1 par Tally ka 'button help' nahi, saari keys ki list.
+- **Kyun:** Khaali key se accountant atakta; screen ke filter se hisaab ka total badalta to galat report ban sakti.
+- **Dhyan:** Nayi key jodo to `HELP` list (`app/static/js/tally.js`) me bhi likho. Dynamic list wale khaane par 'khaali + Enter = list khatam' likho to `!T.lookupMoved()` zaroor lagao. Space jaisi akshar wali key `T.keys` me mat daalo (khaane me type nahi hoga).
+
 ### Decision: Upar ki patti me sirf chalne wali cheezein; database download nahi (2026-12-16, 7.2)
 - **Kya:** Patti TallyPrime ke kram me. Data menu me abhi sirf Audit Log (Developer). Software se poora database download karne ka button nahi banaya, kyunki usme saara data aur password hash hote hain — user se pooche bina nahi.
 - **Kyun:** Khaali / jhooti line se accountant atakta; backup ka faisla user ka hai.

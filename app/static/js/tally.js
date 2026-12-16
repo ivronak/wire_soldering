@@ -75,15 +75,17 @@
     var it = list[LK.idx], cb = LK.onPick; T.lookupClose(); if (cb) cb(it);
   }
   T.lookupOpen = function (title, items, input, onPick) {
-    LK.items = items; LK.onPick = onPick; LK.input = input; LK.title = title; LK.idx = 0; LK.open = true;
+    LK.items = items; LK.onPick = onPick; LK.input = input; LK.title = title; LK.idx = 0; LK.open = true; LK.moved = false;
     $(".lookup").classList.add("open"); render();
   };
+  // 7.3: list me arrow se koi naam chuna hai? Tab khaali khaane par Enter "list khatam" nahi, wahi naam lena hai
+  T.lookupMoved = function () { return LK.open && LK.moved; };
   T.lookupClose = function () { LK.open = false; var el = $(".lookup"); if (el) el.classList.remove("open"); };
   // lookup khula ho aur focus uske input me ho to Up / Down / Enter / Esc yahan handle hote hain; true = key kha li
   function lookupKey(e) {
     var n = filtered().length;
-    if (e.key === "ArrowDown") { e.preventDefault(); if (n) LK.idx = (LK.idx + 1) % n; render(); return true; }
-    if (e.key === "ArrowUp") { e.preventDefault(); if (n) LK.idx = (LK.idx - 1 + n) % n; render(); return true; }
+    if (e.key === "ArrowDown") { e.preventDefault(); LK.moved = true; if (n) LK.idx = (LK.idx + 1) % n; render(); return true; }
+    if (e.key === "ArrowUp") { e.preventDefault(); LK.moved = true; if (n) LK.idx = (LK.idx - 1 + n) % n; render(); return true; }
     if (e.key === "Enter") { e.preventDefault(); pick(); return true; }
     if (e.key === "Escape") {
       e.preventDefault();
@@ -226,6 +228,103 @@
     paint();
   };
 
+  /* ---------- 7.3: report ki lines: Space = chuno, Ctrl+R = chhupao, Alt+U = wapas, Ctrl+F = filter ----------
+     Lines sirf screen (aur print) par chhupti hain; totals aur Excel poori report ke hi rehte hain */
+  function visibleRow(r) { return !r.classList.contains("t-hide"); }
+  function stepRow(dir) {          // agli dikhne wali line par jao (chhupi hui chhod kar)
+    var R = rowsState, i = R.idx;
+    for (var n = 0; n < R.els.length; n++) {
+      i = (i + dir + R.els.length) % R.els.length;
+      if (visibleRow(R.els[i])) { R.idx = i; R.paint(); return; }
+    }
+  }
+  T.reportLines = function () {
+    var table = $("table.rep");
+    if (!table || table.classList.contains("pl")) return;       // do-tarfa report (Balance Sheet / P&L): ek line me do hisab hote hain
+    var lines = $$("table.rep tbody tr:not(.tot)"), undo = [], note = null;
+    function current() { var r = rowsState && rowsState.els[rowsState.idx]; return r && visibleRow(r) ? r : null; }
+    function repaint() {
+      var gone = lines.filter(function (r) { return !visibleRow(r); }).length;
+      if (!note) { note = document.createElement("div"); note.className = "rep-sub t-linenote"; table.parentNode.insertBefore(note, table); }
+      note.textContent = gone ? gone + " of " + lines.length + " lines hidden. Totals and the Excel export still cover the whole report. Alt+U: show again." : "";
+      if (!rowsState) return;
+      // chuni hui line chhup gayi to selection dikhne wali line par (warna Alt+D chhupi line delete kar deta)
+      if (!current()) { rowsState.els[rowsState.idx].classList.remove("sel"); stepRow(1); }
+    }
+    function hide(rows) {
+      if (!rows.length) return;
+      rows.forEach(function (r) { r.classList.add("t-hide"); r.classList.remove("t-mark"); });
+      undo.push(rows); repaint();
+    }
+    T.keys["ctrl+r"] = function () {
+      var marked = lines.filter(function (r) { return r.classList.contains("t-mark"); });
+      hide(marked.length ? marked : current() ? [current()] : []);
+    };
+    T.keys["alt+u"] = function () {
+      var rows = undo.pop();
+      if (!rows) { T.toast("No hidden lines."); return; }
+      rows.forEach(function (r) { r.classList.remove("t-hide"); });
+      repaint();
+    };
+    T.keys["ctrl+f"] = function () {
+      T.prompt("Filter lines", "Show only the lines that contain", function (text) {
+        var q = text.toLowerCase();
+        hide(lines.filter(function (r) { return visibleRow(r) && r.textContent.toLowerCase().indexOf(q) < 0; }));
+      });
+    };
+    // Space alag se: T.keys me daalte to share box jaise khano me space type hi nahi hota
+    document.addEventListener("keydown", function (e) {
+      if (e.key !== " " || dlg || LK.open || e.ctrlKey || e.altKey || /INPUT|TEXTAREA|SELECT|BUTTON/.test((e.target || {}).tagName || "")) return;
+      var r = current(); if (!r) return;
+      e.preventDefault(); r.classList.toggle("t-mark"); stepRow(1);
+    });
+  };
+
+  /* ---------- 7.3: Ctrl+F1 = shortcut keys ki list ---------- */
+  var HELP = [
+    ["Anywhere", [["Esc", "Previous screen"], ["Enter", "Next field, or open the line"], ["Backspace", "Previous field, when the field is empty. Press again to go further back"],
+      ["Alt+G", "Go To any screen"], ["Alt+K / Alt+Y / Alt+O", "Company / Data / Import menu"], ["Alt+E / Alt+M / Alt+P", "Export / E-mail or WhatsApp / Print"], ["Ctrl+F1", "This list"]]],
+    ["Open a voucher", [["F4 F5 F6 F7", "Contra, Payment, Receipt, Journal"], ["F8 / F9", "Sales / Purchase"], ["Alt+F5 / F6 / F7", "Debit Note / Credit Note / Stock Journal"],
+      ["Ctrl+F8 / Ctrl+F9", "Sales Order (Quotation) / Purchase Order"], ["Alt+F8 / Alt+F9", "Delivery Note / Receipt Note"], ["F10", "All voucher types"]]],
+    ["Inside a voucher", [["Ctrl+A", "Accept"], ["F2", "Date"], ["Alt+C", "New ledger"], ["Alt+R", "Bring back the last narration of the ledger"], ["Ctrl+H", "Change mode"],
+      ["Alt+X", "Cancel voucher"], ["Alt+2", "Duplicate"], ["Alt+D", "Delete"], ["Ctrl+I", "e-Invoice (sales bill)"]]],
+    ["Reports", [["F2 / Alt+F2", "Period of this report / of all reports"], ["Space", "Select a line"], ["Ctrl+R / Alt+U", "Hide lines / show them again"], ["Ctrl+F", "Filter lines"],
+      ["Alt+2 / Alt+D / Alt+I", "Day Book: duplicate / delete / insert voucher"], ["Alt+T", "Day Book: voucher type"], ["Alt+F1", "Balance Sheet: detailed"]]],
+    ["Masters", [["Ctrl+Enter", "Alter the ledger or group on screen"]]]
+  ];
+  T.help = function () {
+    var body = '<table class="rep keys">' + HELP.map(function (part) {
+      return '<tbody><tr><th colspan="2">' + esc(part[0]) + "</th></tr>" +
+        part[1].map(function (row) { return "<tr><td><b>" + esc(row[0]) + "</b></td><td>" + esc(row[1]) + "</td></tr>"; }).join("") + "</tbody>";
+    }).join("") + '</table><div class="yn"><span class="on">OK</span></div>';
+    openDialog("Shortcut Keys", body, [closeDialog]);
+  };
+
+  /* ---------- 7.3: Backspace = pichhla khaana (Tally jaisa) ----------
+     Khaane me kuch likha ho to Backspace mitata hi hai; khaali ho to peeche. Capture me, taaki popup ke khane bhi chalein */
+  var walked = null;      // jis khaane par Backspace se aaye: kuch badle bina dobara Backspace = aur peeche
+  function fieldsIn(scope) {
+    return $$("input, textarea, select", scope).filter(function (el) {
+      if (el.disabled || el.readOnly || el.tabIndex < 0 || /^(hidden|file|checkbox|radio|button|submit)$/.test(el.type)) return false;
+      if (scope === document && el.closest(".dlg-bg")) return false;
+      return el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden";
+    });
+  }
+  document.addEventListener("keydown", function (e) {
+    var el = e.target;
+    if (e.key !== "Backspace") { if (e.key !== "Shift") walked = null; return; }
+    if (e.ctrlKey || e.altKey || e.metaKey || !el || !/^(INPUT|TEXTAREA)$/.test(el.tagName)) return;
+    if (el.value !== "" && el !== walked && !el.classList.contains("sd")) return;      // sd = Dr / Cr (By / To): kabhi khaali nahi hota
+    var list = fieldsIn(el.closest(".dlg-bg") || document), at = list.indexOf(el);
+    if (at < 1) { if (el === walked) e.preventDefault(); return; }
+    e.preventDefault(); e.stopPropagation();
+    var back = list[at - 1];
+    back.focus(); if (back.select) back.select();
+    walked = back;
+  }, true);
+  document.addEventListener("input", function () { walked = null; }, true);
+  document.addEventListener("mousedown", function () { walked = null; }, true);
+
   // Accept / message dialog ke keys (Y / Enter / N / Esc). Jin screens ke text fields Enter ko khud rok lete hain (sales / credit note), woh capture me isse call karte hain
   T.dialogKey = function (e) {
     if (!dlg || (e.target && /^dlg-in/.test(e.target.id || ""))) return false;
@@ -255,6 +354,7 @@
       if (k === "y" || k === "enter" || k === "o") dlg[0](); else if (k === "n" || k === "escape") (dlg[1] || dlg[0])();
       return;
     }
+    if (e.key === "F1" && e.ctrlKey) { e.preventDefault(); T.help(); return; }      // 7.3: saare shortcut ki list
     if (LK.open && e.target === LK.input && lookupKey(e)) return;
     if (e.altKey && (e.key === "g" || e.key === "G")) { e.preventDefault(); if (!cfg.popup) T.openGoTo(); return; }
     // Page ke apne shortcuts: T.keys["ctrl+a"] = fn, T.keys["alt+d"] = fn
@@ -262,10 +362,11 @@
     if (T.keys[combo]) { e.preventDefault(); T.keys[combo](e); return; }
     var top = { "alt+k": "company", "alt+y": "data", "alt+o": "import" }[combo];       // 7.2: patti ke menu
     if (top) { e.preventDefault(); if (!cfg.popup) runTop(top); return; }
-    if (/^F(4|5|6|7|8|9)$/.test(e.key) && !e.ctrlKey && !e.altKey && cfg.keys[e.key]) { e.preventDefault(); location.href = cfg.keys[e.key]; return; }
-    if (e.key === "F6" && e.altKey && !e.ctrlKey && cfg.keys.AF6) { e.preventDefault(); location.href = cfg.keys.AF6; return; }      // Alt+F6 = Credit note (TallyPrime)
-    if (e.key === "F5" && e.altKey && !e.ctrlKey && cfg.keys.AF5) { e.preventDefault(); location.href = cfg.keys.AF5; return; }      // Alt+F5 = Debit note (TallyPrime)
-    if (e.key === "F7" && e.altKey && !e.ctrlKey && cfg.keys.AF7) { e.preventDefault(); location.href = cfg.keys.AF7; return; }      // Alt+F7 = Stock Journal (TallyPrime)
+    // F-keys: F4-F10, Alt+F5..F9 (cfg.keys.AF5 ...), Ctrl+F8 / F9 (CF8 ...). Link sirf unke jinki permission hai
+    if (/^F([4-9]|10)$/.test(e.key) && !e.shiftKey && !(e.ctrlKey && e.altKey)) {
+      var fkey = (e.ctrlKey ? "C" : e.altKey ? "A" : "") + e.key;
+      if (cfg.keys[fkey]) { e.preventDefault(); location.href = cfg.keys[fkey]; return; }
+    }
     if (e.key === "Escape") {
       e.preventDefault();
       if (typing && document.activeElement && document.activeElement.blur && !LK.open) { /* Tally: Esc = peeche */ }
@@ -274,9 +375,9 @@
     }
     if (rowsState && !typing && !e.ctrlKey && !e.altKey) {
       var R = rowsState;
-      if (e.key === "ArrowDown") { e.preventDefault(); R.idx = (R.idx + 1) % R.els.length; R.paint(); }
-      else if (e.key === "ArrowUp") { e.preventDefault(); R.idx = (R.idx - 1 + R.els.length) % R.els.length; R.paint(); }
-      else if (e.key === "Enter") { e.preventDefault(); R.go(R.els[R.idx], e); }
+      if (e.key === "ArrowDown") { e.preventDefault(); stepRow(1); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); stepRow(-1); }
+      else if (e.key === "Enter") { e.preventDefault(); if (visibleRow(R.els[R.idx])) R.go(R.els[R.idx], e); }
       else if (R.hotkeys && e.key.length === 1) {      // Gateway: pehla akshar dabao = us item par (ek hi ho to khul jaye)
         var ch = e.key.toLowerCase(), hit = R.els.filter(function (a) { return (a.getAttribute("data-key") || "").toLowerCase() === ch; });
         if (hit.length) {           // ek hi ho to khul jaye; kai hon to har dabane par agle par (cycle), Enter se kholo
