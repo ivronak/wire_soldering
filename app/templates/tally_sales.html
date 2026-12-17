@@ -4,6 +4,15 @@
 {% block win_title %}Accounting Voucher Creation{% endblock %}
 {% block win_close %}{{ config.back }}{% endblock %}
 
+{# 7.5: voucher ka apna rang (Journal / Payment jaisa): badge gehra, screen halki; Sales ka teal #}
+{% block page_css %}
+<style>
+  .tally .t-content { background: #E8F5F5; }
+  .tally .v-type { background: #0F6B6B; }
+  .tally .v-foot textarea { background: #fff; }
+</style>
+{% endblock %}
+
 {% block body %}
 <div class="v-head">
   <div><span class="v-type">{{ type_name }}</span><span class="v-no" id="s-no"></span></div>

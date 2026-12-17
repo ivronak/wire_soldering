@@ -308,6 +308,11 @@ Yeh file **kyun** wala context store karti hai — jab bhi koi bada decision liy
 
 ## Key Decisions
 
+### Decision: 7.5 Rang = Nrupex brand rang rahenge, voucher type ke rang sab voucher par (2026-12-17)
+- **Kya:** Checklist ke 7.5 "Rang aur dikhne ka tareeka" par user ne poocha-jaane par chuna: Nrupex ke rang hi rahein (9 Dec ka faisla), sirf adhoora look poora ho. Isliye Sales / Purchase / Credit Note / Debit Note screen par bhi voucher type ka apna rang (badge + halki screen), Contra / Payment / Receipt / Journal jaisa.
+- **Kyun:** Galat voucher type me entry na ho. Asli Tally ke peela / hara rang ya Settings me rang chunna **nahi** banaya (user ne chuna nahi).
+- **Dhyan:** Naya voucher screen banao to `page_css` me apna alag badge + screen rang do.
+
 ### Decision: Bhari hui entry par Go To screen ko upar parat (iframe) me kholta hai (2026-12-16, 7.4)
 - **Kya:** Entry screen `Tally.dirty` function deti hai; `Tally.visit(url)` (`app/static/js/tally.js`) bhara hua data ho to Tally screen iframe me upar kholta hai, ERP page ho to pehle poochta hai. Parat me Gateway par pahunchna = parat band.
 - **Kyun:** TallyPrime me Go To se report dekhkar usi entry par laut aate hain; page badalne se entry chali jaati thi.

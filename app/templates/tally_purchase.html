@@ -4,6 +4,15 @@
 {% block win_title %}Accounting Voucher Creation{% endblock %}
 {% block win_close %}{{ config.back }}{% endblock %}
 
+{# 7.5: voucher ka apna rang: Purchase ka slate neela #}
+{% block page_css %}
+<style>
+  .tally .t-content { background: #EBF0F8; }
+  .tally .v-type { background: #2F4F7F; }
+  .tally .v-foot textarea { background: #fff; }
+</style>
+{% endblock %}
+
 {% block body %}
 <div class="v-head">
   <div><span class="v-type">Purchase</span></div>
