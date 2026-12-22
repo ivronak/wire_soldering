@@ -308,6 +308,11 @@ Yeh file **kyun** wala context store karti hai — jab bhi koi bada decision liy
 
 ## Key Decisions
 
+### Decision: Branch ka hisaab = Tally jaisa ledger + Group Summary jaisi report, nayi table nahi (2026-12-22, 8.4)
+- **Kya:** Branch = "Branch / Divisions" group ka ledger. `/tally/r/branches` ek report hai jo `TR.group_summary` ko Given / Returned / Balance ke naam se dikhati hai. Bhejna = Payment (Dr), wapas = Receipt (Cr).
+- **Kyun:** Client ki maang (G7) ek line ki thi aur Tally me ye aise hi hota hai (Tally ka Branch / Divisions group). Isse paisa ledger me hi rehta hai, Trial Balance / Balance Sheet / XML export apne aap sahi rehte hain.
+- **Dhyan:** Ye ERP ke `Branch` master se juda nahi hai. Agar client wahi Branch master chahe to ledger ko usse jodna padega.
+
 ### Decision: Entry verify = sirf nishaan, Vouchers Edit wala kar sakta hai, Alter par nishaan hat jaata hai (2026-12-22, 8.3)
 - **Kya:** `vouchers.verified_at` + `verified_by_id`. User ne 2 sawalon par chuna: (1) sirf nishaan + filter, reports / Alter par rok nahi; (2) verify wahi kare jiske paas Vouchers ka Edit hai (maker-checker alag nahi). Ek chhota fark: voucher Alter hote hi nishaan hat jaata hai.
 - **Kyun:** Client chahta hai ki accountant entries check karke "verify" mark kare (G6). Maker-checker ka rule client ne nahi maanga, isliye naya haq nahi banaya. Alter par nishaan na hatta to badli hui entry galat "checked" dikhti.

@@ -103,6 +103,8 @@ STATEMENTS = [
     ("h", "Outstandings"),
     ("Receivables", "tally.r_receivables", {}),
     ("Payables", "tally.r_payables", {}),
+    ("h", "Branches"),
+    ("Branch Accounts", "tally.r_branches", {}),            # 8.4
 ]
 
 INVENTORY_BOOKS = [

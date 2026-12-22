@@ -1,0 +1,22 @@
+﻿{% extends "tally_report_base.html" %}
+{# 8.4: Branch Accounts — har branch ko kitna diya, kitna wapas aaya, kitna baaki. Branch = "Branch / Divisions" group ka ledger. #}
+{% block report %}
+<table class="rep">
+  <thead><tr><th>Branch</th><th class="n" style="width:150px">Opening Balance</th><th class="n" style="width:140px">Given (Dr)</th><th class="n" style="width:140px">Returned (Cr)</th><th class="n" style="width:150px">Balance</th><th style="width:170px">Position</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    {% if r.kind == 'group' %}
+      <tr class="row grp" data-href="{{ url_for('tally.r_group', group_id=r.obj.id, **qs) }}"><td>{{ r.obj.name }}</td>
+    {% else %}
+      <tr class="row" data-href="{{ url_for('tally.r_ledger', ledger_id=r.obj.id, **qs) }}"><td>{{ r.obj.name }}{% if not r.obj.is_active %} <span class="rep-sub">(inactive)</span>{% endif %}</td>
+    {% endif %}
+      <td class="n">{{ dr_cr(r.open) if r.open else '' }}</td><td class="n">{{ inr(r.dr, true) }}</td><td class="n">{{ inr(r.cr, true) }}</td><td class="n">{{ dr_cr(r.close) if r.close else '0.00' }}</td>
+      <td>{{ 'To receive from branch' if r.close > 0 else ('To pay to branch' if r.close < 0 else 'Settled') }}</td></tr>
+  {% else %}
+    <tr><td colspan="6" class="rep-sub" style="padding:14px 6px">No branch yet. Create a ledger under the group "Branch / Divisions" for each branch.</td></tr>
+  {% endfor %}
+  {% if rows %}<tr class="tot"><td>Grand Total</td><td class="n">{{ dr_cr(total.open) if total.open else '' }}</td><td class="n">{{ inr(total.dr) }}</td><td class="n">{{ inr(total.cr) }}</td><td class="n">{{ dr_cr(total.close) if total.close else '0.00' }}</td><td></td></tr>{% endif %}
+  </tbody>
+</table>
+<div class="rep-sub" style="margin-top:8px">Money sent to a branch is entered as a Payment (or Journal) to its ledger. Money that comes back is a Receipt. Press Enter on a branch to see every entry.</div>
+{% endblock %}

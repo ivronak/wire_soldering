@@ -65,6 +65,21 @@ def r_trial_balance():
     return render_template("tally_r_tb.html", rows=rows, total_dr=total_dr, total_cr=total_cr, **_ctx("Trial Balance", start, date_to, today, single=True))
 
 
+# 8.4: Branch Accounts. Tally jaisa: branch = "Branch / Divisions" group ka ledger. Branch ko bheja paisa = Payment (Dr), wapas aaya = Receipt (Cr),
+# baaki = ledger ka balance. Ye wahi Group Summary hai, bas branch ke naam se: Given / Returned / Balance. Koi nayi table nahi.
+@tally_bp.route("/tally/r/branches")
+def r_branches():
+    today, date_from, date_to = _period()
+    group = ChartOfAccountsGroup.query.filter_by(name="Branch / Divisions", is_deleted=False).first()
+    rows, total = TR.group_summary(group, date_from, date_to) if group is not None else ([], {"open": 0, "dr": 0, "cr": 0, "close": 0})
+    if group is not None:       # jis branch me is period me kuch nahi hua wo bhi list me rahe (balance 0), warna "branch hai hi nahi" lagta hai
+        shown = {r["obj"].id for r in rows if r["kind"] == "ledger"}
+        for ledger in Ledger.query.filter_by(group_id=group.id, is_active=True).order_by(Ledger.name).all():
+            if ledger.id not in shown:
+                rows.append({"kind": "ledger", "obj": ledger, "open": 0, "dr": 0, "cr": 0, "close": 0})
+    return render_template("tally_r_branches.html", group=group, rows=rows, total=total, **_ctx("Branch Accounts", date_from, date_to, today))
+
+
 @tally_bp.route("/tally/r/group/<int:group_id>")
 def r_group(group_id):
     today, date_from, date_to = _period()

@@ -114,7 +114,7 @@ OVERRIDES = {
     "tally.voucher_menu": (("vouchers", "invoices", "purchase_invoices", "sales_returns", "purchase_returns"), E),
     # 7.1: Gateway ke andar wale menu - sirf links dikhate hain, jis page ki permission ho wahi line aati hai
     "tally.more_reports": (("accounts_reports", "receivables", "payables", "quotations", "purchase_orders", "production_output", "dispatch"), None),
-    "tally.statements": (("receivables", "payables"), None),
+    "tally.statements": (("receivables", "payables", "accounts_reports"), None),
     "tally.inventory_books": (("production_output", "accounts_reports", "quotations", "purchase_orders", "dispatch"), None),
     "tally.statutory_reports": (("accounts_reports",), None), "tally.banking": (("accounts_reports",), None),
     "tally.voucher_new": (("vouchers",), E), "tally.voucher_alter": (("vouchers",), E),
@@ -130,6 +130,7 @@ OVERRIDES = {
     "tally.credit_new": (("sales_returns",), E), "tally.credit_preview": (("sales_returns",), E), "tally.credit_create": (("sales_returns",), E), "tally.credit_cancel": (("sales_returns",), E), "tally.voucher_alter_save": (("vouchers",), E), "tally.voucher_cancel": (("vouchers",), E), "tally.voucher_delete": (("vouchers",), E),
     # Tally reports (T5): Accounts reports View
     "tally.r_stockjournal": (("production_output", "accounts_reports"), None), "tally.r_stockjournal_view": (("production_output", "accounts_reports"), None),
+    "tally.r_branches": (("accounts_reports",), None),         # 8.4
     "tally.r_daybook": (("accounts_reports",), None),"tally.r_trial_balance": (("accounts_reports",), None), "tally.r_group": (("accounts_reports",), None),
     "tally.r_ledger": (("accounts_reports",), None), "tally.r_ledger_pick": (("accounts_reports",), None), "tally.r_cashbook": (("accounts_reports",), None), "tally.r_cheques": (("accounts_reports",), None),
     # 8.2: CA ko Tally file (sirf padhna) = Accounts reports View
