@@ -8,6 +8,8 @@ Yeh file **live progress tracker** hai. Har module/step complete hote hi yahan u
 
 ## Current Focus
 
+> **2026-12-22 - Accountant role permissions (Hardik ne kaha):** local DB me Accountant ko Vendors = Edit, Customers = Edit, Quotations = View mili (pehle Tally se party banane par 403 aata tha). Ye database ka badlav hai, git me nahi; **live par Administration > Roles > Accountant me khud karna hai.** Local backup `instance/erp.db.bak_before_accountant_perms`.
+>
 > **Flashback (2026-12-22, Hardik ke liye):** Hardik ne shuru me laptop access, diff check, md files aur 52-point Tally checklist banwayi. Uske baad Step 1 se 8 ka zyada kaam Jeel ke prompts se hua. 11-14 Dec: party master Tally se (Step 1), voucher ke Tally jaise flow (Step 2), GST sab (GSTR-1 / 3B / 2B, HSN, rates) aur Stock (Step 3-4). 14-15 Dec: reports aur balance (Step 5), print / Excel / e-mail / WhatsApp, e-Invoice QR (Step 6). 16-17 Dec: Gateway, upar ki patti, shortcut keys, Go To, rang (Step 7). 22 Dec: Cheque Register, CA login, Tally XML export, Verified mark, Branch Accounts, Cash Flow + Ratio Analysis (7.6, 8.1-8.5). Sab local commit hai (last `38237ed`), push / live deploy abhi nahi.
 >
 > **Abhi kahan hain (2026-12-22):** Tally checklist me Step 1-6 poore, aur 7.1 (Gateway asli menu jaisa), 7.2 (upar ki patti), 7.3 (shortcut keys), 7.4 (Go To), 7.5 (rang), 7.6 (Cheque Register) bhi, yani Step 7 poora, aur 8.1 (CA login), 8.2 (Tally XML export), 8.3 (Entry verify), 8.4 (Branch Accounts), 8.5 (Cash Flow + Ratio Analysis). **Step 8 POORA. Aage: client ke saath check / deploy.** Ye sab local par hai, push / live deploy nahi hua. Live par deploy se pehle: `pip install -r requirements.txt` (segno), `flask db upgrade`, aur discount wale purane bill / credit note jaanchna.

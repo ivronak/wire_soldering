@@ -308,6 +308,11 @@ Yeh file **kyun** wala context store karti hai — jab bhi koi bada decision liy
 
 ## Key Decisions
 
+### Decision: Accountant role ko Vendors / Customers Edit + Quotations View (2026-12-22)
+- **Kya:** Hardik ke kehne par local DB me Accountant role me `vendors` = 2, `customers` = 2, `quotations` = 1 joda.
+- **Kyun:** Tally se party ledger banane par Vendor / Customer row bhi banti hai, uske liye Edit chahiye; Quotations View se Tally ki Quotation screen khulti hai.
+- **Dhyan:** Role permissions DB me hain (git me nahi), isliye live par Administration > Roles se alag se lagani hain.
+
 ### Decision: Session ab Hardik chala raha hai (2026-12-22)
 - **Kya:** Tally Step 1-8 ka zyada kaam Jeel ke prompts se hua; Hardik ne shuru me laptop access, diff check, md aur checklist banwayi thi. Ab Hardik khud command me hai.
 - **Kyun likha:** purani history me prompt ka andaaz do logon ka hai; yaad rakho ki faisle project ke hain, kisi ek ke nahi.
