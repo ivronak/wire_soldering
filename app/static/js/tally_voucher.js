@@ -8,7 +8,7 @@
   var single = V.mode === "single";
   var LEDGERS = V.ledgers, BY_ID = {};
   LEDGERS.forEach(function (l) { BY_ID[l.id] = l; });
-  var rows = [], account = null, dirty = false, busy = false, dateIso = V.date;
+  var rows = [], account = null, dirty = false, busy = false, dateIso = V.date, chqIso = (V.cheque && V.cheque.date) || "";
   var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   var DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
@@ -49,7 +49,20 @@
   function setAccount(l) {
     account = l; $("#acc").value = l.label;
     $("#accbal").innerHTML = 'Current balance : <span class="red">' + l.bal + "</span>";
-    dirty = true;
+    dirty = true; showChq();
+  }
+
+  /* ---------- 7.6 Cheque No. / Date: sirf jab Account Bank ledger ho. Particulars ke baad, narration se pehle ---------- */
+  function chqOn() { return single && !!account && !!account.bank; }
+  function showChq() { $("#chq-wrap").style.display = chqOn() ? "" : "none"; }
+  function toNarr() { if (chqOn()) { $("#chq").focus(); } else { $("#narr").focus(); } }
+  function showChqDate() { $("#chq-d").value = chqIso ? T.showDate(chqIso) : ""; }
+  function commitChqDate() {
+    var text = $("#chq-d").value.trim();
+    if (!text) { chqIso = ""; showChqDate(); return true; }
+    var iso = parseDate(text);
+    if (!iso) { T.message("Error", "The cheque date is not valid."); return false; }
+    chqIso = iso; showChqDate(); return true;
   }
 
   function sideText(side) { return side === "Dr" ? "By" : "To"; }      // Tally: Debit line "By", Credit line "To" (data me Dr / Cr hi rehta hai)
@@ -75,7 +88,7 @@
     lg.addEventListener("input", function () { r.l = null; r.refs = []; showBal(); dirty = true; });
     lg.addEventListener("keydown", function (e) {
       // Khaali ledger par Enter (pehli row ke baad) = particulars khatam, narration par
-      if (e.key === "Enter" && !lg.value.trim() && rows.indexOf(r) > 0 && !T.lookupMoved()) { e.preventDefault(); e.stopPropagation(); T.lookupClose(); $("#narr").focus(); }
+      if (e.key === "Enter" && !lg.value.trim() && rows.indexOf(r) > 0 && !T.lookupMoved()) { e.preventDefault(); e.stopPropagation(); T.lookupClose(); toNarr(); }
     });
     ams.forEach(function (am) {
       am.addEventListener("input", function () {
@@ -94,7 +107,7 @@
           if (!last) { $(".lg", rows[rows.indexOf(r) + 1].el).focus(); return; }
           if (single) { addRow({}); return; }
           var diff = sumSide("Dr") - sumSide("Cr");        // Journal: balance ho gaya to narration, nahi to ulti taraf ki agli line balancing figure ke saath
-          if (diff === 0) { $("#narr").focus(); return; }
+          if (diff === 0) { toNarr(); return; }
           addRow({ side: diff > 0 ? "Cr" : "Dr", amt: (Math.abs(diff) / 100).toFixed(2) });
         });
       });
@@ -283,10 +296,13 @@
   function accept() {
     if (busy) return;
     var lines = buildLines(); if (!lines) return;
+    if (chqOn() && !commitChqDate()) { $("#chq-d").focus(); return; }
     T.accept("Accept ?", function () {
       var refs = [];
       rows.forEach(function (r) { if (r.l && needsBills(r)) (r.refs || []).forEach(function (x) { refs.push({ ledger: r.l.id, type: x.type, doc: x.doc, name: x.name, due: x.due, amount: (x.cents / 100).toFixed(2) }); }); });
-      post(V.urls.save, new URLSearchParams({ date: dateIso, narration: $("#narr").value, lines: JSON.stringify(lines), refs: JSON.stringify(refs), mode: V.mode }));
+      var form = { date: dateIso, narration: $("#narr").value, lines: JSON.stringify(lines), refs: JSON.stringify(refs), mode: V.mode };
+      if (single) { form.chq_on = "1"; form.chq_bank = chqOn() ? account.id : ""; form.chq_no = chqOn() ? $("#chq").value.trim() : ""; form.chq_date = chqIso; }      // 7.6: double entry me cheque ko chhedte nahi
+      post(V.urls.save, new URLSearchParams(form));
     });
   }
   function cancelVoucher() {
@@ -322,7 +338,7 @@
     T.bindLookup(accEl, "List of Ledger Accounts", function () {
       return LEDGERS.filter(function (l) { return l.cashbank; }).map(function (l) { return { id: l.id, label: l.label, right: l.bal, data: l }; });
     }, function (it) { setAccount(it.data); (rows[0] ? $(".lg", rows[0].el) : addRow({}).el.querySelector(".lg")).focus(); });
-    accEl.addEventListener("input", function () { account = null; $("#accbal").textContent = ""; dirty = true; });
+    accEl.addEventListener("input", function () { account = null; $("#accbal").textContent = ""; dirty = true; showChq(); });
     accEl.addEventListener("keydown", function (e) { if (e.key === "Escape" && !document.querySelector(".lookup.open")) { e.preventDefault(); e.stopPropagation(); quit(); } });
   }
   // Alter ya Duplicate (Alt+2): purani lines bharo. Duplicate me V.alter khaali hota hai, isliye save naya voucher banata hai.
@@ -349,6 +365,20 @@
     else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); quit(); }
   });
   $("#narr").addEventListener("input", function () { dirty = true; });
+  // 7.6: Cheque No. -> Cheque Date -> narration (Enter); Esc = quit; Alter me purana cheque bhara aata hai
+  $("#chq").value = (V.cheque && V.cheque.no) || ""; showChqDate();
+  $("#chq").addEventListener("input", function () { dirty = true; });
+  $("#chq-d").addEventListener("input", function () { dirty = true; });
+  $("#chq").addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); $("#chq-d").focus(); }
+    else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); quit(); }
+  });
+  $("#chq-d").addEventListener("focus", function () { $("#chq-d").select(); });
+  $("#chq-d").addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); if (commitChqDate()) $("#narr").focus(); }
+    else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); quit(); }
+  });
+  showChq();
   T.keys["ctrl+a"] = accept;
   T.dirty = function () { return dirty; };      // 7.4: Go To entry ke upar khule, entry na jaye
   T.keys["escape"] = quit;      // list band karne ke baad wala Esc bhi bhara hua data bina pooche na phenke

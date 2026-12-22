@@ -21,6 +21,8 @@
 </div>
 <div class="v-field" id="acc-wrap"><span>Account</span><span>: <input class="t-in bold" id="acc" autocomplete="off" size="30" /></span><span class="v-cur v-sub" id="accbal"></span></div>
 <table class="v" id="tbl"><thead id="thead"></thead><tbody id="rows"></tbody></table>
+{# 7.6: cheque ki detail, sirf jab Account koi Bank ledger ho (single entry); Cheque Register isi se bharta hai #}
+<div class="v-field" id="chq-wrap" style="display:none"><span>Cheque No.</span><span>: <input class="t-in bold" id="chq" autocomplete="off" size="14" maxlength="20" /> &nbsp; Cheque Date : <input class="t-in bold" id="chq-d" autocomplete="off" size="12" /> <span class="v-sub">(blank = voucher date)</span></span></div>
 <div class="v-foot">
   <div><div class="v-sub" style="margin-bottom:2px">Narration:</div><textarea id="narr"></textarea></div>
   <div class="tot"><span id="tot-d" style="display:inline-block;min-width:140px">0.00</span><span id="tot-c" style="display:none;min-width:150px">0.00</span></div>

@@ -308,6 +308,11 @@ Yeh file **kyun** wala context store karti hai — jab bhi koi bada decision liy
 
 ## Key Decisions
 
+### Decision: Cheque Register ka data alag table me, bank ledger par (2026-12-22, 7.6)
+- **Kya:** Cheque no. / date `voucher_instruments` table (`app/models.py`) me, ek voucher ka ek cheque, bank ledger ke saath; hisaab `app/accounts/instruments.py`. Screen par sirf single-entry Payment / Receipt / Contra me, jab Account `Bank Accounts` group ka ho (Cash par nahi). Double entry (Ctrl+H) me alter karne par purana cheque waisa hi rehta hai.
+- **Kyun:** Client ke Tally me Cheque Register bhara hai (cheque ki entry wo karte hain). Transaction Type list (ATM, UPI ...) nahi banayi: sirf cheque no. / date, kyunki baaki mode ERP ke Payment Modes master me hain (rule: fixed list nahi).
+- **Dhyan:** Payment me same bank + same cheque no. dobara refuse (apni chequebook); Receipt me nahi (customer ke alag bank ke cheque no. mil sakte hain). ERP Receipt / Payment register me tab aate hain jab payment mode ka naam "cheque" jaisa ho (master ka naam dekhte hain, id fixed nahi).
+
 ### Decision: 7.5 Rang = Nrupex brand rang rahenge, voucher type ke rang sab voucher par (2026-12-17)
 - **Kya:** Checklist ke 7.5 "Rang aur dikhne ka tareeka" par user ne poocha-jaane par chuna: Nrupex ke rang hi rahein (9 Dec ka faisla), sirf adhoora look poora ho. Isliye Sales / Purchase / Credit Note / Debit Note screen par bhi voucher type ka apna rang (badge + halki screen), Contra / Payment / Receipt / Journal jaisa.
 - **Kyun:** Galat voucher type me entry na ho. Asli Tally ke peela / hara rang ya Settings me rang chunna **nahi** banaya (user ne chuna nahi).

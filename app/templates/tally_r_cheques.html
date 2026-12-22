@@ -1,0 +1,38 @@
+{% extends "tally_report_base.html" %}
+{# 7.6 Cheque Register: har cheque ek line. Tally ke voucher ke Cheque No. / Date + ERP ki "Cheque" mode wali Receipt / Payment. #}
+{% block subtitle %}{% if bank %} <span class="rep-sub">- {{ bank.name }}</span>{% else %} <span class="rep-sub">- All banks</span>{% endif %}{% endblock %}
+{% block report %}
+<table class="rep">
+  <thead><tr><th style="width:80px">Date</th><th>Particulars</th><th style="width:150px">Bank</th><th style="width:80px">Vch Type</th><th style="width:130px">Vch No.</th><th style="width:110px">Cheque No.</th><th style="width:100px">Cheque Date</th><th class="n" style="width:120px">Deposit</th><th class="n" style="width:120px">Withdrawal</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    {% set url = vurl(r.voucher) if r.voucher else None %}
+    <tr class="{{ 'row' if url else '' }}" {% if url %}data-href="{{ url }}"{% endif %} style="{{ 'font-style:italic;opacity:.7' if r.cancelled else '' }}">
+      <td>{{ fmt(r.date) }}</td>
+      <td><b>{{ r.particulars }}</b>{% if r.cancelled %} <span class="rep-sub">(cancelled)</span>{% endif %}</td>
+      <td>{{ r.bank or '-' }}</td><td>{{ r.vtype }}</td><td>{{ r.vno }}</td>
+      <td>{{ r.chq_no or '-' }}</td>
+      <td>{{ fmt(r.chq_date) }}{% if r.chq_date > today and not r.cancelled %} <span class="rep-sub">(post-dated)</span>{% endif %}</td>
+      <td class="n">{{ inr(r.dr, true) }}</td><td class="n">{{ inr(r.cr, true) }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="9" class="rep-sub" style="padding:14px 6px">No cheques in this period. Enter the Cheque No. on a Payment, Receipt or Contra voucher whose Account is a Bank ledger.</td></tr>
+  {% endfor %}
+  {% if rows %}
+    <tr class="tot"><td colspan="7">Total</td><td class="n">{{ inr(dr_total, true) }}</td><td class="n">{{ inr(cr_total, true) }}</td></tr>
+  {% endif %}
+  </tbody>
+</table>
+{% endblock %}
+{% block extra_bar %}<span><b>Alt+B</b>: Bank</span>{% endblock %}
+{% block extra_js %}
+<script>
+  // Alt+B: ek bank ke cheque, ya sab banks
+  var BANKS = {{ ([{'label': 'All banks', 'data': 0}] + banks)|tojson }};
+  Tally.keys["alt+b"] = function () {
+    Tally.openPicker("Bank", BANKS, function (it) {
+      var u = new URL(location.href); if (it.data) u.searchParams.set("bank", it.data); else u.searchParams.delete("bank"); location.href = u.toString();
+    });
+  };
+</script>
+{% endblock %}

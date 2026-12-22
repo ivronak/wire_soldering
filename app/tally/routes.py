@@ -123,10 +123,11 @@ STATUTORY_REPORTS = [
 
 BANKING = [
     ("Cash / Bank Book", "tally.r_cashbook", {}),
+    ("Cheque Register", "tally.r_cheques", {}),         # 7.6
 ]
 
 # Menu ke hotkey jahan pehla akshar nahi chalta (TallyPrime jaisa: H = Chart of Accounts, K = Day Book, N = Banking). "" = koi hotkey nahi
-HOTKEYS = {"Chart of Accounts": "h", "Day Book": "k", "Sales Waiting Approval": "w", "Return Requests": "e", "Contra Register": "o", "Banking": "n", "Dashboard": "o",
+HOTKEYS = {"Chart of Accounts": "h", "Day Book": "k", "Sales Waiting Approval": "w", "Return Requests": "e", "Contra Register": "o", "Banking": "n", "Dashboard": "o", "Cheque Register": "h",
            "GST Details": "d", "GST Rates": "r", "HSN Codes": "h",
            "Purchase Voucher (F9)": "u", "Credit Note (Alt+F6)": "n", "Debit Note (Alt+F5)": "d", "Stock Journal (Alt+F7)": "t",
            "Statutory Reports": "o", "Purchase Register": "u", "Debit Note Register": "d", "Credit Note Register": "n",

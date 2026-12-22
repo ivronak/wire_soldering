@@ -8,7 +8,7 @@ from datetime import date, datetime
 from flask import abort, jsonify, render_template, request, url_for
 from sqlalchemy import func
 
-from app.accounts import billrefs, reports as rpt
+from app.accounts import billrefs, instruments, reports as rpt
 from app.accounts.fy import current_fy, fy_label
 from app.accounts.manual import MANUAL_SOURCE, alter_manual, delete_manual, is_cash_bank, pickable_ledgers, post_manual, reverse_manual
 from app.accounts.posting import VoucherError
@@ -36,7 +36,7 @@ def _ledger_items():
     items = []
     for ledger in pickable_ledgers():
         net = moves.get(ledger.id, 0) / 100
-        items.append({"id": ledger.id, "label": ledger.name, "group": ledger.group.name, "cashbank": is_cash_bank(ledger), "bal": dr_cr_text(net) if net else "0.00",
+        items.append({"id": ledger.id, "label": ledger.name, "group": ledger.group.name, "cashbank": is_cash_bank(ledger), "bank": instruments.is_bank(ledger), "bal": dr_cr_text(net) if net else "0.00",
                       "party": parties.get(ledger.id) if ledger.bill_by_bill else None})      # bill-by-bill "No" = popup nahi
     return items
 
@@ -81,6 +81,7 @@ def _form(vtype, voucher=None, mode=None, copy=None):
         data.update(filled, date=voucher.voucher_date.isoformat())
         data["voucherNo"] = voucher.voucher_no
         data["refs"] = billrefs.refs_for_form(voucher)
+        data["cheque"] = instruments.for_form(voucher)
         back = url_for("tally.r_daybook")
     elif copy is not None:
         mode, filled = _filled(vtype, copy)
@@ -95,6 +96,7 @@ def _form(vtype, voucher=None, mode=None, copy=None):
             on = today_ist()
         data.update({"date": min(on, today_ist()).isoformat(), "narration": "", "account": None, "lines": []})
         back = url_for("tally.gateway")
+    data.setdefault("cheque", {"no": "", "date": ""})       # 7.6: Duplicate / naya voucher me cheque khaali
     data["mode"] = mode
     data["urls"] = {"bills": url_for("tally.voucher_bills"), "narration": url_for("tally.voucher_narration"), "save": url_for("tally.voucher_alter_save", voucher_id=voucher.id) if voucher else url_for("tally.voucher_create", vslug=vtype.lower()),
                     "cancel": url_for("tally.voucher_cancel", voucher_id=voucher.id) if voucher else None,
@@ -170,6 +172,18 @@ def _read_payload():
     return vdate, lines, (request.form.get("narration") or "").strip()[:255] or None, refs
 
 
+def _save_cheque(voucher):
+    # 7.6: Account (bank) ke saath cheque no. / date. chq_on = 1 sirf single entry screen bhejti hai; double entry me purana cheque jaisa tha waisa
+    if request.form.get("chq_on") != "1":
+        return
+    raw = (request.form.get("chq_date") or "").strip()
+    try:
+        cheque_date = datetime.strptime(raw, "%Y-%m-%d").date() if raw else None
+    except ValueError:
+        raise VoucherError("Enter a valid cheque date.")
+    instruments.save(voucher, request.form.get("chq_bank", type=int), request.form.get("chq_no"), cheque_date)
+
+
 @tally_bp.route("/tally/voucher/bills")
 def voucher_bills():
     # Bill-wise details ke liye: party ledger ke baaki bills (JSON). voucher = alter ke waqt us voucher ke apne refs wapas baaki me gine jaate hain
@@ -200,6 +214,7 @@ def voucher_create(vslug):
         vdate, lines, narration, refs = _read_payload()
         voucher = post_manual(vtype, vdate, lines, narration, created_by_id=auth_service.actor_id())
         billrefs.save_refs(voucher, refs)
+        _save_cheque(voucher)
         db.session.commit()
     except VoucherError as error:
         db.session.rollback()
@@ -215,6 +230,7 @@ def voucher_alter_save(voucher_id):
         vdate, lines, narration, refs = _read_payload()
         alter_manual(voucher, vdate, lines, narration, by_id=auth_service.actor_id())
         billrefs.save_refs(voucher, refs)
+        _save_cheque(voucher)
         db.session.commit()
     except VoucherError as error:
         db.session.rollback()

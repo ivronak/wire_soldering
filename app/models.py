@@ -1789,6 +1789,20 @@ class VoucherBillRef(db.Model):
     due_date = db.Column(db.Date, nullable=True)                                # sirf New Ref
 
 
+# 7.6 Cheque Register: Payment / Receipt / Contra voucher ke bank ledger ka cheque number aur cheque ki date (Tally ka "Bank Allocations").
+# Ek voucher me ek hi bank ledger ka ek cheque. Voucher cancel / delete ho to row bachti hai, register status se dikhata hai.
+class VoucherInstrument(db.Model):
+    __tablename__ = "voucher_instruments"
+
+    id = db.Column(db.Integer, primary_key=True)
+    voucher_id = db.Column(db.Integer, db.ForeignKey("vouchers.id"), nullable=False, unique=True)
+    voucher = db.relationship("Voucher", backref=db.backref("instrument", uselist=False))
+    ledger_id = db.Column(db.Integer, db.ForeignKey("ledgers.id"), nullable=False, index=True)       # kaunsa bank ledger
+    ledger = db.relationship("Ledger", foreign_keys=[ledger_id])
+    instrument_no = db.Column(db.String(20), nullable=False)
+    instrument_date = db.Column(db.Date, nullable=True)                         # khaali = voucher ki date; aage ki date = post-dated cheque
+
+
 def posted_ref_total(refs):
     # Posted (Reversed nahi) voucher ke refs ka jod, rupee me
     return round(sum(float(r.amount) for r in refs if r.voucher is not None and r.voucher.status == "Posted"), 2)

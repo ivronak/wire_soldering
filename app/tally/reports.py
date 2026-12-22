@@ -5,6 +5,7 @@ from datetime import date, datetime
 
 from flask import abort, render_template, request, url_for
 
+from app.accounts import instruments as INS
 from app.accounts import tally_reports as TR
 from app.accounts.billrefs import party_of
 from app.accounts.fy import current_fy, fy_bounds
@@ -210,6 +211,18 @@ def r_cashbook():
     balances = [cents for section in sections for _ledger, cents in section["rows"]]
     return render_template("tally_r_cashbook.html", sections=sections, dr_total=sum(c for c in balances if c > 0), cr_total=-sum(c for c in balances if c < 0),
                            **_ctx("Cash/Bank Books", date_from, date_to, today))
+
+
+# 7.6: Cheque Register (Banking me). Tally ke voucher me bhare cheque + ERP ki "Cheque" mode wali Receipt / Payment. Alt+B se ek bank
+@tally_bp.route("/tally/r/cheques")
+def r_cheques():
+    today, date_from, date_to = _period()
+    bank_id = request.args.get("bank", type=int) or None
+    rows, dr_total, cr_total = INS.register(date_from, date_to, bank_id)
+    banks = INS.banks()
+    bank = next((b for b in banks if b.id == bank_id), None)
+    return render_template("tally_r_cheques.html", rows=rows, dr_total=dr_total, cr_total=cr_total, bank=bank, banks=[{"label": b.name, "data": b.id} for b in banks],
+                           today=today, **_ctx("Cheque Register", date_from, date_to, today))
 
 
 # ---------------- Voucher display (read-only): auto vouchers + item-wise detail ----------------

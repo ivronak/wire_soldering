@@ -131,7 +131,7 @@ OVERRIDES = {
     # Tally reports (T5): Accounts reports View
     "tally.r_stockjournal": (("production_output", "accounts_reports"), None), "tally.r_stockjournal_view": (("production_output", "accounts_reports"), None),
     "tally.r_daybook": (("accounts_reports",), None),"tally.r_trial_balance": (("accounts_reports",), None), "tally.r_group": (("accounts_reports",), None),
-    "tally.r_ledger": (("accounts_reports",), None), "tally.r_ledger_pick": (("accounts_reports",), None), "tally.r_cashbook": (("accounts_reports",), None),
+    "tally.r_ledger": (("accounts_reports",), None), "tally.r_ledger_pick": (("accounts_reports",), None), "tally.r_cashbook": (("accounts_reports",), None), "tally.r_cheques": (("accounts_reports",), None),
     "tally.r_ledger_monthly": (("accounts_reports",), None), "tally.r_ledger_bills": (("accounts_reports",), None), "tally.account_books": (("accounts_reports",), None),
     # 5.5: Stock Summary me value dikhti hai, isliye Stock valuation ya Accounts reports ka View
     "tally.r_stock": (("valuation", "accounts_reports"), None), "tally.r_stock_group": (("valuation", "accounts_reports"), None),
