@@ -5,12 +5,15 @@
 # UI me button chhupana sirf suvidha hai. Developer role wale users sirf Developer ko dikhte hain (visible_users_query).
 # User ka koi alag "type" nahi — har user ka sirf ek Role (Developer / Admin bhi roles hain).
 # Temp password sirf POST ke jawab me ek baar dikhta hai (redirect / flash me nahi — cookie me chala jaata), page no-store hai.
+from datetime import datetime
+
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from sqlalchemy import func, or_
 
 from app.auth import lockout, security, service
 from app.extensions import db
 from app.models import LoginAttempt, Role, User
+from app.production_orders.scheduler import today_ist
 from app.timeutil import utc_now
 
 admin_users_bp = Blueprint("admin_users", __name__, url_prefix="/admin/users", template_folder="templates")
@@ -92,7 +95,24 @@ def users_list():
 
 def _form_values():
     return {"full_name": (request.form.get("full_name") or "").strip(), "mobile": (request.form.get("mobile") or "").strip(),
-            "role_id": request.form.get("role_id") or ""}
+            "role_id": request.form.get("role_id") or "", "access_until": (request.form.get("access_until") or "").strip()}
+
+
+def _access_until(values, role, current=None):
+    """8.1: "Access ends on" ki tareekh. Wapas (date ya None, error). Khaali = koi seema nahi.
+    Nayi tareekh aaj ya aage ki; jo pehle se lagi hai (current) wahi rehne do to purani bhi chalegi. Admin / Developer par seema nahi (wo band ho gaye to koi sambhalne wala na bache)."""
+    raw = values.get("access_until") or ""
+    if not raw:
+        return None, None
+    try:
+        day = datetime.strptime(raw, "%Y-%m-%d").date()
+    except ValueError:
+        return None, "Enter a valid access end date."
+    if day != current and day < today_ist():
+        return None, "The access end date cannot be in the past. To stop access now, use Deactivate."
+    if role is not None and role.system_key:
+        return None, "An access end date can only be set for staff roles, not for Admin or Developer."
+    return day, None
 
 
 @admin_users_bp.route("/new", methods=["GET", "POST"])
@@ -119,15 +139,18 @@ def users_new():
         error = "This mobile number is already registered." if visible else "This mobile number cannot be used."
     elif role is None or not service.can_assign_role(actor, role):
         error = "Choose a role from the list."                    # Developer role kisi ko nahi milta; Admin role sirf Developer de sakta hai
+    access_until = None
+    if not error:
+        access_until, error = _access_until(values, role)
     if error:
         return _render_list(drawer={"mode": "add", "target": None, "values": values, "error": error}, status_code=400)
     temp_password = security.generate_temp_password()
     user = User(code=generate_next_user_code(), full_name=values["full_name"], mobile=mobile, password_hash=security.hash_password(temp_password),
-                role_id=role.id, must_change_password=True, created_by_id=actor.id)
+                role_id=role.id, must_change_password=True, created_by_id=actor.id, access_until=access_until)
     db.session.add(user)
     db.session.flush()
     service.audit("user_created", target_type="user", target_id=user.id,
-                  detail={"role": role.name, "mobile": security.mask_mobile(mobile)})
+                  detail={"role": role.name, "mobile": security.mask_mobile(mobile), "access_until": access_until.isoformat() if access_until else None})
     db.session.commit()
     return _credentials_page(user, temp_password, "User created")
 
@@ -139,7 +162,8 @@ def users_edit(user_id):
     _manageable_or_403(target)
     if request.method == "GET":
         return _render_list(drawer={"mode": "edit", "target": target, "error": None, "values": {
-            "full_name": target.full_name, "mobile": target.mobile, "role_id": str(target.role_id)}})
+            "full_name": target.full_name, "mobile": target.mobile, "role_id": str(target.role_id),
+            "access_until": target.access_until.isoformat() if target.access_until else ""}})
     values = _form_values()
     error = None
     role = None
@@ -153,6 +177,9 @@ def users_edit(user_id):
         unchanged = role is not None and role.id == target.role_id
         if role is None or (not unchanged and not service.can_assign_role(actor, role)):
             error = "Choose a role from the list."
+    access_until = None
+    if not error:
+        access_until, error = _access_until(values, role, current=target.access_until)
     if error:
         values["mobile"] = target.mobile
         return _render_list(drawer={"mode": "edit", "target": target, "values": values, "error": error}, status_code=400)
@@ -165,6 +192,9 @@ def users_edit(user_id):
         target.role_id = role.id
         # Yahan session_version +1 NAHI karte: rights har request par DB se aate hain (service.permissions_of), isliye user logout kiye
         # bina agle page-load / refresh par naye role ke rights mil jaate hain. (Pehle yahan +1 tha — usse user bahar nikal jaata tha.)
+    if access_until != target.access_until:
+        changes["access_until"] = [target.access_until.isoformat() if target.access_until else None, access_until.isoformat() if access_until else None]
+        target.access_until = access_until
     if changes:
         service.audit("user_updated", target_type="user", target_id=target.id, detail=changes)
         db.session.commit()

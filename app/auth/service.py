@@ -244,8 +244,10 @@ def actor_id():
 def pickable_users_query():
     # W2 dropdown ki list: active user + active role + role Developer NAHI — dekhne wala chahe Developer khud ho (visible_users_query se alag:
     # wo "kaun kise manage kare" ka rule hai, ye "kaun kaam ke liye chuna ja sakta hai" ka).
+    from app.production_orders.scheduler import today_ist
     return (User.query.join(Role, User.role_id == Role.id)
             .filter(User.is_active == True, Role.is_active == True,  # noqa: E712
+                    or_(User.access_until.is_(None), User.access_until >= today_ist()),        # 8.1: tareekh beet chuke user ko kaam nahi sauntte
                     or_(Role.system_key.is_(None), Role.system_key != KIND_DEVELOPER)))
 
 

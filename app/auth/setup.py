@@ -62,6 +62,8 @@ def _load_user(user_id):
         return None
     if user.role is None or not user.role.is_active:        # role band / hata = login band (Developer / Admin role kabhi band nahi hote)
         return None
+    if user.access_ended():                                 # 8.1: tay tareekh beet gayi = khula session bhi agli request par band
+        return None
     return user
 
 

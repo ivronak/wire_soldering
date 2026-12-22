@@ -17,6 +17,7 @@ auth_bp = Blueprint("auth", __name__, template_folder="templates")
 
 GENERIC_FAIL = "Invalid mobile number or password."
 INACTIVE_MSG = "This account is not active. Please contact your administrator."
+EXPIRED_MSG = "Your access has ended. Please contact your administrator."
 
 
 def safe_next(user, target):
@@ -107,6 +108,10 @@ def login():
             service.audit("login_inactive", target_type="user", target_id=account.id, actor=account)
             db.session.commit()
             return render_template("auth/login.html", error=INACTIVE_MSG, mobile=raw_mobile, next_url=next_url), 403
+        if account.access_ended():              # 8.1: CA jaise user ki tay tareekh beet gayi
+            service.audit("login_expired", target_type="user", target_id=account.id, actor=account)
+            db.session.commit()
+            return render_template("auth/login.html", error=EXPIRED_MSG, mobile=raw_mobile, next_url=next_url), 403
         _start_session(account)
         account.last_login_at = utc_now()
         service.audit("login_ok", target_type="user", target_id=account.id, actor=account)

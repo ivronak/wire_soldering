@@ -3239,6 +3239,16 @@ class User(UserMixin, CreatedAtMixin, db.Model):   # UserMixin = Flask-Login ke 
     session_version = db.Column(db.Integer, default=1, nullable=False)
     last_login_at = db.Column(db.DateTime, nullable=True)
     created_by_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
+    # 8.1: aakhri din jab tak login chalega (CA jaise bahar ke log ke liye). NULL = koi seema nahi. Is din ke baad login band, khula session bhi
+    access_until = db.Column(db.Date, nullable=True)
+
+    def access_ended(self, today=None):
+        if self.access_until is None:
+            return False
+        if today is None:
+            from app.production_orders.scheduler import today_ist
+            today = today_ist()
+        return today > self.access_until
 
     @property
     def kind(self):

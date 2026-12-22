@@ -308,6 +308,11 @@ Yeh file **kyun** wala context store karti hai — jab bhi koi bada decision liy
 
 ## Key Decisions
 
+### Decision: CA login = alag user type nahi, sirf role + "Access ends on" tareekh (2026-12-22, 8.1)
+- **Kya:** `users.access_until` (Date, khaali = seema nahi). `User.access_ended()` login (`app/auth/routes.py`) aur har request (`_load_user` in `app/auth/setup.py`) me dekha jaata hai. View-only ke liye naya code nahi: custom role me sirf View level (guard POST ko Edit maangta hai).
+- **Kyun:** Client ko CA ke liye sirf-dekhne wala login chahiye jo tareekh par apne aap band ho (F3). Naya "CA" user type banane se rights ka ek aur raasta ban jaata; role se wahi kaam hota hai.
+- **Dhyan:** Admin / Developer par tareekh nahi (`_access_until` in `admin_users.py`). Nayi tareekh aaj ya aage ki; turant band karna ho to Deactivate. Naya user-picker likho to `service.pickable_users_query` hi use karo (expired wahan se bahar hai).
+
 ### Decision: Cheque Register ka data alag table me, bank ledger par (2026-12-22, 7.6)
 - **Kya:** Cheque no. / date `voucher_instruments` table (`app/models.py`) me, ek voucher ka ek cheque, bank ledger ke saath; hisaab `app/accounts/instruments.py`. Screen par sirf single-entry Payment / Receipt / Contra me, jab Account `Bank Accounts` group ka ho (Cash par nahi). Double entry (Ctrl+H) me alter karne par purana cheque waisa hi rehta hai.
 - **Kyun:** Client ke Tally me Cheque Register bhara hai (cheque ki entry wo karte hain). Transaction Type list (ATM, UPI ...) nahi banayi: sirf cheque no. / date, kyunki baaki mode ERP ke Payment Modes master me hain (rule: fixed list nahi).
