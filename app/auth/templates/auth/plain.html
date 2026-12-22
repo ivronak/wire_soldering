@@ -21,6 +21,8 @@
   <script src="{{ url_for('static', filename='js/csrf.js') }}"></script>
 </head>
 <body class="antialiased">
+  {# "page" block: jis page ko poora apna layout chahiye (login) wo ise override kare; baaki pages ko neeche wala card milta hai #}
+  {% block page %}
   <main class="min-h-screen flex items-center justify-center p-4">
     <div class="w-full max-w-sm">
       {# Brand: Nrupex ka logo (wordmark) + caption #}
@@ -33,5 +35,6 @@
       </div>
     </div>
   </main>
+  {% endblock %}
 </body>
 </html>
