@@ -308,6 +308,11 @@ Yeh file **kyun** wala context store karti hai — jab bhi koi bada decision liy
 
 ## Key Decisions
 
+### Decision: Step 1-8 live deploy ho gaya (2026-12-22)
+- **Kya:** Hardik ke kehne par main push + live deploy (`scripts/deploy_update.sh`, 11 migrations) + live Accountant permissions. Live HEAD `cab4df1`, DB `e8c3a7d1b9f2`.
+- **Dhyan:** live Python 3.9 hai, isliye poora `requirements.txt` wahan install nahi hota (alembic 1.20 wagairah 3.10+ maangte hain); sirf naya `segno==1.6.6` alag se install kiya. Deploy script pip install nahi karti.
+- **Dhyan:** server GitHub par commit bhi karta hai (`ivnewvpsserver`); deploy se pehle `git fetch` karke merge karna padta hai warna push reject hoga.
+
 ### Decision: Accountant role ko Vendors / Customers Edit + Quotations View (2026-12-22)
 - **Kya:** Hardik ke kehne par local DB me Accountant role me `vendors` = 2, `customers` = 2, `quotations` = 1 joda.
 - **Kyun:** Tally se party ledger banane par Vendor / Customer row bhi banti hai, uske liye Edit chahiye; Quotations View se Tally ki Quotation screen khulti hai.
