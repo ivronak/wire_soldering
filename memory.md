@@ -308,6 +308,10 @@ Yeh file **kyun** wala context store karti hai — jab bhi koi bada decision liy
 
 ## Key Decisions
 
+### Decision: Session ab Hardik chala raha hai (2026-12-22)
+- **Kya:** Tally Step 1-8 ka zyada kaam Jeel ke prompts se hua; Hardik ne shuru me laptop access, diff check, md aur checklist banwayi thi. Ab Hardik khud command me hai.
+- **Kyun likha:** purani history me prompt ka andaaz do logon ka hai; yaad rakho ki faisle project ke hain, kisi ek ke nahi.
+
 ### Decision: Cash Flow aur Ratio Analysis sirf voucher_entries se, Contra net (2026-12-22, 8.5)
 - **Kya:** `tally_reports.cash_flow` har voucher ka cash/bank net (Dr - Cr) dekhta hai: + = inflow, - = outflow, isliye Contra na aamad na kharch. `ratio_analysis` Balance Sheet (date_to tak) aur P&L (period) ke wahi aankde use karta hai; Debt/Equity me equity = Capital Account + ab tak ka profit (Balance Sheet jaisa).
 - **Kyun:** Alag hisaab banane se Balance Sheet se mel nahi khata; ek hi source rakha. Contra ko inflow ginne se cash flow phool jaata.
