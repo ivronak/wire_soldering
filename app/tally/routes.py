@@ -152,6 +152,7 @@ EXTRA_GOTO = [
     ("Alter Group", "tally.pick_alter", {"kind": "group"}),
     ("Voucher Types", "tally.voucher_types", {}),
     ("Create Sales Voucher Type", "tally.sales_type_new", {}),
+    ("Export to TallyPrime (XML)", "tally.export_tally", {}),
 ]
 
 
@@ -163,6 +164,8 @@ TOP_MENUS = {
                 ("Roles", "admin_roles.roles_list", "admin_roles.roles_list", "GET"),
                 ("Change Password", "auth.change_password", "auth.change_password", "GET")],
     "data": [("Audit Log", "admin_audit.audit_page", "admin_audit.audit_page", "GET")],
+    # 8.2: CA ko Tally file. Report par Alt+E ab bhi Excel hi deta hai (us screen ka apna shortcut pehle chalta hai)
+    "export": [("Tally XML for CA (masters + vouchers)", "tally.export_tally", "tally.export_tally", "GET")],
     "import": [("GSTR-2B (file from the GST portal)", "tally.r_gstr2b", "tally.gstr2b_upload", "POST")],
 }
 

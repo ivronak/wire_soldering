@@ -166,7 +166,7 @@
 
   /* ---------- 7.2: Upar ki patti (Company / Data / Import / Export / Share / Print) ---------- */
   var TOP_KEYS = { company: "alt+k", data: "alt+y", "import": "alt+o", "export": "alt+e", share: "alt+m", print: "alt+p" };
-  var TOP_TITLES = { company: "Company", data: "Data", "import": "Import" };
+  var TOP_TITLES = { company: "Company", data: "Data", "import": "Import", "export": "Export" };
   // menu ki lines server se aati hain (permission ke hisaab se): [label, url]. url khali = Change Period (sirf jahan Alt+F2 chalta ho)
   function topItems(name) {
     var rows = (cfg.top && cfg.top[name]) || [];
@@ -405,7 +405,7 @@
     // Page ke apne shortcuts: T.keys["ctrl+a"] = fn, T.keys["alt+d"] = fn
     var combo = (e.ctrlKey ? "ctrl+" : "") + (e.altKey ? "alt+" : "") + (e.shiftKey ? "shift+" : "") + e.key.toLowerCase();
     if (T.keys[combo]) { e.preventDefault(); T.keys[combo](e); return; }
-    var top = { "alt+k": "company", "alt+y": "data", "alt+o": "import" }[combo];       // 7.2: patti ke menu
+    var top = { "alt+k": "company", "alt+y": "data", "alt+o": "import", "alt+e": "export" }[combo];       // 7.2: patti ke menu
     if (top) { e.preventDefault(); if (!cfg.popup) runTop(top); return; }
     // F-keys: F4-F10, Alt+F5..F9 (cfg.keys.AF5 ...), Ctrl+F8 / F9 (CF8 ...). Link sirf unke jinki permission hai
     if (/^F([4-9]|10)$/.test(e.key) && !e.shiftKey && !(e.ctrlKey && e.altKey)) {

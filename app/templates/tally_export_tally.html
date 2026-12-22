@@ -1,0 +1,39 @@
+{% extends "tally_base.html" %}
+{# 8.2: CA ko Tally file. Period dikhata hai; Enter = period badlo aur zip download. Ye page kuch badalta nahi. #}
+{% block title %}Export to TallyPrime{% endblock %}
+{% block win_title %}Export to TallyPrime{% endblock %}
+
+{% block body %}
+<div class="frm">
+  <div class="heading">TallyPrime Import Files (XML)</div>
+  <div class="row"><label>Period</label><span class="col">:</span><span id="x-period">{{ first.strftime('%d-%b-%Y') }} to {{ last.strftime('%d-%b-%Y') }}</span></div>
+  <div class="row"><label>Vouchers in this period</label><span class="col">:</span><span id="x-vouchers">{{ vouchers }}</span></div>
+  <div class="row"><label>Ledgers</label><span class="col">:</span><span>{{ ledgers }}</span></div>
+  <div class="row"><label>Groups you created</label><span class="col">:</span><span>{{ groups }}</span></div>
+  <div class="row"><label></label><span class="col"></span><span><button type="button" id="x-go" style="padding:2px 10px;border:1px solid var(--t-strong);background:var(--surface-2,#F8FAFD);color:var(--ink,#0B1220);cursor:pointer">Enter: Choose period and download</button></span></div>
+  <div class="note">
+    The download is one zip file with two files for TallyPrime: <b>1-masters.xml</b> (groups and ledgers) and <b>2-vouchers.xml</b>.
+    In Tally press Alt+O (Import), import the masters first, then the vouchers. Vouchers come over as ledger entries only: bill-wise details, stock items and quantities are not included.
+    Please try it on a dummy company first and compare the Trial Balance.
+  </div>
+</div>
+{% endblock %}
+
+{% block bar %}<span><b>Enter</b>: Choose period and download</span><span><b>Esc</b>: Back</span><span><b>Alt+G</b>: Go To</span>{% endblock %}
+
+{% block page_js %}
+<script>
+  (function () {
+    var fileUrl = {{ file_url|tojson }};
+    function run() {
+      Tally.period({{ first.isoformat()|tojson }}, {{ last.isoformat()|tojson }}, {{ today.isoformat()|tojson }}, function (from, to) {
+        location.href = fileUrl + "?from=" + from + "&to=" + to;                 // attachment hai, page badalta nahi
+        Tally.toast("Download started: " + Tally.showDate(from) + " to " + Tally.showDate(to));
+      }, false, "Export Period");
+    }
+    Tally.keys["enter"] = run;
+    Tally.keys["ctrl+a"] = run;
+    document.getElementById("x-go").addEventListener("click", run);
+  })();
+</script>
+{% endblock %}

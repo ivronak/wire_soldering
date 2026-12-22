@@ -308,6 +308,11 @@ Yeh file **kyun** wala context store karti hai — jab bhi koi bada decision liy
 
 ## Key Decisions
 
+### Decision: Tally XML export = zip of masters + vouchers, ledger Dr / Cr only (2026-12-22, 8.2)
+- **Kya:** `app/tally/export_xml.py`. Dr amount minus + ISDEEMEDPOSITIVE Yes, Cr plus (Tally ka niyam). Sirf user ke banaye groups jaate hain (system group Tally me pehle se hain; naam ka farak `TALLY_GROUP` me). `Credit note` / `Debit note` ka naam Tally jaisa, `Opening` = Journal. Company ka naam file me nahi, taaki CA ki chalu company me import ho.
+- **Kyun:** Client ko CA ko aisi file deni hai jo unke Tally me khule (F4). Tally ka backup hum bana nahi sakte, XML bana sakte hain (9 Dec ka "XML abhi nahi" ab client ki maang par palta).
+- **Dhyan:** Asli TallyPrime me abhi test nahi hua; bill-wise aur stock item nahi jaate. Voucher ya ledger ka naya field ho to yahan bhi jodna hai.
+
 ### Decision: CA login = alag user type nahi, sirf role + "Access ends on" tareekh (2026-12-22, 8.1)
 - **Kya:** `users.access_until` (Date, khaali = seema nahi). `User.access_ended()` login (`app/auth/routes.py`) aur har request (`_load_user` in `app/auth/setup.py`) me dekha jaata hai. View-only ke liye naya code nahi: custom role me sirf View level (guard POST ko Edit maangta hai).
 - **Kyun:** Client ko CA ke liye sirf-dekhne wala login chahiye jo tareekh par apne aap band ho (F3). Naya "CA" user type banane se rights ka ek aur raasta ban jaata; role se wahi kaam hota hai.

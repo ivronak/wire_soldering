@@ -53,6 +53,7 @@ import app.tally.export        # noqa: F401  (6.2: kisi bhi report ko Excel me, 
 import app.tally.share         # noqa: F401  (6.4: E-mail / WhatsApp ka message, Alt+M)
 import app.tally.einvoice      # noqa: F401  (6.5: e-Invoice ki detail, Ctrl+I)
 import app.tally.menus         # noqa: F401  (7.1: Gateway ke andar wale menu)
+import app.tally.export_xml    # noqa: F401  (8.2: CA ko Tally ki XML file)
 from app.sales_returns.routes import sales_returns_bp
 from app.customer_statement.routes import customer_statement_bp
 from app.sales_profit.routes import sales_profit_bp
