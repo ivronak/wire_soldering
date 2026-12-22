@@ -35,6 +35,7 @@ MENU = [
     ("Balance Sheet", "tally.r_balance_sheet", {}),
     ("Profit & Loss A/c", "tally.r_profit_loss", {}),
     ("Stock Summary", "tally.r_stock", {}),
+    ("Ratio Analysis", "tally.r_ratios", {}),               # 8.5
     ("gap",),
     ("Display More Reports", "tally.more_reports", {}),
     ("Dashboard", "dashboard.dashboard_page", {}),
@@ -73,6 +74,7 @@ ORDER_KEYS = ["CF8", "CF9", "AF8", "AF9"]
 MORE_REPORTS = [
     ("Trial Balance", "tally.r_trial_balance", {}),
     ("Day Book", "tally.r_daybook", {}),
+    ("Cash Flow", "tally.r_cash_flow", {}),                 # 8.5
     ("gap",),
     ("Account Books", "tally.account_books", {}),
     ("Statements of Accounts", "tally.statements", {}),

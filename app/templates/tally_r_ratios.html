@@ -1,0 +1,24 @@
+﻿{% extends "tally_report_base.html" %}
+{# 8.5: Ratio Analysis — pehle aankde (Balance Sheet / P&L se), phir unse bane ratio aur har ratio ka formula. #}
+{% block report %}
+<table class="rep">
+  <thead><tr><th>Particulars</th><th class="n" style="width:180px">Amount</th></tr></thead>
+  <tbody>
+  {% for label, amount in figures %}
+    <tr><td>{{ label }}</td><td class="n">{{ inr(amount) }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+<div class="rep-sub" style="margin:14px 0 4px"><b>Ratios</b></div>
+<table class="rep">
+  <thead><tr><th>Ratio</th><th class="n" style="width:130px">Value</th><th>How it is worked out</th></tr></thead>
+  <tbody>
+  {% for r in ratios %}
+    <tr><td>{{ r.name }}</td>
+      <td class="n">{% if r.value is none %}-{% elif r.unit == ': 1' %}{{ '%.2f'|format(r.value) }} : 1{% elif r.unit == '%' %}{{ '%.2f'|format(r.value) }} %{% else %}{{ '%.0f'|format(r.value) }} days{% endif %}</td>
+      <td class="rep-sub">{{ r.how }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+<div class="rep-sub" style="margin-top:8px">Balance Sheet figures are as on {{ fmt(date_to) }}. Sales, purchases and profit are for the period {{ period }} ({{ days }} days); press F2 to change it. A dash means the ratio cannot be worked out (for example, no sales in the period). Closing stock is whatever the books hold; stock is kept perpetually.</div>
+{% endblock %}

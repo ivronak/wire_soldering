@@ -1,0 +1,27 @@
+﻿{% extends "tally_report_base.html" %}
+{# 8.5: Cash Flow — Cash-in-hand + Bank Accounts ka mahine-wise Opening / Inflow / Outflow / Closing, neeche har cash-bank account. #}
+{% block report %}
+<table class="rep">
+  <thead><tr><th>Particulars</th><th class="n" style="width:150px">Opening Balance</th><th class="n" style="width:150px">Inflow</th><th class="n" style="width:150px">Outflow</th><th class="n" style="width:150px">Closing Balance</th></tr></thead>
+  <tbody>
+  {% for m in months %}
+    <tr class="row" data-href="{{ url_for('tally.r_daybook', **{'from': m.start.isoformat(), 'to': m.end.isoformat()}) }}"><td>{{ m.start.strftime('%B %Y') }}</td>
+      <td class="n">{{ dr_cr(m.open) if m.open else '' }}</td><td class="n">{{ inr(m.inflow, true) }}</td><td class="n">{{ inr(m.outflow, true) }}</td><td class="n">{{ dr_cr(m.close) if m.close else '0.00' }}</td></tr>
+  {% endfor %}
+  <tr class="tot"><td>Total</td><td class="n">{{ dr_cr(totals.open) if totals.open else '' }}</td><td class="n">{{ inr(totals.inflow) }}</td><td class="n">{{ inr(totals.outflow) }}</td><td class="n">{{ dr_cr(totals.close) if totals.close else '0.00' }}</td></tr>
+  </tbody>
+</table>
+<div class="rep-sub" style="margin:14px 0 4px"><b>Cash and bank accounts</b></div>
+<table class="rep">
+  <thead><tr><th>Account</th><th class="n" style="width:150px">Opening Balance</th><th class="n" style="width:150px">Debit</th><th class="n" style="width:150px">Credit</th><th class="n" style="width:150px">Closing Balance</th></tr></thead>
+  <tbody>
+  {% for a in accounts %}
+    <tr class="row" data-href="{{ url_for('tally.r_ledger', ledger_id=a.ledger.id, **qs) }}"><td>{{ a.ledger.name }}</td>
+      <td class="n">{{ dr_cr(a.open) if a.open else '' }}</td><td class="n">{{ inr(a.dr, true) }}</td><td class="n">{{ inr(a.cr, true) }}</td><td class="n">{{ dr_cr(a.close) if a.close else '0.00' }}</td></tr>
+  {% else %}
+    <tr><td colspan="5" class="rep-sub" style="padding:14px 6px">No cash or bank entries in this period.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+<div class="rep-sub" style="margin-top:8px">Inflow and Outflow count the net cash and bank movement of each voucher, so a transfer from cash to bank (Contra) is not shown as money in or out. Press Enter on a month to see its vouchers.</div>
+{% endblock %}

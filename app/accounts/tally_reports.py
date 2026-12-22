@@ -372,6 +372,110 @@ def balance_sheet(date_to, detail=False, year_start=None):
             "difference": right_total - left_total, "profit_opening": opening, "profit_current": net_profit - opening}
 
 
+# ---------------- 8.5: Cash Flow aur Ratio Analysis ----------------
+
+def _month_starts(date_from, date_to):
+    """date_from se date_to tak har mahine ki (start, end) tareekh; pehle aur aakhri mahine period ke hisaab se kate hue."""
+    out, cursor = [], date_from.replace(day=1)
+    while cursor <= date_to:
+        nxt = (cursor.replace(day=28) + timedelta(days=4)).replace(day=1)
+        out.append((max(cursor, date_from), min(nxt - timedelta(days=1), date_to)))
+        cursor = nxt
+    return out
+
+
+def cash_flow(date_from, date_to):
+    """Cash-in-hand + Bank Accounts ka mahine-wise aana jaana. Ek voucher ke andar cash/bank ki taraf ka net dekhte hain, isliye Contra
+    (cash se bank) na aamad banta hai na kharch — wo sirf ek jeb se doosri me jaana hai. Return (months, accounts, totals), sab paise me."""
+    tree = Tree()
+    group_ids = set()
+    for g in tree.groups.values():
+        if g.name in CASH_BANK_GROUPS:
+            group_ids.update(tree.subtree_ids(g.id))
+    ledgers = [l for l in tree.ledgers if l.group_id in group_ids]
+    ids = [l.id for l in ledgers]
+    figs = _figures(date_from, date_to)
+    accounts = []
+    for ledger in ledgers:
+        f = figs.get(ledger.id)
+        if f and _nonzero(f):
+            accounts.append(dict(f, ledger=ledger))
+    net_by_voucher = {}                  # voucher_id -> [date, Dr - Cr] sirf cash/bank ledgers ka
+    if ids:
+        query = (db.session.query(Voucher.id, Voucher.voucher_date, VoucherEntry.side, func.sum(entry_cents()))
+                 .join(VoucherEntry, VoucherEntry.voucher_id == Voucher.id)
+                 .filter(VoucherEntry.ledger_id.in_(ids), Voucher.voucher_date >= date_from, Voucher.voucher_date <= date_to)
+                 .group_by(Voucher.id, Voucher.voucher_date, VoucherEntry.side))
+        for voucher_id, voucher_date, side, total in query.all():
+            slot = net_by_voucher.setdefault(voucher_id, [voucher_date, 0])
+            slot[1] += int(total or 0) if side == "Dr" else -int(total or 0)
+    opening = _sum(figs, ledgers)["open"]
+    months = []
+    for start, end in _month_starts(date_from, date_to):
+        inflow = sum(net for d, net in net_by_voucher.values() if start <= d <= end and net > 0)
+        outflow = sum(-net for d, net in net_by_voucher.values() if start <= d <= end and net < 0)
+        months.append({"start": start, "end": end, "open": opening, "inflow": inflow, "outflow": outflow, "close": opening + inflow - outflow})
+        opening = opening + inflow - outflow
+    totals = {"open": months[0]["open"] if months else 0, "inflow": sum(m["inflow"] for m in months), "outflow": sum(m["outflow"] for m in months),
+              "close": months[-1]["close"] if months else 0}
+    return months, accounts, totals
+
+
+def _ratio(a, b):
+    """a : b ko "1.85 : 1" jaisa likhta hai; b zero ho to None (report me "-")."""
+    return None if not b else a / b
+
+
+def ratio_analysis(date_from, date_to):
+    """Tally ke Ratio Analysis jaisa: Balance Sheet ke aankde (date_to tak) + P&L ke aankde (date_from..date_to). Return dict: figures (list of
+    (label, paise)), ratios (list of dict name / value / unit / how). value None = hisaab nahi ho sakta (jaise bikri zero)."""
+    tree = Tree()
+    figs = _figures(None, date_to)
+    period = _figures(date_from, date_to)
+    by_name = {}
+    for g in tree.groups.values():
+        by_name.setdefault(g.name, g)
+
+    def closing(name, sign):
+        g = by_name.get(name)
+        return sign * _sum(figs, tree.subtree_ledgers(g.id))["close"] if g else 0
+
+    def moved(name, sign):
+        g = by_name.get(name)
+        if not g:
+            return 0
+        t = _sum(period, tree.subtree_ledgers(g.id))
+        return sign * (t["dr"] - t["cr"])
+
+    cur_assets, cur_liab = closing("Current Assets", 1), closing("Current Liabilities", -1)
+    stock, debtors, creditors = closing("Stock-in-hand", 1), closing("Sundry Debtors", 1), closing("Sundry Creditors", -1)
+    cash_bank = closing("Cash-in-hand", 1) + closing("Bank Accounts", 1)
+    loans = closing("Loans", -1)
+    profit_to_date = rpt.profit_loss(None, date_to)["net"]
+    equity = closing("Capital Account", -1) + profit_to_date
+    sales, purchases = moved("Sales Accounts", -1), moved("Purchase Accounts", 1)
+    pl = profit_loss(date_from, date_to)
+    days = (date_to - date_from).days + 1
+    pct = lambda a, b: None if not b else a * 100.0 / b
+    figures = [("Current Assets", cur_assets), ("Current Liabilities", cur_liab), ("Working Capital", cur_assets - cur_liab), ("Cash and Bank", cash_bank),
+               ("Closing Stock", stock), ("Receivables (Sundry Debtors)", debtors), ("Payables (Sundry Creditors)", creditors), ("Loans (Liability)", loans),
+               ("Capital and Reserves (with profit)", equity), ("Sales in period", sales), ("Purchases in period", purchases),
+               ("Gross Profit in period", pl["gross"]), ("Net Profit in period", pl["net"])]
+    ratios = [
+        {"name": "Current Ratio", "value": _ratio(cur_assets, cur_liab), "unit": ": 1", "how": "Current Assets / Current Liabilities"},
+        {"name": "Quick Ratio", "value": _ratio(cur_assets - stock, cur_liab), "unit": ": 1", "how": "(Current Assets - Closing Stock) / Current Liabilities"},
+        {"name": "Debt / Equity", "value": _ratio(loans, equity), "unit": ": 1", "how": "Loans (Liability) / (Capital Account + Profit)"},
+        {"name": "Gross Profit %", "value": pct(pl["gross"], sales), "unit": "%", "how": "Gross Profit / Sales x 100 (this period)"},
+        {"name": "Net Profit %", "value": pct(pl["net"], sales), "unit": "%", "how": "Net Profit / Sales x 100 (this period)"},
+        {"name": "Return on Equity %", "value": pct(pl["net"], equity), "unit": "%", "how": "Net Profit (this period) / (Capital Account + Profit) x 100"},
+        {"name": "Receivable Turnover (days)", "value": None if not sales else debtors * days / float(sales), "unit": "days",
+         "how": "Receivables / Sales x days in the period"},
+        {"name": "Payable Turnover (days)", "value": None if not purchases else creditors * days / float(purchases), "unit": "days",
+         "how": "Payables / Purchases x days in the period"},
+    ]
+    return {"figures": figures, "ratios": ratios, "days": days}
+
+
 # ---------------- Formatting ----------------
 
 def inr(cents, blank_zero=False):

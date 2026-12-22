@@ -131,6 +131,8 @@ OVERRIDES = {
     # Tally reports (T5): Accounts reports View
     "tally.r_stockjournal": (("production_output", "accounts_reports"), None), "tally.r_stockjournal_view": (("production_output", "accounts_reports"), None),
     "tally.r_branches": (("accounts_reports",), None),         # 8.4
+    "tally.r_cash_flow": (("accounts_reports",), None),        # 8.5
+    "tally.r_ratios": (("accounts_reports",), None),           # 8.5
     "tally.r_daybook": (("accounts_reports",), None),"tally.r_trial_balance": (("accounts_reports",), None), "tally.r_group": (("accounts_reports",), None),
     "tally.r_ledger": (("accounts_reports",), None), "tally.r_ledger_pick": (("accounts_reports",), None), "tally.r_cashbook": (("accounts_reports",), None), "tally.r_cheques": (("accounts_reports",), None),
     # 8.2: CA ko Tally file (sirf padhna) = Accounts reports View

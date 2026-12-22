@@ -80,6 +80,22 @@ def r_branches():
     return render_template("tally_r_branches.html", group=group, rows=rows, total=total, **_ctx("Branch Accounts", date_from, date_to, today))
 
 
+# 8.5: Cash Flow (Display More Reports) — Cash + Bank ka mahine-wise aana jaana, aur har cash / bank account ka. Hisaab tally_reports.cash_flow me.
+@tally_bp.route("/tally/r/cash_flow")
+def r_cash_flow():
+    today, date_from, date_to = _period()
+    months, accounts, totals = TR.cash_flow(date_from, date_to)
+    return render_template("tally_r_cashflow.html", months=months, accounts=accounts, totals=totals, **_ctx("Cash Flow", date_from, date_to, today))
+
+
+# 8.5: Ratio Analysis (Gateway > Reports) — Current / Quick ratio, Debt-Equity, Profit %, Receivable / Payable days. Hisaab tally_reports.ratio_analysis me.
+@tally_bp.route("/tally/r/ratios")
+def r_ratios():
+    today, date_from, date_to = _period()
+    data = TR.ratio_analysis(date_from, date_to)
+    return render_template("tally_r_ratios.html", figures=data["figures"], ratios=data["ratios"], days=data["days"], **_ctx("Ratio Analysis", date_from, date_to, today))
+
+
 @tally_bp.route("/tally/r/group/<int:group_id>")
 def r_group(group_id):
     today, date_from, date_to = _period()

@@ -308,6 +308,11 @@ Yeh file **kyun** wala context store karti hai — jab bhi koi bada decision liy
 
 ## Key Decisions
 
+### Decision: Cash Flow aur Ratio Analysis sirf voucher_entries se, Contra net (2026-12-22, 8.5)
+- **Kya:** `tally_reports.cash_flow` har voucher ka cash/bank net (Dr - Cr) dekhta hai: + = inflow, - = outflow, isliye Contra na aamad na kharch. `ratio_analysis` Balance Sheet (date_to tak) aur P&L (period) ke wahi aankde use karta hai; Debt/Equity me equity = Capital Account + ab tak ka profit (Balance Sheet jaisa).
+- **Kyun:** Alag hisaab banane se Balance Sheet se mel nahi khata; ek hi source rakha. Contra ko inflow ginne se cash flow phool jaata.
+- **Dhyan:** Funds Flow nahi banaya. Ratio ki list Tally ke Principal Groups jaisi hai, client ne alag formula nahi diya.
+
 ### Decision: Branch ka hisaab = Tally jaisa ledger + Group Summary jaisi report, nayi table nahi (2026-12-22, 8.4)
 - **Kya:** Branch = "Branch / Divisions" group ka ledger. `/tally/r/branches` ek report hai jo `TR.group_summary` ko Given / Returned / Balance ke naam se dikhati hai. Bhejna = Payment (Dr), wapas = Receipt (Cr).
 - **Kyun:** Client ki maang (G7) ek line ki thi aur Tally me ye aise hi hota hai (Tally ka Branch / Divisions group). Isse paisa ledger me hi rehta hai, Trial Balance / Balance Sheet / XML export apne aap sahi rehte hain.
