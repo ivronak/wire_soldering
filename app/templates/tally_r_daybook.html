@@ -1,23 +1,24 @@
 {% extends "tally_report_base.html" %}
-{% block subtitle %}{% if vtype %} <span class="rep-sub">- {{ vtype }} vouchers</span>{% endif %}{% endblock %}
+{% block subtitle %}{% if vtype %} <span class="rep-sub">- {{ vtype }} vouchers</span>{% endif %}{% if verified %} <span class="rep-sub">- {{ 'Unverified' if verified == 'no' else 'Verified' }} only</span>{% endif %}{% endblock %}
 {% block report %}
 <table class="rep">
-  <thead><tr><th style="width:90px">Date</th><th>Particulars</th><th style="width:110px">Vch Type</th><th style="width:150px">Vch No.</th><th class="n" style="width:130px">Debit</th><th class="n" style="width:130px">Credit</th></tr></thead>
+  <thead><tr><th style="width:90px">Date</th><th>Particulars</th><th style="width:110px">Vch Type</th><th style="width:150px">Vch No.</th><th style="width:44px" title="Verified">Ver.</th><th class="n" style="width:130px">Debit</th><th class="n" style="width:130px">Credit</th></tr></thead>
   <tbody>
   {% for r in rows %}
     {% set v = r.voucher %}
-    <tr class="{{ 'row' if vurl(v) else '' }}" data-date="{{ v.voucher_date.isoformat() }}" {% if vurl(v) %}data-href="{{ vurl(v) }}"{% endif %}{% if v.source_type == 'manual' and not v.reverses_voucher_id and can_do('tally.voucher_new', 'GET') %} data-copy="{{ url_for('tally.voucher_new', vslug=v.voucher_type|lower, copy=v.id) }}"{% endif %}{% if v.source_type == 'manual' and can_do('tally.voucher_delete') %} data-delete="{{ url_for('tally.voucher_delete', voucher_id=v.id) }}" data-no="{{ v.voucher_no }}"{% endif %} style="{{ 'font-style:italic;opacity:.7' if v.status == 'Reversed' else '' }}">
+    {% set vp = ver_urls(v) if can_do('tally.voucher_verify') else (none, none) %}
+    <tr class="{{ 'row' if vurl(v) else '' }}" data-date="{{ v.voucher_date.isoformat() }}" data-verify="{{ vp[0] or '' }}" data-unverify="{{ vp[1] or '' }}" data-no="{{ v.voucher_no }}" {% if vurl(v) %}data-href="{{ vurl(v) }}"{% endif %}{% if v.source_type == 'manual' and not v.reverses_voucher_id and can_do('tally.voucher_new', 'GET') %} data-copy="{{ url_for('tally.voucher_new', vslug=v.voucher_type|lower, copy=v.id) }}"{% endif %}{% if v.source_type == 'manual' and can_do('tally.voucher_delete') %} data-delete="{{ url_for('tally.voucher_delete', voucher_id=v.id) }}" data-no="{{ v.voucher_no }}"{% endif %} style="{{ 'font-style:italic;opacity:.7' if v.status == 'Reversed' else '' }}">
       <td>{{ fmt(v.voucher_date) }}</td><td><b>{{ r.particulars }}</b>{% if r.more %} <span class="rep-sub">...</span>{% endif %}{% if v.status == 'Reversed' %} <span class="rep-sub">(cancelled)</span>{% endif %}</td>
-      <td>{{ (sales_types.get(v.source_id) if v.source_type == 'sales_invoice') or v.voucher_type }}</td><td>{{ v.voucher_no }}</td><td class="n">{{ inr(r.dr, true) }}</td><td class="n">{{ inr(r.cr, true) }}</td>
+      <td>{{ (sales_types.get(v.source_id) if v.source_type == 'sales_invoice') or v.voucher_type }}</td><td>{{ v.voucher_no }}</td><td class="vcol" title="{{ 'Verified by ' ~ (v.verified_by.full_name if v.verified_by else 'someone') ~ ' on ' ~ (v.verified_at|ist) if v.verified_at else '' }}">{{ '✓' if v.verified_at else '' }}</td><td class="n">{{ inr(r.dr, true) }}</td><td class="n">{{ inr(r.cr, true) }}</td>
     </tr>
   {% else %}
-    <tr><td colspan="6" class="rep-sub" style="padding:14px 6px">No vouchers in this period.</td></tr>
+    <tr><td colspan="7" class="rep-sub" style="padding:14px 6px">No vouchers in this period.</td></tr>
   {% endfor %}
   </tbody>
 </table>
 {% if total > rows|length %}<div class="rep-sub" style="margin-top:6px">Showing the first {{ rows|length }} of {{ total }} vouchers. Narrow the period with F2.</div>{% endif %}
 {% endblock %}
-{% block extra_bar %}<span><b>Alt+T</b>: Voucher type</span>{% if can_do('tally.voucher_new', 'GET') %}<span><b>Alt+2</b>: Duplicate</span><span><b>Alt+I</b>: Insert</span>{% endif %}{% if can_do('tally.voucher_delete') %}<span><b>Alt+D</b>: Delete</span>{% endif %}{% endblock %}
+{% block extra_bar %}<span><b>Alt+T</b>: Voucher type</span>{% if can_do('tally.voucher_new', 'GET') %}<span><b>Alt+2</b>: Duplicate</span><span><b>Alt+I</b>: Insert</span>{% endif %}{% if can_do('tally.voucher_delete') %}<span><b>Alt+D</b>: Delete</span>{% endif %}{% if can_do('tally.voucher_verify') %}<span><b>Alt+V</b>: Verify</span>{% endif %}<span><b>Alt+W</b>: Verified filter</span>{% endblock %}
 {% block extra_js %}
 <script>
   var TYPES = {{ vtypes|tojson }}, CUR = {{ (vtype or '')|tojson }};
@@ -46,6 +47,31 @@
     Tally.openPicker("Insert voucher", NEW, function (it) { location.href = it.data + (row ? "?date=" + row.dataset.date : ""); });
   };
   {% endif %}
+  // 8.3 Alt+V: chuni hui line ko verify / verify hata do. Page dobara load nahi hota, taaki agli line par seedha chalte raho
+  Tally.keys["alt+v"] = function () {
+    var row = document.querySelector("tr.row.sel");
+    if (!row) return;
+    var cell = row.querySelector(".vcol");
+    function post(url, done) {
+      fetch(url, { method: "POST" }).then(function (r) { return r.json(); }).then(function (res) {
+        if (res.success) { done(res); Tally.toast(res.message); } else Tally.message("Verify", res.error);
+      }).catch(function () { Tally.message("Error", "Could not reach the server."); });
+    }
+    if (row.dataset.verify) {
+      post(row.dataset.verify, function (res) { cell.textContent = "\u2713"; cell.title = res.tip; row.dataset.unverify = res.unverify_url; row.dataset.verify = ""; });
+    } else if (row.dataset.unverify) {
+      Tally.accept("Remove verification of " + row.dataset.no + " ?", function () {
+        post(row.dataset.unverify, function (res) { cell.textContent = ""; cell.title = ""; row.dataset.verify = res.verify_url; row.dataset.unverify = ""; });
+      });
+    } else Tally.message("Verify", "This voucher cannot be verified (cancelled or reversal voucher), or you do not have access.");
+  };
+  // 8.3 Alt+W: sab / sirf unverified / sirf verified
+  Tally.keys["alt+w"] = function () {
+    var items = [{ label: "All vouchers", data: "" }, { label: "Unverified only", data: "no" }, { label: "Verified only", data: "yes" }];
+    Tally.openPicker("Show", items, function (it) {
+      var u = new URL(location.href); if (it.data) u.searchParams.set("verified", it.data); else u.searchParams.delete("verified"); location.href = u.toString();
+    });
+  };
   Tally.keys["alt+t"] = function () {
     var items = [{ label: "All voucher types", data: "" }].concat(TYPES.map(function (t) { return { label: t, data: t }; }));
     Tally.openPicker("Voucher type", items, function (it) {

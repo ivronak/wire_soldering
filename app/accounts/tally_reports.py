@@ -251,10 +251,14 @@ def ledger_bills(ledger, as_on, balances=None):
 PARTY_AMOUNT_TYPES = ("Sales", "Credit note", "Purchase", "Debit note")
 
 
-def day_book_rows(date_from, date_to, vtype=None, limit=1000):
+def day_book_rows(date_from, date_to, vtype=None, limit=1000, verified=None):
     query = Voucher.query.filter(Voucher.voucher_date >= date_from, Voucher.voucher_date <= date_to, Voucher.status != "Deleted")
     if vtype:
         query = query.filter(Voucher.voucher_type == vtype)
+    if verified == "yes":                                   # 8.3: verify ka filter. "no" = jo abhi check hona baaki hai (chalu asli voucher)
+        query = query.filter(Voucher.verified_at.isnot(None))
+    elif verified == "no":
+        query = query.filter(Voucher.verified_at.is_(None), Voucher.status == "Posted", Voucher.reverses_voucher_id.is_(None))
     total = query.count()
     rows = []
     for v in query.order_by(Voucher.voucher_date, Voucher.id).limit(limit).all():

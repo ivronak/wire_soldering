@@ -308,6 +308,11 @@ Yeh file **kyun** wala context store karti hai — jab bhi koi bada decision liy
 
 ## Key Decisions
 
+### Decision: Entry verify = sirf nishaan, Vouchers Edit wala kar sakta hai, Alter par nishaan hat jaata hai (2026-12-22, 8.3)
+- **Kya:** `vouchers.verified_at` + `verified_by_id`. User ne 2 sawalon par chuna: (1) sirf nishaan + filter, reports / Alter par rok nahi; (2) verify wahi kare jiske paas Vouchers ka Edit hai (maker-checker alag nahi). Ek chhota fark: voucher Alter hote hi nishaan hat jaata hai.
+- **Kyun:** Client chahta hai ki accountant entries check karke "verify" mark kare (G6). Maker-checker ka rule client ne nahi maanga, isliye naya haq nahi banaya. Alter par nishaan na hatta to badli hui entry galat "checked" dikhti.
+- **Dhyan:** Agar client baad me "jisne entry daali wo apni verify na kare" maange to `app/tally/verify.py` me `created_by_id` ka check jodna hai.
+
 ### Decision: Tally XML export = zip of masters + vouchers, ledger Dr / Cr only (2026-12-22, 8.2)
 - **Kya:** `app/tally/export_xml.py`. Dr amount minus + ISDEEMEDPOSITIVE Yes, Cr plus (Tally ka niyam). Sirf user ke banaye groups jaate hain (system group Tally me pehle se hain; naam ka farak `TALLY_GROUP` me). `Credit note` / `Debit note` ka naam Tally jaisa, `Opening` = Journal. Company ka naam file me nahi, taaki CA ki chalu company me import ho.
 - **Kyun:** Client ko CA ko aisi file deni hai jo unke Tally me khule (F4). Tally ka backup hum bana nahi sakte, XML bana sakte hain (9 Dec ka "XML abhi nahi" ab client ki maang par palta).

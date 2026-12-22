@@ -133,6 +133,8 @@ OVERRIDES = {
     "tally.r_daybook": (("accounts_reports",), None),"tally.r_trial_balance": (("accounts_reports",), None), "tally.r_group": (("accounts_reports",), None),
     "tally.r_ledger": (("accounts_reports",), None), "tally.r_ledger_pick": (("accounts_reports",), None), "tally.r_cashbook": (("accounts_reports",), None), "tally.r_cheques": (("accounts_reports",), None),
     # 8.2: CA ko Tally file (sirf padhna) = Accounts reports View
+    # 8.3: Entry verify = Vouchers ka Edit (jo accountant voucher bhar / badal sakta hai)
+    "tally.voucher_verify": (("vouchers",), E), "tally.voucher_unverify": (("vouchers",), E),
     "tally.export_tally": (("accounts_reports",), None), "tally.export_tally_file": (("accounts_reports",), None),
     "tally.r_ledger_monthly": (("accounts_reports",), None), "tally.r_ledger_bills": (("accounts_reports",), None), "tally.account_books": (("accounts_reports",), None),
     # 5.5: Stock Summary me value dikhti hai, isliye Stock valuation ya Accounts reports ka View

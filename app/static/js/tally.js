@@ -334,7 +334,7 @@
     ["Inside a voucher", [["Ctrl+A", "Accept"], ["F2", "Date"], ["Alt+C", "New ledger"], ["Alt+R", "Bring back the last narration of the ledger"], ["Ctrl+H", "Change mode"],
       ["Alt+X", "Cancel voucher"], ["Alt+2", "Duplicate"], ["Alt+D", "Delete"], ["Ctrl+I", "e-Invoice (sales bill)"]]],
     ["Reports", [["F2 / Alt+F2", "Period of this report / of all reports"], ["Space", "Select a line"], ["Ctrl+R / Alt+U", "Hide lines / show them again"], ["Ctrl+F", "Filter lines"],
-      ["Alt+2 / Alt+D / Alt+I", "Day Book: duplicate / delete / insert voucher"], ["Alt+T", "Day Book: voucher type"], ["Alt+F1", "Balance Sheet: detailed"]]],
+      ["Alt+2 / Alt+D / Alt+I", "Day Book: duplicate / delete / insert voucher"], ["Alt+T", "Day Book: voucher type"], ["Alt+V / Alt+W", "Day Book: verify the line / show verified or unverified"], ["Alt+F1", "Balance Sheet: detailed"]]],
     ["Masters", [["Ctrl+Enter", "Alter the ledger or group on screen"]]]
   ];
   T.help = function () {

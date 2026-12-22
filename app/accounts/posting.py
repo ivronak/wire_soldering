@@ -132,6 +132,9 @@ def alter_voucher(voucher, voucher_date, lines, narration=None, by_id=None):
             voucher.entries.append(VoucherEntry(ledger=ledger, side=side, amount=cents / 100))
         voucher.voucher_date = voucher_date
         voucher.narration = (narration or "")[:255] or None
+        if voucher.verified_at is not None:                 # 8.3: badli hui entry ko purana "verified" nishaan nahi — dobara check hogi
+            voucher.verified_at = voucher.verified_by_id = None
+            changes.append("verification removed")
         log_voucher(voucher, "Altered", by_id=by_id, note="Changed: " + ", ".join(changes), before=before)
         session.flush()
     finally:

@@ -14,6 +14,7 @@ from app.extensions import db
 from app.models import ChartOfAccountsGroup, Ledger, SalesInvoice, SalesVoucherType, Voucher
 from app.production_orders.scheduler import today_ist
 from app.tally import share as SH
+from app.tally import verify as VER
 from app.tally.routes import COMPANY, allowed, current_period, shell_config, tally_bp
 
 
@@ -48,10 +49,11 @@ def _ctx(title, date_from, date_to, today, single=False, **extra):
 def r_daybook():
     today, date_from, date_to = _period()
     vtype = request.args.get("type") if request.args.get("type") in VOUCHER_TYPES else None
-    rows, total = TR.day_book_rows(date_from, date_to, vtype)
+    verified = request.args.get("verified") if request.args.get("verified") in ("yes", "no") else None       # 8.3
+    rows, total = TR.day_book_rows(date_from, date_to, vtype, verified=verified)
     # Sales bill ke saamne uska voucher type (Bill Sales, Cash Sales...) dikhana hai; invoice id -> naam
     sales_types = dict(db.session.query(SalesInvoice.id, SalesVoucherType.name).join(SalesVoucherType, SalesInvoice.sales_type_id == SalesVoucherType.id).all())
-    return render_template("tally_r_daybook.html", rows=rows, total=total, vtype=vtype, vtypes=list(VOUCHER_TYPES), sales_types=sales_types,
+    return render_template("tally_r_daybook.html", rows=rows, total=total, vtype=vtype, vtypes=list(VOUCHER_TYPES), sales_types=sales_types, verified=verified, ver_urls=VER.urls,
                            **_ctx("Day Book", date_from, date_to, today))
 
 
@@ -249,7 +251,8 @@ def voucher_view(voucher_id):
     if invoice is not None and invoice.status == "Posted" and v.status == "Posted" and allowed("sales_invoices.invoices_print", "GET"):
         print_url = url_for("sales_invoices.invoices_print", invoice_id=invoice.id, format="tally")
         share = SH.invoice_info(invoice, pdf_url=url_for("sales_invoices.invoices_print", invoice_id=invoice.id, format="tally", print=1))   # 6.4: Alt+M
-    return render_template("tally_voucher_view.html", print_url=print_url, share=share, einvoice_url=einvoice_url, invoice=invoice, type_name=type_name, v=v, items=TR.voucher_items(v), source=source_text(v), config=shell_config(back="history"), cancel_url=cancel_url,
+    verify_url, unverify_url = VER.urls(v)
+    return render_template("tally_voucher_view.html", verify_url=verify_url, unverify_url=unverify_url, print_url=print_url, share=share, einvoice_url=einvoice_url, invoice=invoice, type_name=type_name, v=v, items=TR.voucher_items(v), source=source_text(v), config=shell_config(back="history"), cancel_url=cancel_url,
                            inr=lambda amount: TR.inr(round(float(amount) * 100)), fmt=_fmt, can_alter=_voucher_url(v) is not None and "/alter" in (_voucher_url(v) or ""),
                            today_iso=today.isoformat())
 

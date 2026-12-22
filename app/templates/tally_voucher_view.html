@@ -12,6 +12,10 @@
 </div>
 <div class="rep-sub" style="margin-bottom:8px">{{ source }}{% if v.created_by %} &middot; entered by {{ v.created_by.full_name }}{% endif %}</div>
 
+{# 8.3: verify ki halat #}
+{% if v.verified_at %}<div class="rep-sub" style="margin-bottom:8px"><b>&#10003; Verified</b> by {{ v.verified_by.full_name if v.verified_by else 'someone' }} on {{ v.verified_at|ist }}</div>
+{% elif verify_url %}<div class="rep-sub" style="margin-bottom:8px">Not verified yet.</div>{% endif %}
+
 {% if items %}
   <div style="margin-bottom:6px"><b>{{ items.party }}</b>{% if items.ref %} <span class="rep-sub">(party bill no. {{ items.ref }})</span>{% endif %}</div>
   <table class="rep">
@@ -60,7 +64,7 @@
 {% endblock %}
 
 {% block bar %}
-  <span><b>Esc</b>: Back</span><span><b>Alt+G</b>: Go To</span>{% if print_url %}<span><b>Alt+P</b>: Print Tax Invoice</span><span><b>Alt+M</b>: E-mail / WhatsApp</span>{% elif items and items.doc_url %}<span><b>Alt+D</b>: Print / open document</span>{% endif %}{% if cancel_url %}<span><b>Alt+X</b>: Cancel</span>{% endif %}
+  <span><b>Esc</b>: Back</span><span><b>Alt+G</b>: Go To</span>{% if print_url %}<span><b>Alt+P</b>: Print Tax Invoice</span><span><b>Alt+M</b>: E-mail / WhatsApp</span>{% elif items and items.doc_url %}<span><b>Alt+D</b>: Print / open document</span>{% endif %}{% if cancel_url %}<span><b>Alt+X</b>: Cancel</span>{% endif %}{% if (verify_url or unverify_url) and can_do('tally.voucher_verify') %}<span><b>Alt+V</b>: {{ 'Remove verification' if unverify_url else 'Verify' }}</span>{% endif %}
 {% endblock %}
 
 {% block page_js %}
@@ -81,6 +85,16 @@
         if (res.success) location.href = res.redirect + (res.redirect.indexOf("?") > -1 ? "&" : "?") + "msg=" + encodeURIComponent(res.message); else Tally.message("Error", res.error);
       });
     });
+  };
+  {% endif %}
+  {% if (verify_url or unverify_url) and can_do('tally.voucher_verify') %}
+  Tally.keys["alt+v"] = function () {            // 8.3: verify / verify hata do, phir page dobara
+    function run() {
+      fetch({{ (verify_url or unverify_url)|tojson }}, { method: "POST" }).then(function (r) { return r.json(); }).then(function (res) {
+        if (res.success) location.reload(); else Tally.message("Verify", res.error);
+      }).catch(function () { Tally.message("Error", "Could not reach the server."); });
+    }
+    {% if unverify_url %}Tally.accept("Remove verification of {{ v.voucher_no }} ?", run);{% else %}run();{% endif %}
   };
   {% endif %}
   Tally.rows("tr.row");

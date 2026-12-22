@@ -1710,6 +1710,10 @@ class Voucher(CreatedAtMixin, db.Model):
     reversal_reason = db.Column(db.String(255), nullable=True)
     created_by_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
     created_by = db.relationship("User", foreign_keys=[created_by_id])
+    # 8.3: accountant ne entry check karke "verify" kiya. Sirf nishaan hai: figures / Alter par asar nahi, par Alter hote hi nishaan hat jaata hai.
+    verified_at = db.Column(db.DateTime, nullable=True)
+    verified_by_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
+    verified_by = db.relationship("User", foreign_keys=[verified_by_id])
     entries = db.relationship("VoucherEntry", back_populates="voucher", order_by="VoucherEntry.id")
 
     @property
@@ -1759,7 +1763,7 @@ class VoucherEditLog(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     voucher_id = db.Column(db.Integer, db.ForeignKey("vouchers.id"), nullable=False, index=True)
     voucher = db.relationship("Voucher", backref=db.backref("edit_log", order_by="VoucherEditLog.id"))
-    action = db.Column(db.String(12), nullable=False)                          # Created / Altered / Reversed
+    action = db.Column(db.String(12), nullable=False)                          # Created / Altered / Reversed / Verified / Unverified
     at = db.Column(db.DateTime, default=utc_now, nullable=False)
     by_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
     by = db.relationship("User", foreign_keys=[by_id])
