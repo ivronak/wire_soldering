@@ -136,7 +136,7 @@ OVERRIDES = {
     "tally.r_funds_flow": (("accounts_reports",), None),
     "tally.r_ratios": (("accounts_reports",), None),           # 8.5
     "tally.r_daybook": (("accounts_reports",), None),"tally.r_trial_balance": (("accounts_reports",), None), "tally.r_group": (("accounts_reports",), None),
-    "tally.r_ledger": (("accounts_reports",), None), "tally.r_ledger_pick": (("accounts_reports",), None), "tally.r_cashbook": (("accounts_reports",), None), "tally.r_cheques": (("accounts_reports",), None),
+    "tally.r_ledger": (("accounts_reports",), None), "tally.r_ledger_pick": (("accounts_reports",), None), "tally.goto_ledgers": (("accounts_reports",), None), "tally.r_cashbook": (("accounts_reports",), None), "tally.r_cheques": (("accounts_reports",), None),
     # 8.2: CA ko Tally file (sirf padhna) = Accounts reports View
     # 8.3: Entry verify = Vouchers ka Edit (jo accountant voucher bhar / badal sakta hai)
     "tally.voucher_verify": (("vouchers",), E), "tally.voucher_unverify": (("vouchers",), E),

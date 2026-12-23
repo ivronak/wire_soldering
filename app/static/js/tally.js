@@ -85,6 +85,8 @@
   };
   // 7.3: list me arrow se koi naam chuna hai? Tab khaali khaane par Enter "list khatam" nahi, wahi naam lena hai
   T.lookupMoved = function () { return LK.open && LK.moved; };
+  // Go To khulne ke baad ledger ke naam (server se aate hain) list me jod do
+  T.lookupAdd = function (items) { if (LK.open && LK.title === "Go To") { LK.items = LK.items.concat(items); render(); } };
   T.lookupClose = function () { LK.open = false; var el = $(".lookup"); if (el) el.classList.remove("open"); };
   // lookup khula ho aur focus uske input me ho to Up / Down / Enter / Esc yahan handle hote hain; true = key kha li
   function lookupKey(e) {
@@ -130,6 +132,15 @@
   T.openGoTo = function () {
     var was = document.activeElement;
     T.openPicker("Go To", cfg.goto.map(function (g) { return { label: g[0], right: g[2] || "", data: g }; }), function (it) { T.visit(it.data[1], was); });
+    // Tally jaisa: ledger ka naam type karo to seedha uska Ledger Vouchers khule (ledger list ek baar mangwa lete hain)
+    if (cfg.ledgers) {
+      if (!T.ledgerItems) {
+        fetch(cfg.ledgers, { credentials: "same-origin" }).then(function (r) { return r.ok ? r.json() : []; }).then(function (rows) {
+          T.ledgerItems = rows.map(function (g) { return { label: g[0], right: g[2] || "", data: g }; });
+          T.lookupAdd(T.ledgerItems);
+        }).catch(function () { T.ledgerItems = null; });
+      } else { T.lookupAdd(T.ledgerItems); }
+    }
   };
 
   /* ---------- 7.4: entry ke beech Go To = purani screen band nahi hoti (TallyPrime jaisa) ----------
@@ -410,7 +421,7 @@
     // F-keys: F4-F10, Alt+F5..F9 (cfg.keys.AF5 ...), Ctrl+F8 / F9 (CF8 ...). Link sirf unke jinki permission hai
     if (/^F([4-9]|10)$/.test(e.key) && !e.shiftKey && !(e.ctrlKey && e.altKey)) {
       var fkey = (e.ctrlKey ? "C" : e.altKey ? "A" : "") + e.key;
-      if (cfg.keys[fkey]) { e.preventDefault(); location.href = cfg.keys[fkey]; return; }
+      if (cfg.keys[fkey]) { e.preventDefault(); T.visit(cfg.keys[fkey], document.activeElement); return; }      // T.visit: bhari hui entry ho to Go To jaisa upar parat me khulta hai, entry nahi bigadti
     }
     if (e.key === "Escape") {
       e.preventDefault();

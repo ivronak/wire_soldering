@@ -262,7 +262,8 @@ def shell_config(back=None):
     today = today_ist()
     first, last = saved_period() or fy_bounds(current_fy(today))
     period = {"from": first.isoformat(), "to": last.isoformat(), "today": today.isoformat(), "url": url_for("tally.set_period")}
-    return {"goto": goto, "keys": keys, "top": top_menus(),"back": back or url_for("tally.gateway"), "gateway": url_for("tally.gateway"), "period": period}
+    ledgers_url = url_for("tally.goto_ledgers") if allowed("tally.goto_ledgers") else ""       # Go To me ledger naam se kholne ki list
+    return {"goto": goto, "ledgers": ledgers_url, "keys": keys, "top": top_menus(),"back": back or url_for("tally.gateway"), "gateway": url_for("tally.gateway"), "period": period}
 
 
 @tally_bp.route("/tally/period", methods=["POST"])

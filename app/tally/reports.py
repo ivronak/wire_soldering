@@ -4,7 +4,7 @@
 from datetime import date, datetime
 from itertools import zip_longest
 
-from flask import abort, render_template, request, url_for
+from flask import abort, jsonify, render_template, request, url_for
 
 from app.accounts import instruments as INS
 from app.accounts import tally_reports as TR
@@ -111,7 +111,12 @@ def r_funds_flow():
 def r_ratios():
     today, date_from, date_to = _period()
     data = TR.ratio_analysis(date_from, date_to, today)
-    return render_template("tally_r_ratios.html", groups=data["groups"], ratios=data["ratios"], days=data["days"], **_ctx("Ratio Analysis", date_from, date_to, today))
+    # F12 (Configure) = Show Explanation: Yes / No. Bracket wali lines (formula) dikhao ya chhupao; URL me ?explain=0
+    explain = request.args.get("explain") != "0"
+    args = request.args.to_dict()
+    args["explain"] = "1" if not explain else "0"
+    return render_template("tally_r_ratios.html", groups=data["groups"], ratios=data["ratios"], days=data["days"], explain=explain,
+                           explain_url=url_for("tally.r_ratios", **args), **_ctx("Ratio Analysis", date_from, date_to, today))
 
 @tally_bp.route("/tally/r/group/<int:group_id>")
 def r_group(group_id):
@@ -251,6 +256,16 @@ def _ledger_pick(title, ledgers):
 @tally_bp.route("/tally/r/ledgers")
 def r_ledger_pick():
     return _ledger_pick("Ledger Vouchers", Ledger.query.filter_by(is_active=True).order_by(Ledger.name).all())
+
+
+# Go To (Alt+G) me ledger ko naam se kholna: list tab mangti hai jab Go To khulta hai (har page ke config me saare ledger nahi bharte).
+# Sirf wahi dekh sakta hai jo ledger report khol sakta hai (guard_map me tally.goto_ledgers ki wahi permission)
+@tally_bp.route("/tally/goto/ledgers")
+def goto_ledgers():
+    items = []
+    for ledger in Ledger.query.filter_by(is_active=True).order_by(Ledger.name).all():
+        items.append([ledger.name, url_for("tally.r_ledger", ledger_id=ledger.id, **_q()), "Ledger: " + (ledger.group.name if ledger.group else "")])
+    return jsonify(items)
 
 
 # 5.7: Tally jaisi Cash/Bank Books — group aur ledger ke closing balance. Ledger -> Monthly Summary -> us mahine ke vouchers
