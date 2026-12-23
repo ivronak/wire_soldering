@@ -372,7 +372,7 @@ def balance_sheet(date_to, detail=False, year_start=None):
             "difference": right_total - left_total, "profit_opening": opening, "profit_current": net_profit - opening}
 
 
-# ---------------- 8.5: Cash Flow aur Ratio Analysis ----------------
+# ---------------- 8.5: Cash Flow, Funds Flow aur Ratio Analysis (asli TallyPrime jaisa, laptop par dekh kar) ----------------
 
 def _month_starts(date_from, date_to):
     """date_from se date_to tak har mahine ki (start, end) tareekh; pehle aur aakhri mahine period ke hisaab se kate hue."""
@@ -384,51 +384,106 @@ def _month_starts(date_from, date_to):
     return out
 
 
-def cash_flow(date_from, date_to):
-    """Cash-in-hand + Bank Accounts ka mahine-wise aana jaana. Ek voucher ke andar cash/bank ki taraf ka net dekhte hain, isliye Contra
-    (cash se bank) na aamad banta hai na kharch — wo sirf ek jeb se doosri me jaana hai. Return (months, accounts, totals), sab paise me."""
-    tree = Tree()
+def _cash_ledger_ids(tree):
+    """Cash-in-hand aur Bank Accounts (aur unke sub-group) ke ledger id."""
     group_ids = set()
     for g in tree.groups.values():
         if g.name in CASH_BANK_GROUPS:
             group_ids.update(tree.subtree_ids(g.id))
-    ledgers = [l for l in tree.ledgers if l.group_id in group_ids]
-    ids = [l.id for l in ledgers]
-    figs = _figures(date_from, date_to)
-    accounts = []
-    for ledger in ledgers:
-        f = figs.get(ledger.id)
-        if f and _nonzero(f):
-            accounts.append(dict(f, ledger=ledger))
-    net_by_voucher = {}                  # voucher_id -> [date, Dr - Cr] sirf cash/bank ledgers ka
-    if ids:
-        query = (db.session.query(Voucher.id, Voucher.voucher_date, VoucherEntry.side, func.sum(entry_cents()))
-                 .join(VoucherEntry, VoucherEntry.voucher_id == Voucher.id)
-                 .filter(VoucherEntry.ledger_id.in_(ids), Voucher.voucher_date >= date_from, Voucher.voucher_date <= date_to)
-                 .group_by(Voucher.id, Voucher.voucher_date, VoucherEntry.side))
-        for voucher_id, voucher_date, side, total in query.all():
-            slot = net_by_voucher.setdefault(voucher_id, [voucher_date, 0])
-            slot[1] += int(total or 0) if side == "Dr" else -int(total or 0)
-    opening = _sum(figs, ledgers)["open"]
+    return {l.id for l in tree.ledgers if l.group_id in group_ids}
+
+
+def _voucher_cash_net(ids, date_from, date_to):
+    """{voucher_id: [date, Dr - Cr]} sirf cash / bank ledger ka, jin voucher ka net zero nahi. Net + = paisa aaya, - = gaya.
+    Ek voucher ke andar net dekhte hain, isliye Contra (cash se bank) na aamad banta hai na kharch."""
+    out = {}
+    if not ids:
+        return out
+    query = (db.session.query(Voucher.id, Voucher.voucher_date, VoucherEntry.side, func.sum(entry_cents()))
+             .join(VoucherEntry, VoucherEntry.voucher_id == Voucher.id)
+             .filter(VoucherEntry.ledger_id.in_(ids), Voucher.voucher_date >= date_from, Voucher.voucher_date <= date_to)
+             .group_by(Voucher.id, Voucher.voucher_date, VoucherEntry.side))
+    for voucher_id, voucher_date, side, total in query.all():
+        slot = out.setdefault(voucher_id, [voucher_date, 0])
+        slot[1] += int(total or 0) if side == "Dr" else -int(total or 0)
+    return {k: v for k, v in out.items() if v[1]}
+
+
+def cash_flow(date_from, date_to):
+    """Tally ka Cash Flow: mahine-wise Inflow / Outflow / Nett Flow (Cash-in-hand + Bank Accounts). Return (months, totals), paise me."""
+    tree = Tree()
+    nets = _voucher_cash_net(_cash_ledger_ids(tree), date_from, date_to)
     months = []
     for start, end in _month_starts(date_from, date_to):
-        inflow = sum(net for d, net in net_by_voucher.values() if start <= d <= end and net > 0)
-        outflow = sum(-net for d, net in net_by_voucher.values() if start <= d <= end and net < 0)
-        months.append({"start": start, "end": end, "open": opening, "inflow": inflow, "outflow": outflow, "close": opening + inflow - outflow})
-        opening = opening + inflow - outflow
-    totals = {"open": months[0]["open"] if months else 0, "inflow": sum(m["inflow"] for m in months), "outflow": sum(m["outflow"] for m in months),
-              "close": months[-1]["close"] if months else 0}
-    return months, accounts, totals
+        inflow = sum(net for d, net in nets.values() if start <= d <= end and net > 0)
+        outflow = sum(-net for d, net in nets.values() if start <= d <= end and net < 0)
+        months.append({"start": start, "end": end, "inflow": inflow, "outflow": outflow, "net": inflow - outflow})
+    totals = {"inflow": sum(m["inflow"] for m in months), "outflow": sum(m["outflow"] for m in months)}
+    totals["net"] = totals["inflow"] - totals["outflow"]
+    return months, totals
+
+
+def cash_flow_summary(date_from, date_to):
+    """Tally ka Cash Flow Summary (mahine par Enter): paisa kis primary group se aaya (Inflow) aur kis group ko gaya (Outflow).
+    Voucher ke cash / bank ke baahar wale ledger ko unke primary group me jodte hain; har voucher me jod = uska cash net."""
+    tree = Tree()
+    ids = _cash_ledger_ids(tree)
+    nets = _voucher_cash_net(ids, date_from, date_to)
+    group_of = {l.id: l.group_id for l in tree.ledgers}
+    inflow, outflow = {}, {}
+    if nets:
+        query = (db.session.query(VoucherEntry.voucher_id, VoucherEntry.ledger_id, VoucherEntry.side, entry_cents())
+                 .join(Voucher, Voucher.id == VoucherEntry.voucher_id)
+                 .filter(Voucher.voucher_date >= date_from, Voucher.voucher_date <= date_to))
+        for voucher_id, ledger_id, side, cents in query.all():
+            slot = nets.get(voucher_id)
+            if slot is None or ledger_id in ids:
+                continue
+            name = tree.root(tree.groups[group_of[ledger_id]]).name
+            cents = int(cents or 0)             # entry_cents() pehle se paise me hai, dobara paise() nahi
+            if slot[1] > 0:                     # paisa aaya: samne wali taraf Cr
+                inflow[name] = inflow.get(name, 0) + (cents if side == "Cr" else -cents)
+            else:                               # paisa gaya: samne wali taraf Dr
+                outflow[name] = outflow.get(name, 0) + (cents if side == "Dr" else -cents)
+    listing = lambda d: sorted(((k, v) for k, v in d.items() if v), key=lambda kv: (-kv[1], kv[0]))
+    inflow_rows, outflow_rows = listing(inflow), listing(outflow)
+    inflow_total, outflow_total = sum(v for _k, v in inflow_rows), sum(v for _k, v in outflow_rows)
+    return {"inflow": inflow_rows, "outflow": outflow_rows, "inflow_total": inflow_total, "outflow_total": outflow_total, "nett": inflow_total - outflow_total}
+
+
+def funds_flow(date_from, date_to):
+    """Tally ka Funds Flow: mahine-wise Working Capital (Current Assets - Current Liabilities) Opening / Closing aur uska farak.
+    Working Capital Dr - Cr me (Dr plus). Return (months, totals), paise me."""
+    tree = Tree()
+    roots = [g for g in tree.groups.values() if g.name in ("Current Assets", "Current Liabilities")]
+
+    def working_capital(as_on):
+        figs = _figures(None, as_on)
+        return sum(_sum(figs, tree.subtree_ledgers(g.id))["close"] for g in roots)
+
+    opening = working_capital(date_from - timedelta(days=1))
+    # Asli Tally me jis mahine koi voucher nahi hota wahan Opening / Closing / Funds Flow teeno khali dikhte hain (laptop par dekha)
+    voucher_days = [d for d, in db.session.query(Voucher.voucher_date).filter(Voucher.voucher_date >= date_from, Voucher.voucher_date <= date_to).distinct()]
+    months = []
+    for start, end in _month_starts(date_from, date_to):
+        close = working_capital(end)
+        has_vouchers = any(start <= d <= end for d in voucher_days)
+        months.append({"start": start, "end": end, "open": opening, "close": close, "flow": close - opening, "blank": not has_vouchers})
+        opening = close
+    first = months[0]["open"] if months else 0
+    last = months[-1]["close"] if months else 0
+    return months, {"open": first, "close": last, "flow": last - first}
 
 
 def _ratio(a, b):
-    """a : b ko "1.85 : 1" jaisa likhta hai; b zero ho to None (report me "-")."""
-    return None if not b else a / b
+    """a / b; b zero ho to 0.0 (asli Tally me jaise Inventory Turnover 0.00 dikhta hai jab closing stock nahi)."""
+    return 0.0 if not b else a / float(b)
 
 
-def ratio_analysis(date_from, date_to):
-    """Tally ke Ratio Analysis jaisa: Balance Sheet ke aankde (date_to tak) + P&L ke aankde (date_from..date_to). Return dict: figures (list of
-    (label, paise)), ratios (list of dict name / value / unit / how). value None = hisaab nahi ho sakta (jaise bikri zero)."""
+def ratio_analysis(date_from, date_to, today):
+    """Tally ke Ratio Analysis jaisa. Balance Sheet ke aankde date_to tak, P&L ke aankde date_from..date_to.
+    Return dict: groups (Principal Groups, har ek: label / amount (Dr - Cr paise) ya number / due (paise) / link) aur
+    ratios (Principal Ratios: label / value / unit / note). value None = hisaab nahi ho sakta (jaise bikri zero)."""
     tree = Tree()
     figs = _figures(None, date_to)
     period = _figures(date_from, date_to)
@@ -436,44 +491,63 @@ def ratio_analysis(date_from, date_to):
     for g in tree.groups.values():
         by_name.setdefault(g.name, g)
 
-    def closing(name, sign):
+    def closing(name):                     # date_to tak ka balance, Dr - Cr
         g = by_name.get(name)
-        return sign * _sum(figs, tree.subtree_ledgers(g.id))["close"] if g else 0
+        return _sum(figs, tree.subtree_ledgers(g.id))["close"] if g else 0
 
-    def moved(name, sign):
+    def moved(name):                       # sirf period ki hilchal, Dr - Cr
         g = by_name.get(name)
         if not g:
             return 0
         t = _sum(period, tree.subtree_ledgers(g.id))
-        return sign * (t["dr"] - t["cr"])
+        return t["dr"] - t["cr"]
 
-    cur_assets, cur_liab = closing("Current Assets", 1), closing("Current Liabilities", -1)
-    stock, debtors, creditors = closing("Stock-in-hand", 1), closing("Sundry Debtors", 1), closing("Sundry Creditors", -1)
-    cash_bank = closing("Cash-in-hand", 1) + closing("Bank Accounts", 1)
-    loans = closing("Loans", -1)
+    def gid(name):
+        return by_name[name].id if name in by_name else None
+
+    working_capital = closing("Current Assets") + closing("Current Liabilities")       # Dr plus
+    cur_assets, cur_liab = closing("Current Assets"), -closing("Current Liabilities")
+    stock, debtors, creditors = closing("Stock-in-hand"), closing("Sundry Debtors"), -closing("Sundry Creditors")
+    loans = -closing("Loans")
     profit_to_date = rpt.profit_loss(None, date_to)["net"]
-    equity = closing("Capital Account", -1) + profit_to_date
-    sales, purchases = moved("Sales Accounts", -1), moved("Purchase Accounts", 1)
+    equity = -closing("Capital Account") + profit_to_date
+    sales, purchases = -moved("Sales Accounts"), moved("Purchase Accounts")
+    direct_exp, indirect_exp = moved("Direct Expenses"), moved("Indirect Expenses")
     pl = profit_loss(date_from, date_to)
+    net, gross = pl["net"], pl["gross"]
     days = (date_to - date_from).days + 1
-    pct = lambda a, b: None if not b else a * 100.0 / b
-    figures = [("Current Assets", cur_assets), ("Current Liabilities", cur_liab), ("Working Capital", cur_assets - cur_liab), ("Cash and Bank", cash_bank),
-               ("Closing Stock", stock), ("Receivables (Sundry Debtors)", debtors), ("Payables (Sundry Creditors)", creditors), ("Loans (Liability)", loans),
-               ("Capital and Reserves (with profit)", equity), ("Sales in period", sales), ("Purchases in period", purchases),
-               ("Gross Profit in period", pl["gross"]), ("Net Profit in period", pl["net"])]
-    ratios = [
-        {"name": "Current Ratio", "value": _ratio(cur_assets, cur_liab), "unit": ": 1", "how": "Current Assets / Current Liabilities"},
-        {"name": "Quick Ratio", "value": _ratio(cur_assets - stock, cur_liab), "unit": ": 1", "how": "(Current Assets - Closing Stock) / Current Liabilities"},
-        {"name": "Debt / Equity", "value": _ratio(loans, equity), "unit": ": 1", "how": "Loans (Liability) / (Capital Account + Profit)"},
-        {"name": "Gross Profit %", "value": pct(pl["gross"], sales), "unit": "%", "how": "Gross Profit / Sales x 100 (this period)"},
-        {"name": "Net Profit %", "value": pct(pl["net"], sales), "unit": "%", "how": "Net Profit / Sales x 100 (this period)"},
-        {"name": "Return on Equity %", "value": pct(pl["net"], equity), "unit": "%", "how": "Net Profit (this period) / (Capital Account + Profit) x 100"},
-        {"name": "Receivable Turnover (days)", "value": None if not sales else debtors * days / float(sales), "unit": "days",
-         "how": "Receivables / Sales x days in the period"},
-        {"name": "Payable Turnover (days)", "value": None if not purchases else creditors * days / float(purchases), "unit": "days",
-         "how": "Payables / Purchases x days in the period"},
+    pct = lambda a, b: 0.0 if not b else a * 100.0 / b
+    # "(due till today)": wo pending bill jinki due date aaj tak nikal chuki (Receivables / Payables ki late wali buckets)
+    on = min(date_to, today)
+    late = lambda totals: sum(v for k, v in totals.items() if k not in ("net", "current"))
+    debtors_due = late(outstanding("receivable", on)[1])
+    creditors_due = late(outstanding("payable", on)[1])
+    groups = [
+        {"label": "Working Capital", "note": "(Current Assets-Current Liabilities)", "amount": working_capital, "to": "funds_flow"},
+        {"label": "Cash-in-Hand", "amount": closing("Cash-in-hand")},
+        {"label": "Bank Accounts", "amount": closing("Bank Accounts")},
+        {"label": "Bank OD A/c", "amount": closing("Bank OD A/c")},
+        {"label": "Sundry Debtors", "amount": debtors, "due": debtors_due, "group_id": gid("Sundry Debtors")},
+        {"label": "Sundry Creditors", "amount": -creditors, "due": -creditors_due, "group_id": gid("Sundry Creditors")},
+        {"label": "Sales Accounts", "amount": -sales},
+        {"label": "Purchase Accounts", "amount": purchases},
+        {"label": "Stock-in-Hand", "amount": stock},
+        {"label": "Nett Profit", "amount": -net},
+        {"label": "Wkg. Capital Turnover", "note": "(Sales Accounts / Working Capital)", "number": _ratio(sales, working_capital)},
+        {"label": "Inventory Turnover", "note": "(Sales Accounts / Closing Stock)", "number": _ratio(sales, stock)},
     ]
-    return {"figures": figures, "ratios": ratios, "days": days}
+    ratios = [
+        {"label": "Current Ratio", "note": "(Current Assets : Current Liabilities)", "value": _ratio(cur_assets, cur_liab), "unit": ": 1", "to": "balance_sheet"},
+        {"label": "Quick Ratio", "note": "(Current Assets-Stock-in-Hand : Current Liabilities)", "value": _ratio(cur_assets - stock, cur_liab), "unit": ": 1"},
+        {"label": "Debt/Equity Ratio", "note": "(Loans (Liability) : Capital Account + Nett Profit)", "value": _ratio(loans, equity), "unit": ": 1"},
+        {"label": "Gross Profit %", "value": pct(gross, sales), "unit": "%"},
+        {"label": "Nett Profit %", "value": pct(net, sales), "unit": "%"},
+        {"label": "Operating Cost %", "note": "(as percentage of Sales Accounts)", "value": pct(purchases + direct_exp + indirect_exp, sales), "unit": "%"},
+        {"label": "Recv. Turnover in days", "note": "(payment performance of Debtors)", "value": 0.0 if not sales else debtors * days / float(sales), "unit": "days"},
+        {"label": "Return on Investment %", "note": "(Nett Profit / Capital Account + Nett Profit )", "value": pct(net, equity), "unit": "%"},
+        {"label": "Return on Wkg. Capital %", "note": "(Nett Profit / Working Capital) %", "value": pct(net, working_capital), "unit": "%"},
+    ]
+    return {"groups": groups, "ratios": ratios, "days": days}
 
 
 # ---------------- Formatting ----------------

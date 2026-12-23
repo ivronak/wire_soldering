@@ -19,7 +19,10 @@ from app.production_orders.scheduler import today_ist
 from app.tally.routes import COMPANY, current_period, shell_config, tally_bp
 
 # Hamare system groups ke naam jahan TallyPrime ke asli naam se alag hain (baaki same hain, Tally naam ke case ka farak nahi maanta)
-TALLY_GROUP = {"Loans": "Loans (Liability)", "Misc. Expenses (ASSET)": "Misc Expenses (ASSET)", "Cash-in-hand": "Cash-in-Hand", "Stock-in-hand": "Stock-in-Hand"}
+TALLY_GROUP = {"Loans": "Loans (Liability)", "Misc. Expenses (ASSET)": "Misc Expenses (ASSET)", "Cash-in-hand": "Cash-in-Hand",
+               # Tally me inventory chalu ho to Stock-in-Hand group ka ledger voucher me use nahi ho sakta (laptop par dummy company me dekha),
+               # aur hamari books me khareed / bikri seedhe Stock-in-hand ledger me jaati hai. Isliye ye ledger "Current Assets" me bhejte hain.
+               "Stock-in-hand": "Current Assets"}
 VOUCHER_TYPE = {"Credit note": "Credit Note", "Debit note": "Debit Note", "Opening": "Journal"}       # Opening voucher Tally me Journal ban kar jaata hai
 PARTY_GROUPS = ("Sundry Debtors", "Sundry Creditors")
 GST_START = "20170701"                                                                             # GST ki shuruaat; registration "applicable from" ke liye
@@ -43,6 +46,14 @@ def _add(parent, tag, value=None, **attrs):
     if value is not None:
         node.text = _text(value)
     return node
+
+
+def _add_name(node, name):
+    # TallyPrime import master ka naam sirf attribute se nahi padhta; child element me bhi chahiye
+    # (warna "Master name is missing" error aata hai). Tally ke apne export jaisa: LANGUAGENAME.LIST > NAME.LIST > NAME
+    lang = _add(node, "LANGUAGENAME.LIST")
+    _add(_add(lang, "NAME.LIST", TYPE="String"), "NAME", name)
+    _add(lang, "LANGUAGEID", "1033")
 
 
 def _envelope(report):
@@ -101,9 +112,11 @@ def masters_xml():
     for group in _groups():
         node = _add(_message(data), "GROUP", NAME=group.name, RESERVEDNAME="")
         _add(node, "PARENT", _group_name(group.parent) if group.parent else "")
+        _add_name(node, group.name)
     for ledger in Ledger.query.order_by(Ledger.id).all():
         node = _add(_message(data), "LEDGER", NAME=ledger.name, RESERVEDNAME="")
         _add(node, "PARENT", _group_name(ledger.group))
+        _add_name(node, ledger.name)
         if _party_kind(ledger.group) and ledger.bill_by_bill is not None:
             _add(node, "ISBILLWISEON", "Yes" if ledger.bill_by_bill else "No")
         if ledger.phone:

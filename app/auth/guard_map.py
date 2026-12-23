@@ -132,6 +132,8 @@ OVERRIDES = {
     "tally.r_stockjournal": (("production_output", "accounts_reports"), None), "tally.r_stockjournal_view": (("production_output", "accounts_reports"), None),
     "tally.r_branches": (("accounts_reports",), None),         # 8.4
     "tally.r_cash_flow": (("accounts_reports",), None),        # 8.5
+    "tally.r_cash_flow_summary": (("accounts_reports",), None),
+    "tally.r_funds_flow": (("accounts_reports",), None),
     "tally.r_ratios": (("accounts_reports",), None),           # 8.5
     "tally.r_daybook": (("accounts_reports",), None),"tally.r_trial_balance": (("accounts_reports",), None), "tally.r_group": (("accounts_reports",), None),
     "tally.r_ledger": (("accounts_reports",), None), "tally.r_ledger_pick": (("accounts_reports",), None), "tally.r_cashbook": (("accounts_reports",), None), "tally.r_cheques": (("accounts_reports",), None),

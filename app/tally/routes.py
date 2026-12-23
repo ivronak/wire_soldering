@@ -75,6 +75,7 @@ MORE_REPORTS = [
     ("Trial Balance", "tally.r_trial_balance", {}),
     ("Day Book", "tally.r_daybook", {}),
     ("Cash Flow", "tally.r_cash_flow", {}),                 # 8.5
+    ("Funds Flow", "tally.r_funds_flow", {}),               # 8.5
     ("gap",),
     ("Account Books", "tally.account_books", {}),
     ("Statements of Accounts", "tally.statements", {}),

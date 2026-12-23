@@ -308,6 +308,16 @@ Yeh file **kyun** wala context store karti hai — jab bhi koi bada decision liy
 
 ## Key Decisions
 
+### Decision: Tally export me Stock-in-hand ledger Current Assets me jaata hai (2026-12-23)
+- **Kya:** CA ko jaane wali XML me hamara Stock-in-hand ledger Stock-in-Hand group ke bajay Current Assets group me export hota hai.
+- **Kyun:** dummy TallyPrime company me test kiya: jab Maintain Inventory chalu ho, Tally Stock-in-Hand group ke ledger ko voucher me nahi leta (Integrate Accounts with Inventory = No karne par bhi nahi). Hamari books perpetual hain (khareed / bikri seedhe is ledger me), to 6 me se 6 voucher (Purchase, Debit Note, Sales, Journals) fail hue; Current Assets me rakhne par sab 9 import hue aur P&L, Balance Sheet, Ratios, Cash Flow, Funds Flow Tally se hubahu mile.
+- **Dhyan:** Tally ke Ratio Analysis me ab Stock-in-Hand line 0 aur Quick Ratio / Inventory Turnover hamare se alag aayenge (hamare ERP me stock Stock-in-Hand group me hi hai). Ledger / group ka naam export me LANGUAGENAME.LIST > NAME.LIST > NAME ke saath jaata hai, warna Tally 'Master name is missing' deta hai.
+
+### Decision: Client Wire Soldering ka hi hai; plywood wali Tally company sirf reference (2026-12-22)
+- **Kya:** Hardik ne bataya: laptop par jo TallyPrime data hai (plywood client ki companies, jaise Jay Gurudev) wo sirf asli Tally kaisa dikhta hai ye dekhne ke liye laya gaya. Hamara client **Wire Soldering** hai aur uske paas abhi koi Tally nahi; hum uska Tally-jaisa system ERP me bana rahe hain.
+- **Kyun likha:** laptop wale Claude session ne ise galat client ka mismatch samajh kar flag kiya tha; aage koi ise dobara na uthaye.
+- **Dhyan:** plywood company me kuch badalna / import nahi; test sirf alag dummy company me.
+
 ### Decision: Step 1-8 live deploy ho gaya (2026-12-22)
 - **Kya:** Hardik ke kehne par main push + live deploy (`scripts/deploy_update.sh`, 11 migrations) + live Accountant permissions. Live HEAD `cab4df1`, DB `e8c3a7d1b9f2`.
 - **Dhyan:** live Python 3.9 hai, isliye poora `requirements.txt` wahan install nahi hota (alembic 1.20 wagairah 3.10+ maangte hain); sirf naya `segno==1.6.6` alag se install kiya. Deploy script pip install nahi karti.

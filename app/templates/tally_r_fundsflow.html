@@ -1,0 +1,16 @@
+{% extends "tally_report_base.html" %}
+{# 8.5: Funds Flow — mahine-wise Working Capital (Current Assets - Current Liabilities): Opening, Closing aur Funds Flow. Mahine par Enter = us din ki Balance Sheet. #}
+{% block report %}
+<table class="rep">
+  <thead><tr><th>Particulars</th><th class="n" colspan="2">Working Capital</th><th class="n" style="width:170px">Funds Flow</th></tr>
+    <tr><th></th><th class="n" style="width:170px">Opening</th><th class="n" style="width:170px">Closing</th><th></th></tr></thead>
+  <tbody>
+  {% for m in months %}
+    <tr class="row" data-href="{{ url_for('tally.r_balance_sheet', **{'from': m.start.isoformat(), 'to': m.end.isoformat()}) }}"><td>{{ m.start.strftime('%B %Y') }}</td>
+      <td class="n">{{ dr_cr(m.open) if m.open and not m.blank else '' }}</td><td class="n">{{ dr_cr(m.close) if m.close and not m.blank else '' }}</td><td class="n">{{ inr(m.flow, true) if not m.blank else '' }}</td></tr>
+  {% endfor %}
+  <tr class="tot"><td>Grand Total</td><td class="n">{{ dr_cr(totals.open) if totals.open else '' }}</td><td class="n">{{ dr_cr(totals.close) if totals.close else '' }}</td><td class="n">{{ inr(totals.flow) }}</td></tr>
+  </tbody>
+</table>
+<div class="rep-sub" style="margin-top:8px">Working Capital = Current Assets - Current Liabilities. Funds Flow = Closing - Opening (a minus means working capital went down). Press Enter on a month for the Balance Sheet.</div>
+{% endblock %}

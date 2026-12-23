@@ -1,27 +1,32 @@
 ﻿{% extends "tally_report_base.html" %}
-{# 8.5: Cash Flow — Cash-in-hand + Bank Accounts ka mahine-wise Opening / Inflow / Outflow / Closing, neeche har cash-bank account. #}
+{# 8.5: Cash Flow, asli TallyPrime jaisa: Particulars | Inflow | Outflow | Nett Flow, mahine-wise, Grand Total, neeche bar graph. Mahine par Enter = Cash Flow Summary. #}
 {% block report %}
 <table class="rep">
-  <thead><tr><th>Particulars</th><th class="n" style="width:150px">Opening Balance</th><th class="n" style="width:150px">Inflow</th><th class="n" style="width:150px">Outflow</th><th class="n" style="width:150px">Closing Balance</th></tr></thead>
+  <thead><tr><th>Particulars</th><th class="n" colspan="2">Cash Movement</th><th class="n" style="width:170px">Nett Flow</th></tr>
+    <tr><th></th><th class="n" style="width:170px">Inflow</th><th class="n" style="width:170px">Outflow</th><th></th></tr></thead>
   <tbody>
   {% for m in months %}
-    <tr class="row" data-href="{{ url_for('tally.r_daybook', **{'from': m.start.isoformat(), 'to': m.end.isoformat()}) }}"><td>{{ m.start.strftime('%B %Y') }}</td>
-      <td class="n">{{ dr_cr(m.open) if m.open else '' }}</td><td class="n">{{ inr(m.inflow, true) }}</td><td class="n">{{ inr(m.outflow, true) }}</td><td class="n">{{ dr_cr(m.close) if m.close else '0.00' }}</td></tr>
+    <tr class="row" data-href="{{ url_for('tally.r_cash_flow_summary', **{'from': m.start.isoformat(), 'to': m.end.isoformat()}) }}"><td>{{ m.start.strftime('%B %Y') }}</td>
+      <td class="n">{{ inr(m.inflow, true) }}</td><td class="n">{{ inr(m.outflow, true) }}</td><td class="n">{{ inr(m.net, true) }}</td></tr>
   {% endfor %}
-  <tr class="tot"><td>Total</td><td class="n">{{ dr_cr(totals.open) if totals.open else '' }}</td><td class="n">{{ inr(totals.inflow) }}</td><td class="n">{{ inr(totals.outflow) }}</td><td class="n">{{ dr_cr(totals.close) if totals.close else '0.00' }}</td></tr>
+  <tr class="tot"><td>Grand Total</td><td class="n">{{ inr(totals.inflow) }}</td><td class="n">{{ inr(totals.outflow) }}</td><td class="n">{{ inr(totals.net) }}</td></tr>
   </tbody>
 </table>
-<div class="rep-sub" style="margin:14px 0 4px"><b>Cash and bank accounts</b></div>
-<table class="rep">
-  <thead><tr><th>Account</th><th class="n" style="width:150px">Opening Balance</th><th class="n" style="width:150px">Debit</th><th class="n" style="width:150px">Credit</th><th class="n" style="width:150px">Closing Balance</th></tr></thead>
-  <tbody>
-  {% for a in accounts %}
-    <tr class="row" data-href="{{ url_for('tally.r_ledger', ledger_id=a.ledger.id, **qs) }}"><td>{{ a.ledger.name }}</td>
-      <td class="n">{{ dr_cr(a.open) if a.open else '' }}</td><td class="n">{{ inr(a.dr, true) }}</td><td class="n">{{ inr(a.cr, true) }}</td><td class="n">{{ dr_cr(a.close) if a.close else '0.00' }}</td></tr>
-  {% else %}
-    <tr><td colspan="5" class="rep-sub" style="padding:14px 6px">No cash or bank entries in this period.</td></tr>
+{# Tally jaisa mahine ka bar graph: do rang ki bar (Inflow / Outflow). Sabse badi rakam = poori unchai #}
+{% set peak = (months|map(attribute='inflow')|list + months|map(attribute='outflow')|list)|max %}
+{% if peak %}
+<div class="month-graph">
+  {% for m in months %}
+  <div class="mg-col">
+    <div class="mg-pair">
+      <span class="mg-dr" style="height:{{ (m.inflow / peak * 100)|round(1) }}%" title="{{ m.start.strftime('%B') }} Inflow {{ inr(m.inflow) }}"></span>
+      <span class="mg-cr" style="height:{{ (m.outflow / peak * 100)|round(1) }}%" title="{{ m.start.strftime('%B') }} Outflow {{ inr(m.outflow) }}"></span>
+    </div>
+    {{ m.start.strftime('%b') }}
+  </div>
   {% endfor %}
-  </tbody>
-</table>
-<div class="rep-sub" style="margin-top:8px">Inflow and Outflow count the net cash and bank movement of each voucher, so a transfer from cash to bank (Contra) is not shown as money in or out. Press Enter on a month to see its vouchers.</div>
+</div>
+<div class="rep-sub no-export"><span class="mg-key mg-dr"></span> Inflow &nbsp; <span class="mg-key mg-cr"></span> Outflow</div>
+{% endif %}
+<div class="rep-sub" style="margin-top:8px">Cash and bank only. A transfer between cash and bank (Contra) is not counted as inflow or outflow. Press Enter on a month for its Cash Flow Summary.</div>
 {% endblock %}

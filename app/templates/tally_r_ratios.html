@@ -1,24 +1,28 @@
 ﻿{% extends "tally_report_base.html" %}
-{# 8.5: Ratio Analysis — pehle aankde (Balance Sheet / P&L se), phir unse bane ratio aur har ratio ka formula. #}
+{# 8.5: Ratio Analysis, asli TallyPrime jaisa: baayen Principal Groups (Dr/Cr rakam), daayen Principal Ratios (value + italic formula). Do ek-ek column ki table. #}
 {% block report %}
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start">
 <table class="rep">
-  <thead><tr><th>Particulars</th><th class="n" style="width:180px">Amount</th></tr></thead>
+  <thead><tr><th>Principal Groups</th><th class="n" style="width:170px"></th></tr></thead>
   <tbody>
-  {% for label, amount in figures %}
-    <tr><td>{{ label }}</td><td class="n">{{ inr(amount) }}</td></tr>
+  {% for g in groups %}
+    {% if g.to == 'funds_flow' %}{% set href = url_for('tally.r_funds_flow', **q) %}
+    {% elif g.group_id %}{% set href = url_for('tally.r_group', group_id=g.group_id, **q) %}
+    {% else %}{% set href = '' %}{% endif %}
+    <tr class="row" {% if href %}data-href="{{ href }}"{% endif %}><td>{{ g.label }}{% if g.note %}<div class="rep-sub">{{ g.note }}</div>{% endif %}{% if g.due is defined %}<div class="rep-sub">(due till today)</div>{% endif %}</td>
+      <td class="n">{% if g.number is defined %}{% if g.number is none %}-{% else %}{{ '%.2f'|format(g.number) }}{% endif %}{% else %}{{ dr_cr(g.amount) }}{% endif %}{% if g.due is defined %}<div class="rep-sub">{{ dr_cr(g.due) }}</div>{% endif %}</td></tr>
   {% endfor %}
   </tbody>
 </table>
-<div class="rep-sub" style="margin:14px 0 4px"><b>Ratios</b></div>
 <table class="rep">
-  <thead><tr><th>Ratio</th><th class="n" style="width:130px">Value</th><th>How it is worked out</th></tr></thead>
+  <thead><tr><th>Principal Ratios</th><th class="n" style="width:170px"></th></tr></thead>
   <tbody>
   {% for r in ratios %}
-    <tr><td>{{ r.name }}</td>
-      <td class="n">{% if r.value is none %}-{% elif r.unit == ': 1' %}{{ '%.2f'|format(r.value) }} : 1{% elif r.unit == '%' %}{{ '%.2f'|format(r.value) }} %{% else %}{{ '%.0f'|format(r.value) }} days{% endif %}</td>
-      <td class="rep-sub">{{ r.how }}</td></tr>
+    <tr class="row" {% if r.to == 'balance_sheet' %}data-href="{{ url_for('tally.r_balance_sheet', **q) }}"{% endif %}><td>{{ r.label }}{% if r.note %}<div class="rep-sub">{{ r.note }}</div>{% endif %}</td>
+      <td class="n">{% if r.value is none %}-{% elif r.unit == ': 1' %}{{ '%.2f'|format(r.value) }} : 1{% elif r.unit == '%' %}{{ '%.2f'|format(r.value) }} %{% else %}{{ '%.2f'|format(r.value) }} days{% endif %}</td></tr>
   {% endfor %}
   </tbody>
 </table>
-<div class="rep-sub" style="margin-top:8px">Balance Sheet figures are as on {{ fmt(date_to) }}. Sales, purchases and profit are for the period {{ period }} ({{ days }} days); press F2 to change it. A dash means the ratio cannot be worked out (for example, no sales in the period). Closing stock is whatever the books hold; stock is kept perpetually.</div>
+</div>
+<div class="rep-sub" style="margin-top:10px">Balance figures are as on {{ fmt(date_to) }}. Sales, purchases and profit are for {{ period }} ({{ days }} days); press F2 to change the period. A dash means the ratio cannot be worked out (for example, no sales in the period). Press Enter on Working Capital for Funds Flow, on Sundry Debtors or Creditors for the group, and on Current Ratio for the Balance Sheet.</div>
 {% endblock %}

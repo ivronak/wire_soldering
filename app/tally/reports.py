@@ -2,6 +2,7 @@
 # Drill-down: Trial Balance / Balance Sheet / P&L -> Group Summary -> Ledger Vouchers -> Voucher (Alter). Esc = pichhli report (browser history).
 # F2 = period badlo (URL ?from=&to=, drill-down links me bhi saath jaata hai). Hisaab app/accounts/tally_reports.py me. Permission: Accounts reports View.
 from datetime import date, datetime
+from itertools import zip_longest
 
 from flask import abort, render_template, request, url_for
 
@@ -80,21 +81,37 @@ def r_branches():
     return render_template("tally_r_branches.html", group=group, rows=rows, total=total, **_ctx("Branch Accounts", date_from, date_to, today))
 
 
-# 8.5: Cash Flow (Display More Reports) — Cash + Bank ka mahine-wise aana jaana, aur har cash / bank account ka. Hisaab tally_reports.cash_flow me.
+# 8.5: Cash Flow (Display More Reports, C): mahine-wise Inflow / Outflow / Nett Flow. Mahine par Enter = Cash Flow Summary (kis group se aaya / gaya).
+# Asli TallyPrime ki screen dekh kar banaya (laptop wale session se). Hisaab tally_reports.cash_flow / cash_flow_summary me.
 @tally_bp.route("/tally/r/cash_flow")
 def r_cash_flow():
     today, date_from, date_to = _period()
-    months, accounts, totals = TR.cash_flow(date_from, date_to)
-    return render_template("tally_r_cashflow.html", months=months, accounts=accounts, totals=totals, **_ctx("Cash Flow", date_from, date_to, today))
+    months, totals = TR.cash_flow(date_from, date_to)
+    return render_template("tally_r_cashflow.html", months=months, totals=totals, **_ctx("Cash Flow", date_from, date_to, today))
 
 
-# 8.5: Ratio Analysis (Gateway > Reports) — Current / Quick ratio, Debt-Equity, Profit %, Receivable / Payable days. Hisaab tally_reports.ratio_analysis me.
+@tally_bp.route("/tally/r/cash_flow/summary")
+def r_cash_flow_summary():
+    today, date_from, date_to = _period()
+    data = TR.cash_flow_summary(date_from, date_to)
+    rows = list(zip_longest(data["inflow"], data["outflow"]))
+    return render_template("tally_r_cashflow_summary.html", data=data, rows=rows, **_ctx("Cash Flow Summary", date_from, date_to, today))
+
+
+# 8.5: Funds Flow (Display More Reports, F): mahine-wise Working Capital Opening / Closing / Funds Flow. Ratio Analysis ke Working Capital par Enter yahi kholta hai.
+@tally_bp.route("/tally/r/funds_flow")
+def r_funds_flow():
+    today, date_from, date_to = _period()
+    months, totals = TR.funds_flow(date_from, date_to)
+    return render_template("tally_r_fundsflow.html", months=months, totals=totals, **_ctx("Funds Flow", date_from, date_to, today))
+
+
+# 8.5: Ratio Analysis (Gateway > Reports, R): baayen Principal Groups, daayen Principal Ratios, jaisa asli TallyPrime me. Hisaab tally_reports.ratio_analysis me.
 @tally_bp.route("/tally/r/ratios")
 def r_ratios():
     today, date_from, date_to = _period()
-    data = TR.ratio_analysis(date_from, date_to)
-    return render_template("tally_r_ratios.html", figures=data["figures"], ratios=data["ratios"], days=data["days"], **_ctx("Ratio Analysis", date_from, date_to, today))
-
+    data = TR.ratio_analysis(date_from, date_to, today)
+    return render_template("tally_r_ratios.html", groups=data["groups"], ratios=data["ratios"], days=data["days"], **_ctx("Ratio Analysis", date_from, date_to, today))
 
 @tally_bp.route("/tally/r/group/<int:group_id>")
 def r_group(group_id):

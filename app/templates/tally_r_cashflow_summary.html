@@ -1,0 +1,16 @@
+﻿{% extends "tally_report_base.html" %}
+{# 8.5: Cash Flow Summary (mahine par Enter): baayen Inflow, daayen Outflow, group-wise; neeche Total aur Nett Inflow / Outflow. #}
+{% block report %}
+<table class="rep">
+  <thead><tr><th>Inflow</th><th class="n" style="width:150px"></th><th>Outflow</th><th class="n" style="width:150px"></th></tr></thead>
+  <tbody>
+  {% for i, o in rows %}
+    <tr><td>{{ i[0] if i else '' }}</td><td class="n">{{ inr(i[1]) if i else '' }}</td><td>{{ o[0] if o else '' }}</td><td class="n">{{ inr(o[1]) if o else '' }}</td></tr>
+  {% else %}
+    <tr><td colspan="4" class="rep-sub" style="padding:14px 6px">No cash or bank movement in this period.</td></tr>
+  {% endfor %}
+  <tr class="tot"><td>Total</td><td class="n">{{ inr(data.inflow_total) }}</td><td>Total</td><td class="n">{{ inr(data.outflow_total) }}</td></tr>
+  </tbody>
+</table>
+<div class="rep-sub" style="margin-top:10px"><b>{{ 'Nett Outflow' if data.nett < 0 else 'Nett Inflow' }}:</b> {{ inr(data.nett|abs) }}</div>
+{% endblock %}
